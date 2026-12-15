@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.29.1">
+<html lang="en" data-version="v1.30.0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -468,6 +468,62 @@ body.inround .toast{bottom:calc(190px + var(--safe-b))}
 .ctr.up{color:var(--good)}.ctr.dn{color:#c0392b}
 .cman{display:grid;justify-items:end;gap:2px}
 .ctr.link2{color:var(--acc2);text-decoration:underline;text-underline-offset:2px;padding:2px}
+
+/* ================= Motion (v1.30) =================
+   Small, quick movement that gives the app some life: screens slide in the direction you go,
+   lists rise in one after another, sheets and toasts spring up, buttons give under your finger,
+   the tab highlight glides, and the round screen slides the hole title when you change holes.
+   Only transform (translate/scale) and opacity move, so it stays smooth on iPhone; the map itself
+   is never animated beyond a short fade. prefers-reduced-motion turns all of it off (rule at the top). */
+:root{--ease-out:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.25,1.25,.45,1)}
+@keyframes m-fade{from{opacity:0}}
+@keyframes m-r{from{opacity:0;translate:32px 0}}
+@keyframes m-l{from{opacity:0;translate:-32px 0}}
+@keyframes m-u{from{opacity:0;translate:0 28px}}
+@keyframes m-rise{from{opacity:0;translate:0 16px}}
+@keyframes m-out{to{opacity:0}}
+@keyframes m-map{from{opacity:.25}}
+@keyframes m-sheet{from{translate:0 105%}}
+@keyframes m-sheet-out{to{translate:0 110%}}
+@keyframes m-toast{from{opacity:0;translate:0 20px;scale:.9}}
+@keyframes m-toast-out{to{opacity:0;translate:0 12px;scale:.95}}
+@keyframes m-bump{40%{scale:1.25}}
+@keyframes m-pop{from{opacity:0;scale:.7}}
+@keyframes m-tab{40%{scale:1.22;translate:0 -2px}}
+/* screens */
+.view.m-r{animation:m-r .34s var(--ease-out) both}
+.view.m-l{animation:m-l .34s var(--ease-out) both}
+.view.m-u{animation:m-u .36s var(--ease-out) both}
+.view.m-f{animation:m-fade .3s ease both}
+.m-st{animation:m-rise .46s var(--ease-out) both;animation-delay:calc(var(--i,0) * 40ms + 50ms)}
+.welcome.m-on .wl-bg{animation:m-fade 1s ease both}
+/* round screen: a new hole slides its title in from the side you went, the map fades up, the score pops */
+.view.play.h-next .hbar .t{animation:m-r .36s var(--ease-out) both}
+.view.play.h-prev .hbar .t{animation:m-l .36s var(--ease-out) both}
+.view.play.h-next .mapwrap,.view.play.h-prev .mapwrap{animation:m-map .45s ease both}
+.view.play.h-next .ctrl .score,.view.play.h-prev .ctrl .score{animation:m-pop .42s var(--spring) both .08s}
+.view.play.m-f .hbar{animation:m-u .42s var(--ease-out) both .05s}
+.view.play.m-f .ctrl{animation:m-u .42s var(--ease-out) both .1s}
+.m-bump{animation:m-bump .38s var(--spring)}
+/* sheets rise from the bottom and drop away; the shade fades */
+.sheet{animation:m-fade .22s ease both}
+.sheet>div{animation:m-sheet .44s cubic-bezier(.2,1,.3,1.03) both}
+.sheet.m-gone{animation:m-out .22s ease forwards;pointer-events:none}
+.sheet.m-gone>div{animation:m-sheet-out .24s cubic-bezier(.5,0,.9,.4) forwards}
+/* toasts spring up and fade away */
+.toast{animation:m-toast .4s var(--spring) both}
+.toast.m-gone{animation:m-toast-out .22s ease forwards;pointer-events:none}
+/* buttons give a little under your finger and spring back (component transitions still win) */
+:where(button,.btn,.item,.kpi){transition:scale .24s var(--spring),background-color .2s,color .2s}
+:where(button,.btn):active:not(:disabled):not(#mark):not(#fin):not(.cgrip):not(.cdel):not(.item){scale:.95}
+:where(.item,.kpi):active:not(.cfront){scale:.98}
+/* tab bar: one highlight glides to the tab you pick, and its icon bounces */
+nav.tabs{position:relative}
+nav.tabs button{position:relative;z-index:1}
+nav.tabs .tpill{position:absolute;top:5px;bottom:5px;left:0;width:0;border-radius:26px;background:light-dark(rgba(0,0,0,.07),rgba(255,255,255,.12));pointer-events:none;transition:translate .46s var(--spring),width .46s var(--spring)}
+:root[data-theme=sun] nav.tabs .tpill{background:rgba(0,0,0,.08)}
+nav.tabs.pill button[aria-current=true]{background:transparent}
+nav.tabs button[aria-current=true] svg{animation:m-tab .44s var(--spring)}
 </style>
 
 <script src="leaflet.js"></script>
@@ -806,8 +862,71 @@ function thin(p,m=3){const o=[];for(const q of p){if(!o.length||hav(o[o.length-1
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r0=v=>v==null?'–':Math.round(v);
-function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2200)}
-function sheet(html,onMount){const s=document.createElement('div');s.className='sheet';s.innerHTML=`<div role="dialog">${html}</div>`;s.addEventListener('click',e=>{if(e.target===s)s.remove()});document.body.appendChild(s);onMount&&onMount(s);return s}
+function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;t.remove=()=>gone(t);document.body.appendChild(t);setTimeout(()=>t.remove(),2200)}
+function sheet(html,onMount){const s=document.createElement('div');s.className='sheet';s.remove=()=>gone(s);s.innerHTML=`<div role="dialog">${html}</div>`;s.addEventListener('click',e=>{if(e.target===s)s.remove()});document.body.appendChild(s);onMount&&onMount(s);return s}
+/* ================= motion =================
+   Screens animate in when #main gets a new screen: in the direction you went (tabs left/right,
+   Play steps forward/back), or a fade. go(), playStep() and hole changes set M.dir just before they
+   render; a re-render of the same screen (editing a club, a putt) has no M.dir and doesn't move. */
+const RM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const M={dir:null,key:null};
+/* take an element away with its leave animation (sheets, toasts); at once when motion is off */
+function gone(el){
+  if(!el.isConnected||el.classList.contains('m-gone'))return;
+  const rm=()=>Element.prototype.remove.call(el);
+  if(RM())return rm();
+  el.classList.add('m-gone');el.addEventListener('animationend',e=>{if(e.target===el)rm()});setTimeout(rm,400);
+}
+/* lists and cards rise in one after another; containers of rows are opened up so each row moves */
+const ST_OPEN='.kpis,.list,.bagl,.wl-hero,.sec,.wl-foot';
+function stagger(root,start=0){
+  const out=[];
+  const walk=el=>{for(const k of el.children){if(out.length>=40)return;if(k.matches('.wl-bg,.mapwrap,svg,script,template,.hide'))continue;
+    if(k.matches(ST_OPEN)&&k.children.length)walk(k);else out.push(k)}};
+  walk(root);
+  out.forEach((k,i)=>{k.style.setProperty('--i',Math.min(start+i,12));k.classList.add('m-st')});
+  setTimeout(()=>out.forEach(k=>k.classList.remove('m-st')),1300);
+}
+/* numbers on Stats count up to their value */
+function countUp(el){
+  const m=el.textContent.match(/^(\D*?)(-?\d+(?:\.(\d+))?)(.*)$/);if(!m)return;
+  const to=+m[2],dp=(m[3]||'').length,t0=performance.now(),D=650;
+  const f=t=>{const k=Math.min(1,(t-t0)/D),e=1-Math.pow(1-k,3);el.textContent=m[1]+(to*e).toFixed(dp)+m[4];if(k<1)requestAnimationFrame(f)};
+  requestAnimationFrame(f);
+}
+/* restart a little scale bump on a number that just changed */
+function bump(el){if(!el||RM())return;el.classList.remove('m-bump');void el.offsetWidth;el.classList.add('m-bump')}
+function onScreen(){
+  const v=$('#main>.view');if(!v)return;
+  const key=[...v.classList].filter(c=>!/^(m-|h-|putt$)/.test(c)).join(' ');
+  let d=M.dir;M.dir=null;
+  if(!d&&key!==M.key&&M.key!=null)d='m-f';
+  M.key=key;
+  if(!d||RM())return;
+  if(v.classList.contains('play')){
+    v.classList.add(d==='h-next'||d==='h-prev'?d:'m-f');
+    setTimeout(()=>v.classList.remove('m-f','h-next','h-prev'),700);
+    return;
+  }
+  v.classList.add(d,'m-on');
+  stagger(v,1);
+  if(d!=='m-f')v.querySelectorAll('.kpi b').forEach(countUp);
+  setTimeout(()=>v.classList.remove(d,'m-on'),1300);
+}
+new MutationObserver(onScreen).observe($('#main'),{childList:true});
+/* the tab highlight: one pill that glides between tabs */
+function placePill(){
+  const nav=$('#tabs');if(!nav)return;
+  let p=nav.querySelector('.tpill');
+  const b=nav.querySelector('button[aria-current=true]');
+  if(!b||!nav.offsetWidth){if(p)p.dataset.at='';return}
+  if(!p){p=document.createElement('i');p.className='tpill';nav.prepend(p);nav.classList.add('pill')}
+  const first=!p.dataset.at;
+  if(first)p.style.transition='none';
+  p.style.translate=b.offsetLeft+'px 0';p.style.width=b.offsetWidth+'px';p.dataset.at=b.dataset.tab;
+  if(first){void p.offsetWidth;p.style.transition=''}
+}
+addEventListener('resize',()=>{const p=$('#tabs .tpill');if(p)p.dataset.at='';placePill()});
 const cur=()=>S.rounds.find(r=>r.id===S.cur)||null;
 /* the course as a round sees it: for a 9-hole course played twice, holes 10-18 are holes 1-9
    again (using the second route where OSM maps one), and greens you set apply to both loops */
@@ -842,7 +961,8 @@ function playerPos(){
 /* ================= routing ================= */
 let tab='play';
 const VIEWS={play:renderPlay,card:renderCard,stats:renderStats,bag:renderBag,set:renderSettings};
-function go(t){if(busy)busy.abort();tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===t));if(t!=='play'){destroyMap();document.body.classList.remove('focus')}syncChrome();VIEWS[t]()}
+const TAB_ORDER={play:0,stats:1,bag:2,set:3};
+function go(t){if(busy)busy.abort();if(t!==tab)M.dir=t==='card'?'m-u':tab==='card'||TAB_ORDER[t]==null?'m-f':TAB_ORDER[t]>TAB_ORDER[tab]?'m-r':'m-l';tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===t));if(t!=='play'){destroyMap();document.body.classList.remove('focus')}syncChrome();VIEWS[t]();placePill()}
 document.querySelectorAll('#tabs button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.tab)));
 
 /* ================= PLAY: step flow =================
@@ -856,7 +976,8 @@ function renderPlay(){
   destroyMap();
   ({welcome:renderWelcome,find:renderFind,loading:renderLoading,setup:renderSetup}[pstep]||renderWelcome)();
 }
-function playStep(s){pstep=s;if(tab==='play')renderPlay()}
+const STEP_ORDER={welcome:0,find:1,loading:2,setup:3};
+function playStep(s){if(s!==pstep&&tab==='play')M.dir=(STEP_ORDER[s]??0)>(STEP_ORDER[pstep]??0)?'m-r':'m-l';pstep=s;if(tab==='play')renderPlay()}
 /* Welcome background: a wide stretch of a real course (Montaup around holes 4, 16, 7 and 2;
    © OpenStreetMap contributors) pre-drawn in the drawn-map style, turned along that hole, in a
    390x844 frame with several holes in view; rough fills any gap so it's course edge to edge. Built in so it
@@ -916,7 +1037,7 @@ function showList(msg){
   res.innerHTML=list.map(courseItem).join('')+(found.length>n?`<button class="link more" id="more">Show ${Math.min(found.length,40)-n} more nearby</button>`:'');
   if($('#more'))$('#more').onclick=()=>{showAll=true;showList()};
   if(msg!=null)$('#st').textContent=msg;
-  bindCourseList();fillPlaces(list);
+  bindCourseList();fillPlaces(list);stagger(res);
 }
 /* courses already on this phone: open straight to round setup, no map server needed */
 function renderSaved(){
@@ -1227,13 +1348,15 @@ function moveHole(d){
   const r=cur(),ns=r.holes.map(h=>h.n-1),i=ns.indexOf(r.hole)+d;
   if(i<0)return;
   if(i>=ns.length){go('card');return}
-  holdAuto();r.hole=ns[i];previewPos=null;target=null;PV.on=false;PV.off=false;PV.left=false;save();renderHole();
+  M.dir=d>0?'h-next':'h-prev';holdAuto();r.hole=ns[i];previewPos=null;target=null;PV.on=false;PV.off=false;PV.left=false;save();renderHole();
 }
 function refreshCtrl(){
   const r=cur(),rh=r.holes.find(h=>h.n===r.hole+1);
+  const was=[$('#sc').firstChild?.textContent,$('#pt').textContent,$('#pn').textContent,$('#topar')?.textContent];
   $('#sc').innerHTML=`${holeScore(rh)||'–'}<small>score</small>`;$('#pt').textContent=rh.putts;$('#pn').textContent=rh.pen;
+  if(was[0]!==String(holeScore(rh)||'–'))bump($('#sc'));if(was[1]!==String(rh.putts))bump($('#pt'));if(was[2]!==String(rh.pen))bump($('#pn'));
   renderFw(r,rh);
-  if($('#topar'))$('#topar').textContent=toParText(r);
+  if($('#topar')){$('#topar').textContent=toParText(r);if(was[3]!==$('#topar').textContent)bump($('#topar'))}
   const mk=$('#mark'),pm=puttMode();if(mk&&mk.dataset.pm!==String(pm)){mk.dataset.pm=pm;mk.innerHTML=pm?'Mark putt<small>Not in yet</small>':'Mark shot<small>Hold to add a stroke only</small>';
     $('#fin').classList.toggle('hide',!pm);$('#acts').classList.toggle('pm',pm)}
 }
@@ -1326,6 +1449,7 @@ function syncChrome(){
   document.body.classList.toggle('inround',on);
   document.body.classList.toggle('onplay',tab==='play');
   if(on)$('#rbar').textContent=`‹ Back to round · Hole ${r.hole+1}`;
+  requestAnimationFrame(placePill);
 }
 $('#rbar').onclick=()=>go('play');
 function buildMap(){
@@ -1745,14 +1869,14 @@ function autoHole(P,why){
   if(!need)return false;
   const instant=why==='drop'||(why==='mark'&&isNext&&(done||(hit.how==='tee'&&near>22)));
   if(!instant&&(now-AH.since<need[0]*1000||AH.n<need[1]))return false;
-  const from=r.hole;
+  const from=r.hole;M.dir=k>from?'h-next':'h-prev';
   r.hole=k;target=null;AH.cand=null;PV.on=false;PV.off=false;PV.left=false;save();renderHole();
-  autoNote(`Hole ${k+1} · by location`,()=>{holdAuto();cur().hole=from;target=null;save();renderHole()});
+  autoNote(`Hole ${k+1} · by location`,()=>{holdAuto();M.dir=from>k?'h-next':'h-prev';cur().hole=from;target=null;save();renderHole()});
   return true;
 }
 function autoNote(msg,undo){
-  document.querySelectorAll('.autonote').forEach(x=>x.remove());
-  const t=document.createElement('div');t.className='toast autonote';t.innerHTML=`<span>${esc(msg)}</span><button>Undo</button>`;
+  document.querySelectorAll('.autonote:not(.m-gone)').forEach(x=>x.remove());
+  const t=document.createElement('div');t.className='toast autonote';t.remove=()=>gone(t);t.innerHTML=`<span>${esc(msg)}</span><button>Undo</button>`;
   t.querySelector('button').onclick=()=>{t.remove();undo()};
   document.body.appendChild(t);setTimeout(()=>t.remove(),7000);
 }
@@ -2022,8 +2146,8 @@ function clubIcon(kind){
     wedge:`${shaft(31,17)}<path d="M29 16 L34 18 L35 38 C35 42 32 43 29 43 L12 43 C7 43 6 38 9 34 C15 27 21 21 29 16Z" fill="currentColor"/><g stroke="var(--panel)" stroke-width="1.3" opacity=".55" stroke-linecap="round"><path d="M14 38.5 H31"/><path d="M15.5 35 H31"/><path d="M18 31.5 H31"/><path d="M21 28 H31"/></g>`,
     putter:`<path d="M38 -2 L31 31" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" opacity=".55"/><path d="M31 30 Q31 33 28 33" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" opacity=".55"/><rect x="6" y="32" width="34" height="10" rx="3" fill="currentColor"/><path d="M20 34 V40" stroke="var(--panel)" stroke-width="1.6" opacity=".6" stroke-linecap="round"/>`};
   return`<svg viewBox="0 0 48 48" aria-hidden="true">${H[kind]||H.iron}</svg>`;}
-function toastUndo(m,undo,done){document.querySelectorAll('.toast.undo').forEach(t=>{t._flush&&t._flush();t.remove()});
-  const t=document.createElement('div');t.className='toast undo';t.innerHTML=`<span></span><button>Undo</button>`;t.firstChild.textContent=m;
+function toastUndo(m,undo,done){document.querySelectorAll('.toast.undo:not(.m-gone)').forEach(t=>{t._flush&&t._flush();t.remove()});
+  const t=document.createElement('div');t.className='toast undo';t.remove=()=>gone(t);t.innerHTML=`<span></span><button>Undo</button>`;t.firstChild.textContent=m;
   t._flush=()=>{t._flush=null;done&&done()};const tm=setTimeout(()=>{t._flush&&t._flush();t.remove()},5000);t.lastChild.onclick=()=>{clearTimeout(tm);t._flush=null;t.remove();undo()};document.body.appendChild(t);}
 function renderBag(){
   const ca=clubAverages(),use=b=>clubYd(b,ca);
@@ -2148,7 +2272,7 @@ function renderSettings(){
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
     <div class="sec"><h2>About</h2><p class="small muted">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p></div>
-    <p class="note">Carry v1.29.1</p>
+    <p class="note">Carry v1.30.0</p>
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
