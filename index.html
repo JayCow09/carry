@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.2">
+<html lang="en" data-version="v1.3">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -69,6 +69,10 @@ nav.tabs svg{width:22px;height:22px}
 .list{display:grid;gap:8px;margin-top:12px}
 .item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px;border-radius:12px;background:var(--panel);text-align:left;width:100%;min-height:56px}
 .item b{display:block}
+.item2{display:flex;gap:6px;align-items:stretch}
+.item2 .item{flex:1}
+.item2 .pre{flex:none;width:78px;border-radius:12px;background:var(--panel);font-weight:700;font-size:13px;color:var(--acc2);line-height:1.15}
+.item2 .pre:disabled{opacity:1;color:var(--mute)}
 .status{padding:10px 0;color:var(--mute);font-size:14px}
 .sec{margin-top:24px}
 .sec h2{font-size:22px;margin-bottom:8px}
@@ -178,6 +182,7 @@ function load(){
   S.rounds=S.rounds||[];
   S.cur=S.cur||null;
   S.settings=S.settings||{wake:true};
+  S.queue=S.queue||[];
   // v1.0 stored every hazard twice (course-wide and per hole); drop the course-wide copies
   for(const c of Object.values(S.courses)){delete c.haz;delete c.greens}
 }
@@ -316,8 +321,11 @@ async function findCourses(center,name,opts){
   const rad=name?120000:30000;
   const nf=name?`["name"~"${name.replace(/[\\"^$.*+?()[\]{}|]/g,'.')}",i]`:'';
   const fromOverpass=async signal=>{const j=await overpass(`[out:json][timeout:25];nwr["leisure"="golf_course"]${nf}(around:${rad},${center[0]},${center[1]});out tags bb;`,{signal});return mapFound(j,center)};
-  const list=await firstOf([[0,fromOverpass],[6000,signal=>nominatimCourses(center,name,signal)]],opts);
-  return list;
+  const mine=BUNDLED.filter(b=>b.holes>0).map(b=>({id:b.id,name:b.name,pos:b.pos,bb:b.bb,d:hav(center,b.pos)})).filter(b=>name?new RegExp(name.replace(/[\\^$.*+?()[\]{}|]/g,'.'),'i').test(b.name):b.d<rad);
+  let list;
+  try{list=await firstOf([[0,fromOverpass],[6000,signal=>nominatimCourses(center,name,signal)]],opts)}
+  catch(e){if(mine.length&&e.name!=='AbortError')return mine;throw e}
+  return[...mine,...list.filter(c=>!mine.some(m=>m.id===c.id))];
 }
 function mapFound(j,center){
   return j.elements.map(e=>{const b=e.bounds,pos=b?[(b.minlat+b.maxlat)/2,(b.minlon+b.maxlon)/2]:[e.lat,e.lon];
@@ -330,8 +338,16 @@ function courseBox(c){
   if(!b){const dl=.012,dn=dl/Math.cos(c.pos[0]*RAD);b=[c.pos[0]-dl,c.pos[1]-dn,c.pos[0]+dl,c.pos[1]+dn]}
   return[b[0]-pad,b[1]-pad,b[2]+pad,b[3]+pad].map(v=>+v.toFixed(6));
 }
+/* Courses saved in the app itself (courses/ in the repo, filled by a GitHub workflow):
+   they load from the app's own site, so the public map servers don't matter for them. */
+let BUNDLED=[];
+const bundledReady=fetch('courses/index.json').then(r=>r.ok?r.json():[]).then(j=>{BUNDLED=Array.isArray(j)?j:[];if(tab==='play'&&!cur()&&$('#ready')===null&&BUNDLED.length)renderPlay()}).catch(()=>{});
+const bundledOf=id=>BUNDLED.find(b=>b.id===id&&b.holes>0);
 async function loadCourse(c,opts){
   if(c.id[0]==='x')return{...c,holes:[],loaded:Date.now()};
+  if(bundledOf(c.id)){
+    try{const j=await getJSON('courses/'+c.id+'.json',opts?.signal,15000);const full=buildCourse({...c,bb:c.bb||j.bb,pos:c.pos||j.pos},j.elements);if(full.holes.length)return full}catch(e){if(e.name==='AbortError')throw e}
+  }
   const bb=courseBox(c).join(','),self=c.id[0]==='w'?`way(${c.id.slice(1)})`:c.id[0]==='r'?`rel(${c.id.slice(1)})`:null;
   const fromOverpass=async signal=>(await overpass(`[out:json][timeout:25];${self?`${self};out geom;`:''}(way["golf"](${bb});way["natural"="water"](${bb});rel["natural"="water"](${bb}););out geom(${bb});`,{signal})).elements;
   const fromOsm=async signal=>osmToOverpass(await osmApiElements(courseBox(c),signal));
@@ -408,6 +424,7 @@ function renderPlay(){
   if(cur()&&courseOf(cur()))return renderHole();
   destroyMap();
   const recent=Object.values(S.courses).sort((a,b)=>(b.last||0)-(a.last||0)).slice(0,6);
+  const ready=BUNDLED.filter(b=>b.holes>0&&!S.courses[b.id]?.holes?.length);
   $('#main').innerHTML=`<section class="view hero">
     <h1>Carry</h1><p>Find a course, tee off, and the yardages follow you around.</p>
     <div class="row"><button class="btn pri" id="near" style="flex:1">Courses near me</button></div>
@@ -415,6 +432,8 @@ function renderPlay(){
     <div class="status" id="st"></div>
     <button class="btn ghost hide" id="cancel" style="width:100%">Cancel</button>
     <div class="list" id="res">${found.map(courseItem).join('')}</div>
+    <div class="sec" id="queue"></div>
+    ${ready.length?`<div class="sec" id="ready"><h2>Ready to play</h2><div class="list">${ready.map(b=>`<button class="item" data-ready="${esc(b.id)}"><span><b>${esc(b.name)}</b><span class="muted small">${b.holes} holes mapped · saved in the app, loads instantly</span></span><span>›</span></button>`).join('')}</div></div>`:''}
     ${recent.length?`<div class="sec"><h2>Your courses</h2><div class="list">${recent.map(c=>{const set=Object.keys(c.custom||{}).length;return`<button class="item" data-saved="${esc(c.id)}"><span><b>${esc(c.name)}</b><span class="muted small">${c.holes.length?`${c.holes.length} holes mapped`:set?`${set} green${set>1?'s':''} set by you`:'No map, GPS + tap to measure'}${c.rating?` · ${c.rating}/${c.slope}`:''}</span></span><span>›</span></button>`}).join('')}</div></div>`:''}
     <div class="sec"><h2>Course not listed?</h2><p class="small muted" style="margin:0 0 8px">Play anyway: score and shots are tracked, tap the map for a distance to any spot, and set a green once to get yardages on that hole from then on.</p>
       <button class="btn ghost" id="quick" style="width:100%">Play without a course map</button></div>
@@ -424,16 +443,58 @@ function renderPlay(){
   $('#go').onclick=()=>search($('#q').value.trim());
   $('#q').onkeydown=e=>{if(e.key==='Enter')search($('#q').value.trim())};
   bindCourseList();
-  document.querySelectorAll('[data-saved]').forEach(b=>b.onclick=()=>startRoundSheet(S.courses[b.dataset.saved]));
+  renderQueue();
+  document.querySelectorAll('[data-ready]').forEach(b=>b.onclick=()=>pickCourse(BUNDLED.find(x=>x.id===b.dataset.ready)));
+  document.querySelectorAll('[data-saved]').forEach(b=>b.onclick=()=>{const c=S.courses[b.dataset.saved];if(!c.holes.length&&bundledOf(c.id))pickCourse(c);else startRoundSheet(c)});
 }
-function courseItem(c){return`<button class="item" data-cid="${esc(c.id)}"><span><b>${esc(c.name)}</b><span class="muted small">${(c.d/1609).toFixed(1)} mi away</span></span><span>›</span></button>`}
-function bindCourseList(){document.querySelectorAll('[data-cid]').forEach(b=>b.onclick=()=>pickCourse(found.find(c=>c.id===b.dataset.cid)))}
+function courseItem(c){
+  const have=S.courses[c.id]?.holes?.length,q=S.queue.find(x=>x.id===c.id);
+  return`<div class="item2"><button class="item" data-cid="${esc(c.id)}"><span><b>${esc(c.name)}</b><span class="muted small">${(c.d/1609).toFixed(1)} mi away${have?` · saved, ${have} holes`:''}</span></span><span>›</span></button>${have?'':`<button class="pre" data-pre="${esc(c.id)}" ${q?'disabled':''}>${q?'Saving…':'Save for<br>offline'}</button>`}</div>`}
+function bindCourseList(){
+  document.querySelectorAll('[data-cid]').forEach(b=>b.onclick=()=>pickCourse(found.find(c=>c.id===b.dataset.cid)));
+  document.querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>{preload(found.find(c=>c.id===b.dataset.pre));b.disabled=true;b.textContent='Saving…'});
+}
+/* ===== preload queue: keeps retrying a course in the background (while the app is open,
+   and again next time it opens) until the map server answers, then saves it for offline ===== */
+let qBusy=false,qTimer=null;
+function preload(c){
+  if(!c||S.courses[c.id]?.holes?.length)return;
+  if(!S.queue.some(x=>x.id===c.id))S.queue.push({id:c.id,name:c.name,pos:c.pos,bb:c.bb||null,tries:0,next:0});
+  save();toast('Saving '+c.name+' for offline. You can keep using the app.');runQueue();
+}
+async function runQueue(){
+  clearTimeout(qTimer);
+  if(qBusy||!S.queue.length)return;
+  const now=Date.now(),job=S.queue.filter(x=>x.next<=now).sort((a,b)=>a.next-b.next)[0];
+  if(!job){qTimer=setTimeout(runQueue,Math.max(1000,Math.min(...S.queue.map(x=>x.next))-now));return}
+  if(!navigator.onLine){qTimer=setTimeout(runQueue,10000);return}
+  qBusy=true;job.status='trying';renderQueue();
+  try{
+    const full=await loadCourse(job);
+    const old=S.courses[job.id]||{};
+    S.courses[job.id]=Object.assign(old,full,{rating:old.rating??null,slope:old.slope??null,custom:old.custom});
+    S.queue=S.queue.filter(x=>x.id!==job.id);save();
+    toast(full.holes.length?`${job.name} saved: ${full.holes.length} holes, ready offline`:`${job.name} saved, but it has no hole map yet`);
+    cacheTiles(S.courses[job.id],true);
+    if(tab==='play'&&!cur())renderPlay();
+  }catch(e){
+    job.tries++;job.status=e.message;job.next=Date.now()+Math.min(120000,5000*2**Math.min(job.tries,5));save();
+  }
+  qBusy=false;renderQueue();runQueue();
+}
+function renderQueue(){
+  const el=$('#queue');if(!el)return;
+  el.innerHTML=S.queue.length?`<h2>Saving for offline</h2><div class="list">${S.queue.map(q=>`<div class="item"><span><b>${esc(q.name)}</b><span class="muted small">${q.status==='trying'?'Asking the map server…':q.tries?`Map server busy · try ${q.tries+1} in ${Math.max(1,Math.round((q.next-Date.now())/1000))}s`:'Waiting…'}</span></span><button class="btn ghost" data-unq="${esc(q.id)}" style="min-height:36px;padding:6px 10px">Stop</button></div>`).join('')}</div><p class="note">Keeps retrying while Carry is open, and picks up again next time you open it.</p>`:'';
+  el.querySelectorAll('[data-unq]').forEach(b=>b.onclick=()=>{S.queue=S.queue.filter(x=>x.id!==b.dataset.unq);save();renderQueue()});
+}
+setInterval(()=>{if(S.queue.length)renderQueue()},1000);
+addEventListener('online',()=>{S.queue.forEach(q=>q.next=0);runQueue()});
 /* one map-server request at a time: extra taps while loading used to fire duplicate
    queries, which made the public servers throttle us and everything slower */
 let busy=null;
 function setBusy(ctrl,msg){
   busy=ctrl;const t0=Date.now(),st=$('#st'),cb=$('#cancel');
-  document.querySelectorAll('#near,#go,#quick,[data-cid],[data-saved]').forEach(b=>b.disabled=!!ctrl);
+  document.querySelectorAll('#near,#go,#quick,[data-cid],[data-saved],[data-ready]').forEach(b=>b.disabled=!!ctrl);
   clearInterval(setBusy.t);
   if(cb){cb.classList.toggle('hide',!ctrl);cb.onclick=()=>busy&&busy.abort()}
   if(ctrl&&st){st.textContent=msg;setBusy.t=setInterval(()=>{const n=Math.round((Date.now()-t0)/1000);if(n>=3&&busy===ctrl&&$('#st'))$('#st').textContent=`${msg} ${n}s${n>=12?' · the free map server is busy, hang on':''}`},1000)}
@@ -450,7 +511,8 @@ async function search(name){
 }
 async function pickCourse(c){
   if(busy)return;
-  if(S.courses[c.id]?.loaded)return startRoundSheet(S.courses[c.id]);
+  const have=S.courses[c.id];
+  if(have?.loaded&&(have.holes.length||!bundledOf(c.id)))return startRoundSheet(have);
   const st=$('#st'),ctrl=new AbortController();setBusy(ctrl,'Loading '+c.name+'…');
   try{
     const full=await loadCourse(c,{signal:ctrl.signal});
@@ -462,7 +524,9 @@ async function pickCourse(c){
     if(e.name==='AbortError'){st.textContent='';return}
     st.textContent='Could not load the course map ('+e.message+').';
     sheet(`<h3>${esc(c.name)}</h3><p class="small muted" style="margin-top:-6px">The free map server didn't answer. You can try again, or play now without the map: GPS distances to any spot you tap still work, and you can set each green as you reach it.</p>
-      <div class="row"><button class="btn ghost" id="again" style="flex:1">Try again</button><button class="btn pri" id="nomap" style="flex:1">Play without map</button></div>`,el=>{
+      <div class="row"><button class="btn ghost" id="again" style="flex:1">Try again</button><button class="btn pri" id="nomap" style="flex:1">Play without map</button></div>
+      <button class="btn ghost" id="bg" style="width:100%;margin-top:8px">Keep trying in the background</button>`,el=>{
+        el.querySelector('#bg').onclick=()=>{el.remove();preload(c)};
         el.querySelector('#again').onclick=()=>{el.remove();pickCourse(c)};
         el.querySelector('#nomap').onclick=()=>{el.remove();S.courses[c.id]=Object.assign(S.courses[c.id]||{},{id:c.id,name:c.name,pos:c.pos,bb:c.bb||null,holes:[],rating:null,slope:null});save();startRoundSheet(S.courses[c.id])};
       });
@@ -508,16 +572,16 @@ function startRoundSheet(c){
 const TILE='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 function lon2x(lon,z){return Math.floor((lon+180)/360*2**z)}
 function lat2y(lat,z){const r=lat*RAD;return Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z)}
-async function cacheTiles(c){
+async function cacheTiles(c,quiet){
   const pts=[];c.holes.forEach(h=>{pts.push(...h.line);if(h.green)pts.push(...h.green)});Object.values(c.custom||{}).forEach(p=>pts.push(p));if(c.bb)pts.push([c.bb[0],c.bb[1]],[c.bb[2],c.bb[3]]);if(!pts.length){const d=.006;pts.push([c.pos[0]-d,c.pos[1]-d],[c.pos[0]+d,c.pos[1]+d])}
   const la=pts.map(p=>p[0]),lo=pts.map(p=>p[1]);const pad=.002;
   const urls=[];
   for(const z of [15,16,17,18]){const x0=lon2x(Math.min(...lo)-pad,z),x1=lon2x(Math.max(...lo)+pad,z),y0=lat2y(Math.max(...la)+pad,z),y1=lat2y(Math.min(...la)-pad,z);
     for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)urls.push(TILE.replace('{z}',z).replace('{x}',x).replace('{y}',y));}
-  if(urls.length>1500){toast('Course area too large to save');return}
-  let n=0;toast(`Saving ${urls.length} map tiles…`);
+  if(urls.length>1500){if(!quiet)toast('Course area too large to save');return}
+  let n=0;if(!quiet)toast(`Saving ${urls.length} map tiles…`);
   for(let i=0;i<urls.length;i+=8){await Promise.all(urls.slice(i,i+8).map(u=>fetch(u,{mode:'no-cors'}).then(()=>n++).catch(()=>{})))}
-  toast(`Saved ${n} tiles for offline play`);
+  if(!quiet)toast(`Saved ${n} tiles for offline play`);
 }
 
 /* ================= PLAY: hole view ================= */
@@ -795,7 +859,7 @@ function renderBag(){
       <div class="row"><button class="btn" id="exp" style="flex:1">Copy backup</button><button class="btn" id="dlb" style="flex:1">Download backup</button></div>
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
-    <p class="note">Carry v1.2 · Course maps from OpenStreetMap contributors · Imagery © Esri</p>
+    <p class="note">Carry v1.3 · Course maps from OpenStreetMap contributors · Imagery © Esri</p>
   </section>`;
   document.querySelectorAll('[data-on]').forEach(x=>x.onchange=()=>{S.bag[+x.dataset.on].on=x.checked;save()});
   document.querySelectorAll('[data-d]').forEach(x=>x.onchange=()=>{S.bag[+x.dataset.d].d=Math.max(0,+x.value||0);save()});
@@ -810,6 +874,7 @@ function renderBag(){
 /* ================= boot ================= */
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 go('play');
+setTimeout(runQueue,1500);
 window.__yb={get S(){return S},buildCourse,fmb,frontCarry,handicap,clubAverages,setPreview(p){preview=true;previewPos=p;update()}};
 }
 </script>
