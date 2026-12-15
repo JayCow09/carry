@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.14">
+<html lang="en" data-version="v1.15">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -83,6 +83,72 @@ nav.tabs svg{width:22px;height:22px}
 .status{padding:10px 0;color:var(--mute);font-size:14px}
 .sec{margin-top:24px}
 .sec h2{font-size:22px;margin-bottom:8px}
+/* play flow: welcome, choose a course, loading, round setup */
+body.focus nav.tabs{display:none}
+.pflow{display:flex;flex-direction:column}
+.eyebrow{margin:0 0 6px;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--acc2)}
+.btn.big{min-height:58px;font-size:18px;border-radius:16px;width:100%}
+.link{color:var(--acc2);font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:10px 4px;min-height:44px}
+.phead{display:flex;align-items:center;gap:6px;margin:0 0 14px -8px}
+.phead h1{font-size:30px}
+.phead .eyebrow{margin-bottom:2px}
+.back{flex:none;width:44px;height:44px;border-radius:12px;font-size:32px;line-height:1;color:var(--acc2);font-weight:600}
+/* welcome */
+.welcome{--wbg:linear-gradient(165deg,#8e2533 0%,#7a1f2b 45%,#4a1019 100%);background:var(--wbg);color:#fff;justify-content:space-between;padding-bottom:calc(24px + var(--safe-b))}
+:root[data-theme=dark] .welcome{--wbg:linear-gradient(165deg,#3d1219 0%,#24100f 55%,#121011 100%)}
+@media (prefers-color-scheme:dark){:root:not([data-theme]) .welcome{--wbg:linear-gradient(165deg,#3d1219 0%,#24100f 55%,#121011 100%)}}
+:root[data-theme=sun] .welcome{--wbg:#5e111c}
+.wl-hero{flex:1;display:flex;flex-direction:column;justify-content:center;padding:12px 6px}
+.wl-art{width:min(62vw,240px);height:auto;color:#fff;margin:0 0 28px -4px;opacity:.95}
+.welcome .eyebrow{color:#f2c9ce}
+.welcome h1{font-size:clamp(40px,12vw,56px);letter-spacing:-.5px;margin-bottom:12px}
+.welcome .lede{font-size:18px;line-height:1.4;margin:0;max-width:30ch;color:#f6e6e8}
+.wl-foot{padding:0 2px}
+.wl-go{background:#fff;color:#7a1f2b;box-shadow:0 8px 24px rgba(0,0,0,.28)}
+:root[data-theme=dark] .wl-go{background:#d9737f;color:#121011}
+@media (prefers-color-scheme:dark){:root:not([data-theme]) .wl-go{background:#d9737f;color:#121011}}
+.wl-note{text-align:center;font-size:13px;margin:12px 0 0;color:#f2c9ce}
+/* choose a course */
+.subhead{display:flex;justify-content:space-between;align-items:center;margin-top:18px}
+.subhead h2{font-size:20px}
+.subhead .link{padding:4px;min-height:0}
+.find .status{padding:6px 0 0}
+.find .status:empty{display:none}
+.more{width:100%;text-align:center}
+.notlisted p{margin:0 0 8px}
+.item.skel span{display:grid;gap:8px;width:100%}
+.item.skel i{display:block;height:12px;border-radius:6px;background:var(--line);width:70%;animation:pulse 1.2s ease-in-out infinite}
+.item.skel i+i{width:40%;height:10px}
+@keyframes pulse{50%{opacity:.45}}
+/* loading */
+.loading{align-items:center;justify-content:center;text-align:center;padding-bottom:calc(32px + var(--safe-b))}
+.loading h1{font-size:32px;margin-bottom:10px;max-width:16ch}
+.ld-art{width:min(70vw,260px);color:var(--acc2);margin-bottom:22px}
+.ld-art svg{width:100%;height:auto;overflow:visible}
+.ld-ball{offset-path:path("M20 104C60 10 130 10 168 92");animation:fly 1.6s cubic-bezier(.4,.1,.6,1) infinite}
+@keyframes fly{0%{offset-distance:0%;opacity:0}8%{opacity:1}85%{opacity:1}100%{offset-distance:100%;opacity:0}}
+.ld-check{opacity:0}
+.loading.done .ld-ball,.loading.done .ld-arc,.failed .ld-ball{animation:none;opacity:0}
+.loading.done .ld-check{opacity:1;transition:opacity .2s}
+.failed .ld-arc{opacity:.35}
+.ld-msg{margin:0 0 16px;color:var(--mute);font-size:16px;max-width:32ch}
+.ld-bar{width:min(70vw,260px);height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.ld-bar i{display:block;height:100%;width:40%;border-radius:3px;background:var(--acc2);animation:slide 1.3s ease-in-out infinite}
+.loading.done .ld-bar i{width:100%;animation:none;transition:width .2s}
+@keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
+.ld-sub{margin:10px 0 4px;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.ld-acts{display:grid;gap:10px;width:100%;max-width:360px;margin-top:6px}
+/* round setup */
+.setup .cinfo{margin:-6px 0 22px;color:var(--mute)}
+.lbl{font-family:"Public Sans",system-ui,sans-serif;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:0 0 10px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin-bottom:26px}
+.seg button{min-height:64px;border-radius:14px;background:var(--panel);font-weight:800;font-size:17px;border:2px solid transparent}
+.seg button[aria-checked=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+:root[data-theme=sun] .seg button{border-color:#000}
+.two.big input{font-size:28px;font-weight:800;padding:14px;text-align:center;border-radius:14px;font-variant-numeric:tabular-nums}
+.two.big label{font-size:14px}
+.setup .hint{margin:0}
+.setup-foot{margin-top:auto;padding-top:24px;display:grid;gap:10px;padding-bottom:var(--safe-b)}
 </style>
 
 <style>
@@ -468,34 +534,76 @@ function playerPos(){
 /* ================= routing ================= */
 let tab='play';
 const VIEWS={play:renderPlay,card:renderCard,stats:renderStats,bag:renderBag};
-function go(t){if(busy)busy.abort();tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===t));if(t!=='play')destroyMap();VIEWS[t]()}
+function go(t){if(busy)busy.abort();tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===t));if(t!=='play'){destroyMap();document.body.classList.remove('focus')}VIEWS[t]()}
 document.querySelectorAll('#tabs button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.tab)));
 
-/* ================= PLAY: course picker ================= */
-let found=[];
+/* ================= PLAY: step flow =================
+   Welcome -> Choose a course (nearby list + search) -> Loading -> Round setup -> hole view */
+let found=[],foundAt=0,foundQ='',showAll=false,pstep='welcome',pcourse=null,pfail=null,loadT0=0;
 function renderPlay(){
+  const focus=!(cur()&&courseOf(cur()))&&(pstep==='loading'||pstep==='setup');
+  document.body.classList.toggle('focus',focus);
   if(cur()&&courseOf(cur()))return renderHole();
   destroyMap();
-  const recent=Object.values(S.courses).sort((a,b)=>(b.last||0)-(a.last||0));
-  $('#main').innerHTML=`<section class="view hero">
-    <h1>Carry</h1><p>Find a course, tee off, and the yardages follow you around.</p>
-    <div class="row"><button class="btn pri" id="near" style="flex:1">Courses near me</button></div>
-    <div class="row" style="margin-top:8px"><input id="q" placeholder="Search by course name" enterkeyhint="search"><button class="btn" id="go">Search</button></div>
+  ({welcome:renderWelcome,find:renderFind,loading:renderLoading,setup:renderSetup}[pstep]||renderWelcome)();
+}
+function playStep(s){pstep=s;if(tab==='play')renderPlay()}
+const FLAG=`<svg class="wl-art" viewBox="0 0 220 160" fill="none" aria-hidden="true"><path d="M18 150c40-6 62-30 86-62s50-48 92-52" stroke="currentColor" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round" opacity=".55"/><ellipse cx="172" cy="140" rx="40" ry="9" fill="currentColor" opacity=".16"/><path d="M172 140V52" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M174 54l34 13-34 13z" fill="currentColor"/><circle cx="18" cy="150" r="7" fill="currentColor"/></svg>`;
+function renderWelcome(){
+  const saving=S.queue.filter(q=>!q.refresh).length;
+  $('#main').innerHTML=`<section class="view pflow welcome">
+    <div class="wl-hero">${FLAG}
+      <p class="eyebrow">Golf GPS · Scorecard · Stats</p>
+      <h1>Welcome to Carry</h1>
+      <p class="lede">Yardages that follow you around the course, and a scorecard that keeps itself.</p></div>
+    <div class="wl-foot"><button class="btn big wl-go" id="start">Start Your Round</button>
+      ${saving?`<p class="wl-note">Saving ${saving} course${saving>1?'s':''} for offline in the background.</p>`:''}</div>
+  </section>`;
+  $('#start').onclick=()=>playStep('find');
+}
+function renderFind(){
+  $('#main').innerHTML=`<section class="view pflow find">
+    <header class="phead"><button class="back" id="back" aria-label="Back">‹</button><h1>Choose a course</h1></header>
+    <form class="row" id="sf"><input id="q" type="search" placeholder="Search any course by name" enterkeyhint="search" autocomplete="off" value="${esc(foundQ)}"><button class="btn" id="go">Search</button></form>
+    <div class="subhead"><h2 id="sub"></h2><button class="link hide" id="near">Near me</button></div>
     <div class="status" id="st"></div>
-    <button class="btn ghost hide" id="cancel" style="width:100%">Cancel</button>
-    <div class="list" id="res">${found.map(courseItem).join('')}</div>
+    <div class="list" id="res"></div>
     <div class="sec" id="queue"></div>
-    ${recent.length?`<div class="sec" id="saved"><h2>Saved for offline</h2><div class="list">${recent.map(c=>`<button class="item" data-saved="${esc(c.id)}"><b>${esc(c.name)}</b><span>›</span></button>`).join('')}</div><p class="note">Details and removing courses: Stats tab.</p></div>`:''}
-    <div class="sec"><h2>Course not listed?</h2><p class="small muted" style="margin:0 0 8px">Play anyway: score and shots are tracked, tap the map for a distance to any spot, and set a green once to get yardages on that hole from then on.</p>
+    <div class="sec" id="saved"></div>
+    <div class="sec notlisted"><h2>Course not listed?</h2><p class="small muted">Play anyway: score and shots are tracked, tap the map for a distance to any spot, and set a green once to get yardages on that hole from then on.</p>
       <button class="btn ghost" id="quick" style="width:100%">Play without a course map</button></div>
   </section>`;
+  $('#back').onclick=()=>{if(busy?.search)busy.abort();playStep('welcome')};
+  $('#sf').onsubmit=e=>{e.preventDefault();$('#q').blur();search($('#q').value.trim())};
+  $('#near').onclick=()=>{$('#q').value='';search('')};
   $('#quick').onclick=quickCourse;
-  $('#near').onclick=()=>search('');
-  $('#go').onclick=()=>search($('#q').value.trim());
-  $('#q').onkeydown=e=>{if(e.key==='Enter')search($('#q').value.trim())};
+  showList();renderQueue();renderSaved();
+  // the closest courses load by themselves: no tap needed
+  if(busy?.search)return searchingUI();
+  if(!foundQ&&(!found.length||Date.now()-foundAt>10*60000))search('');
+}
+function showList(msg){
+  const res=$('#res');if(!res)return;
+  const n=foundQ||showAll?40:4,list=found.slice(0,n);
+  $('#sub').textContent=foundQ?'Search results':'Closest to you';
+  $('#near').classList.toggle('hide',!foundQ);
+  res.innerHTML=list.map(courseItem).join('')+(found.length>n?`<button class="link more" id="more">Show ${Math.min(found.length,40)-n} more nearby</button>`:'');
+  if($('#more'))$('#more').onclick=()=>{showAll=true;showList()};
+  if(msg!=null)$('#st').textContent=msg;
   bindCourseList();
-  renderQueue();
-  document.querySelectorAll('[data-saved]').forEach(b=>b.onclick=()=>{startRoundSheet(S.courses[b.dataset.saved])});
+}
+/* courses already on this phone: open straight to round setup, no map server needed */
+function renderSaved(){
+  const el=$('#saved');if(!el)return;
+  const list=Object.values(S.courses).filter(c=>c.loaded).sort((a,b)=>(b.last||0)-(a.last||0));
+  el.innerHTML=list.length?`<h2>Saved for offline</h2><div class="list">${list.map(c=>{const m=mappedN(c);return`<button class="item" data-saved="${esc(c.id)}"><span><b>${esc(c.name)}</b><span class="muted small">${m?`${m} holes mapped`:'No hole map, play with GPS'}</span></span><span>›</span></button>`}).join('')}</div><p class="note">Details and removing courses: Stats tab.</p>`:'';
+  el.querySelectorAll('[data-saved]').forEach(b=>b.onclick=()=>pickCourse(S.courses[b.dataset.saved]));
+}
+function searchingUI(msg){
+  const res=$('#res');if(!res)return;
+  $('#sub').textContent=foundQ?'Searching…':'Finding courses near you…';
+  res.innerHTML=Array.from({length:4},()=>`<div class="item skel"><span><i></i><i></i></span></div>`).join('');
+  if(msg)$('#st').textContent=msg;
 }
 /* remove a course from "Your courses": rounds and scores stay (they keep the course name);
    its saved map tiles are dropped; built-in courses can be shown again */
@@ -543,7 +651,7 @@ async function runQueue(){
       const m=mappedN(full);toast(`${job.name}: course saved${m?` (${m} holes)`:''}, saving map tiles…`);
       cacheTiles(S.courses[job.id],true).then(n=>toast(n?`${job.name} is ready offline (${n} map tiles)`:`${job.name} saved. Map tiles didn't download, try again on Wi-Fi`));
     }
-    if(tab==='play'&&!cur())renderPlay();
+    if(tab==='play'&&!cur()&&pstep==='find'&&!busy){showList();renderSaved()}
   }catch(e){
     job.tries++;job.status=e.message;job.next=Date.now()+Math.min(120000,5000*2**Math.min(job.tries,5));save();
   }
@@ -558,82 +666,133 @@ function renderQueue(){
 setInterval(()=>{if(S.queue.length)renderQueue()},1000);
 addEventListener('online',()=>{S.queue.forEach(q=>q.next=0);runQueue()});
 /* one map-server request at a time: extra taps while loading used to fire duplicate
-   queries, which made the public servers throttle us and everything slower */
+   queries, which made the public servers throttle us and everything slower.
+   A new search replaces a running search; nothing replaces a course load. */
 let busy=null;
-function setBusy(ctrl,msg){
-  busy=ctrl;const t0=Date.now(),st=$('#st'),cb=$('#cancel');
-  document.querySelectorAll('#near,#go,#quick,[data-cid],[data-saved],[data-pre]').forEach(b=>b.disabled=!!ctrl);
-  clearInterval(setBusy.t);
-  if(cb){cb.classList.toggle('hide',!ctrl);cb.onclick=()=>busy&&busy.abort()}
-  if(ctrl&&st){st.textContent=msg;setBusy.t=setInterval(()=>{const n=Math.round((Date.now()-t0)/1000);if(n>=3&&busy===ctrl&&$('#st'))$('#st').textContent=`${msg} ${n}s${n>=12?' · the free map server is busy, hang on':''}`},1000)}
-}
 async function search(name){
-  if(busy)return;
-  const st=$('#st');st.textContent='Finding your location…';
+  if(busy&&!busy.search)return;
+  if(busy)busy.abort();
+  const ctrl=new AbortController();ctrl.search=true;busy=ctrl;
+  foundQ=name;showAll=false;
+  const mine=()=>busy===ctrl&&tab==='play'&&pstep==='find'&&$('#res');
+  const end=()=>{if(busy===ctrl)busy=null;clearInterval(search.t)};
+  searchingUI('Finding your location…');
   let center;
-  try{center=await getOnce()}catch(e){center=S.lastCenter||[41.68,-71.27];if(!name){st.textContent='Location is off. Allow location for this site, or search by name.';return}}
+  try{center=await getOnce()}catch(e){center=S.lastCenter||[41.68,-71.27];if(!name){end();if(ctrl.signal.aborted)return;found=[];if($('#res'))showList('Location is off. Allow location for this site, or search by name above.');return}}
+  if(ctrl.signal.aborted)return end();
   S.lastCenter=center;save();
-  const ctrl=new AbortController();setBusy(ctrl,'Searching OpenStreetMap…');
-  try{found=await findCourses(center,name,{signal:ctrl.signal});setBusy(null);st.textContent=found.length?`${found.length} course${found.length>1?'s':''} found`:name?'OpenStreetMap has no golf course by that name. Try a shorter name, or play without a course map below.':'No golf courses found near you. Try searching by name.';$('#res').innerHTML=found.map(courseItem).join('');bindCourseList()}
-  catch(e){setBusy(null);if($('#st'))$('#st').textContent=e.name==='AbortError'?'':e.message==='no courses found'?'No courses found. Try another name, or play without a course map below.':'Search failed: '+e.message}
+  const t0=Date.now();clearInterval(search.t);
+  if(mine())$('#st').textContent='Searching OpenStreetMap…';
+  search.t=setInterval(()=>{const n=Math.round((Date.now()-t0)/1000);if(n>=3&&mine())$('#st').textContent=`Searching OpenStreetMap… ${n}s${n>=12?' · the free map server is busy, hang on':''}`},1000);
+  try{
+    const list=await findCourses(center,name,{signal:ctrl.signal});
+    if(busy!==ctrl)return;
+    end();found=list;foundAt=Date.now();
+    if($('#res'))showList(found.length?'':name?'OpenStreetMap has no golf course by that name. Try a shorter name, or play without a course map below.':'No golf courses found near you. Try searching by name.');
+  }catch(e){
+    if(busy!==ctrl&&e.name==='AbortError')return;
+    end();found=[];
+    if($('#res'))showList(e.name==='AbortError'?'':e.message==='no courses found'?'No courses found. Try another name, or play without a course map below.':'Search failed: '+e.message+'. Tap Search to try again.');
+  }
 }
 async function pickCourse(c){
-  if(busy)return;
+  if(!c||busy&&!busy.search)return;
+  if(busy)busy.abort();
   const have=S.courses[c.id];
-  if(have?.loaded)return startRoundSheet(have);
-  const st=$('#st'),ctrl=new AbortController();setBusy(ctrl,'Loading '+c.name+'…');
+  if(have?.loaded){pcourse=have;return playStep('setup')}
+  const ctrl=new AbortController();busy=ctrl;pcourse=c;pfail=null;loadT0=Date.now();playStep('loading');
   try{
     const full=await loadCourse(c,{signal:ctrl.signal});
-    S.courses[c.id]=Object.assign(S.courses[c.id]||{},full);save();
-    setBusy(null);st.textContent='';
-    startRoundSheet(S.courses[c.id]);
+    S.courses[c.id]=Object.assign(S.courses[c.id]||{},full);
+    S.queue=S.queue.filter(q=>q.id!==c.id);save();
+    if(busy===ctrl)busy=null;
+    pcourse=S.courses[c.id];
+    cacheTiles(pcourse,true); // satellite map saved for offline, quietly
+    if(tab!=='play'||pstep!=='loading'){if(pstep==='loading')pstep='setup';return}
+    const el=$('.pflow.loading');if(el){el.classList.add('done');const m=mappedN(full);$('#lmsg').textContent=m?`${m} holes ready`:'Ready';}
+    setTimeout(()=>{if(tab==='play'&&pstep==='loading'&&pcourse?.id===c.id)playStep('setup')},500);
   }catch(e){
-    setBusy(null);if(!$('#st'))return;
-    if(e.name==='AbortError'){st.textContent='';return}
-    st.textContent='Could not load the course map ('+e.message+').';
-    sheet(`<h3>${esc(c.name)}</h3><p class="small muted" style="margin-top:-6px">The free map server didn't answer. You can try again, or play now without the map: GPS distances to any spot you tap still work, and you can set each green as you reach it.</p>
-      <div class="row"><button class="btn ghost" id="again" style="flex:1">Try again</button><button class="btn pri" id="nomap" style="flex:1">Play without map</button></div>
-      <button class="btn ghost" id="bg" style="width:100%;margin-top:8px">Keep trying in the background</button>`,el=>{
-        el.querySelector('#bg').onclick=()=>{el.remove();preload(c)};
-        el.querySelector('#again').onclick=()=>{el.remove();pickCourse(c)};
-        el.querySelector('#nomap').onclick=()=>{el.remove();S.courses[c.id]=Object.assign(S.courses[c.id]||{},{id:c.id,name:c.name,pos:c.pos,bb:c.bb||null,holes:[],rating:null,slope:null});save();startRoundSheet(S.courses[c.id])};
-      });
+    if(busy===ctrl)busy=null;
+    if(e.name==='AbortError'){if(pstep==='loading')pstep='find';if(tab==='play')renderPlay();return}
+    pfail=e.message;if(tab==='play'&&pstep==='loading')renderLoading();
   }
+}
+function renderLoading(){
+  const c=pcourse;clearInterval(renderLoading.t);
+  $('#main').innerHTML=`<section class="view pflow loading${pfail?' failed':''}">
+    <div class="ld-art" aria-hidden="true"><svg viewBox="0 0 200 120" fill="none"><path class="ld-arc" d="M20 104C60 10 130 10 168 92" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="2 9"/><circle class="ld-ball" r="7" fill="currentColor"/><path d="M168 104V40" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M170 42l26 10-26 10z" fill="currentColor"/><ellipse cx="168" cy="106" rx="26" ry="6" fill="currentColor" opacity=".18"/><path class="ld-check" d="M88 62l10 10 20-22" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <p class="eyebrow">${pfail?'Map server didn’t answer':'Loading course'}</p>
+    <h1>${esc(c.name)}</h1>
+    ${pfail?`<p class="ld-msg">The free map server didn’t answer (${esc(pfail)}). Try again, or play now without the map: GPS distances to any spot you tap still work, and you can set each green as you reach it.</p>
+      <div class="ld-acts"><button class="btn pri big" id="again">Try again</button>
+      <button class="btn ghost" id="nomap">Play without map</button>
+      <button class="btn ghost" id="bg">Keep trying in the background</button>
+      <button class="link" id="lback">Choose another course</button></div>`
+    :`<p class="ld-msg" id="lmsg">Getting holes, greens and hazards</p><div class="ld-bar"><i></i></div><p class="ld-sub" id="lsub">&nbsp;</p>
+      <button class="link" id="lcancel">Cancel</button>`}
+  </section>`;
+  if(pfail){
+    $('#again').onclick=()=>pickCourse(c);
+    $('#nomap').onclick=()=>{S.courses[c.id]=Object.assign(S.courses[c.id]||{},{id:c.id,name:c.name,pos:c.pos,bb:c.bb||null,holes:[],rating:null,slope:null,loaded:Date.now()});save();pcourse=S.courses[c.id];playStep('setup')};
+    $('#bg').onclick=()=>{preload(c);playStep('find')};
+    $('#lback').onclick=()=>playStep('find');
+    return;
+  }
+  $('#lcancel').onclick=()=>{if(busy&&!busy.search)busy.abort();else playStep('find')};
+  const tick=()=>{
+    if(!$('#lsub')||pstep!=='loading'){clearInterval(renderLoading.t);return}
+    const n=Math.round((Date.now()-loadT0)/1000);
+    $('#lmsg').textContent=n<5?'Getting holes, greens and hazards':n<12?'Asking a backup map server too':'The free map servers are busy, hang on';
+    $('#lsub').textContent=n>=3?`${n}s`:' ';
+  };
+  tick();renderLoading.t=setInterval(tick,1000);
 }
 /* a course with no map at all, centred on where you are now */
 async function quickCourse(){
-  if(busy)return;
+  if(busy&&!busy.search)return;
   sheet(`<h3>Play without a course map</h3><div class="field"><label>Course name</label><input id="qn" placeholder="e.g. Saturday round" enterkeyhint="done"></div>
     <button class="btn pri" id="qgo" style="width:100%">Continue</button>`,el=>{
       const go_=async()=>{
         const name=el.querySelector('#qn').value.trim()||'Unmapped course';
         let pos=S.lastCenter||[41.68,-71.27];try{pos=await getOnce()}catch(e){}
-        const id='x'+Date.now();S.courses[id]={id,name,pos,holes:[],rating:null,slope:null,loaded:Date.now()};save();el.remove();startRoundSheet(S.courses[id]);
+        const id='x'+Date.now();S.courses[id]={id,name,pos,holes:[],rating:null,slope:null,loaded:Date.now()};save();el.remove();
+        if(busy?.search)busy.abort();pcourse=S.courses[id];playStep('setup');
       };
       el.querySelector('#qgo').onclick=go_;el.querySelector('#qn').onkeydown=e=>{if(e.key==='Enter')go_()};
     });
 }
-function startRoundSheet(c){
-  const mapped=mappedN(c);
-  const s=sheet(`<h3>${esc(c.name)}</h3>
-    <p class="small muted" style="margin-top:-6px">${mapped?`${mapped===c.holes.length?mapped:`${mapped} of ${c.holes.length}`} holes mapped in OpenStreetMap${c.holes.some(h=>h.line&&!h.green)?' · some greens missing':''}${mapped<c.holes.length?'. The others play with GPS and Set green':''}.`:'No hole map for this course yet. You can still play: tap the map for a distance to any spot, and tap Set green on a hole to get front/middle/back yardages there. Greens you set are saved for next time.'}</p>
-    <div class="field"><label>Holes</label><select id="nh"><option value="18">18 holes</option><option value="9f">Front 9</option><option value="9b">Back 9</option></select></div>
-    <div class="two"><div class="field"><label>Course rating</label><input id="cr" type="number" step="0.1" inputmode="decimal" placeholder="e.g. 69.8" value="${c.rating??''}"></div>
-    <div class="field"><label>Slope</label><input id="sl" type="number" inputmode="numeric" placeholder="e.g. 121" value="${c.slope??''}"></div></div>
-    <p class="small muted">Rating and slope are on the scorecard or the USGA course rating lookup. Leave blank for a rough handicap based on par.</p>
-    <div class="row" style="margin-top:12px"><button class="btn ghost" id="dl">Save for offline</button><button class="btn pri" id="tee" style="flex:1">Tee off</button></div>
-    ${c.id[0]==='x'?'':`<button class="btn ghost" id="rl" style="width:100%;margin-top:8px">Reload course from OpenStreetMap</button>`}`,el=>{
-      el.querySelector('#tee').onclick=()=>{
-        c.rating=parseFloat(el.querySelector('#cr').value)||null;c.slope=parseInt(el.querySelector('#sl').value)||null;
-        const nh=el.querySelector('#nh').value;
-                const range=nh==='9f'?[0,9]:nh==='9b'?[9,18]:[0,18];
-        const holes=[];for(let i=range[0];i<range[1];i++){const h=c.holes[i];holes.push({n:i+1,par:h?.par||4,hcp:h?.hcp||null,shots:[],putts:0,pen:0,fw:null})}
-        const r={id:'r'+Date.now(),courseId:c.id,course:c.name,date:new Date().toLocaleDateString('en-CA'),rating:c.rating,slope:c.slope,holes,hole:range[0],start:range[0],done:false};
-        c.last=Date.now();S.rounds.push(r);S.cur=r.id;save();el.remove();preview=false;previewWhy=null;forceLive=false;previewPos=null;renderPlay();keepAwake();
-      };
-      el.querySelector('#dl').onclick=()=>{cacheTiles(c);};
-      el.querySelector('#rl')&&(el.querySelector('#rl').onclick=async()=>{el.querySelector('#rl').textContent='Reloading…';try{const full=await loadCourse(c);Object.assign(c,full,{rating:c.rating,slope:c.slope,custom:c.custom});save();el.remove();startRoundSheet(c)}catch(e){el.querySelector('#rl').textContent='Failed: '+e.message}});
-    });
+function holeChoices(c){
+  const n=c.holes.length;
+  return n&&n<=9?[['9f',`${n} holes`]]:[['18','18 holes'],['9f','Front 9'],['9b','Back 9']];
+}
+function renderSetup(){
+  const c=pcourse;if(!c)return playStep('find');
+  const mapped=mappedN(c),slots=c.holes.length,ch=holeChoices(c);
+  let nh=ch.some(o=>o[0]===c.lastHoles)?c.lastHoles:ch[0][0];
+  const par=c.holes.reduce((s,h)=>s+(h.par||0),0);
+  $('#main').innerHTML=`<section class="view pflow setup">
+    <header class="phead"><button class="back" id="back" aria-label="Back">‹</button><div><p class="eyebrow">Round setup</p><h1>${esc(c.name)}</h1></div></header>
+    <p class="cinfo">${mapped?`${mapped===slots?mapped:`${mapped} of ${slots}`} holes mapped${par&&c.holes.every(h=>h.par)?` · par ${par}`:''}${c.holes.some(h=>h.line&&!h.green)?' · some greens missing':''}${mapped<slots?'. The others play with GPS and Set green':''}`:'No hole map for this course yet. You can still play: tap the map for a distance to any spot, and tap Set green on a hole to get yardages there. Greens you set are saved for next time.'}</p>
+    <h2 class="lbl">Holes</h2>
+    <div class="seg" role="radiogroup" aria-label="Holes">${ch.map(([v,l])=>`<button role="radio" data-nh="${v}" aria-checked="${v===nh}">${l}</button>`).join('')}</div>
+    <h2 class="lbl">Course rating and slope</h2>
+    <div class="two big"><div class="field"><label for="cr">Rating</label><input id="cr" type="number" step="0.1" inputmode="decimal" placeholder="69.8" value="${c.rating??''}"></div>
+      <div class="field"><label for="sl">Slope</label><input id="sl" type="number" inputmode="numeric" placeholder="121" value="${c.slope??''}"></div></div>
+    <p class="small muted hint">${c.rating||c.slope?'Filled in from your last round here.':'On the scorecard or the USGA course rating lookup. Leave blank for a rough handicap based on par.'}</p>
+    <div class="setup-foot"><button class="btn pri big" id="tee">Tee off</button>
+      <div class="row"><button class="btn ghost" id="dl" style="flex:1">Save offline</button>${c.id[0]==='x'?'':`<button class="btn ghost" id="rl" style="flex:1">Reload course</button>`}</div></div>
+  </section>`;
+  $('#back').onclick=()=>playStep('find');
+  document.querySelectorAll('[data-nh]').forEach(b=>b.onclick=()=>{nh=b.dataset.nh;document.querySelectorAll('[data-nh]').forEach(x=>x.setAttribute('aria-checked',x===b))});
+  $('#tee').onclick=()=>{
+    c.rating=parseFloat($('#cr').value)||null;c.slope=parseInt($('#sl').value)||null;c.lastHoles=nh;
+    const range=nh==='9f'?[0,Math.min(9,slots||9)]:nh==='9b'?[9,18]:[0,18];
+    const holes=[];for(let i=range[0];i<range[1];i++){const h=c.holes[i];holes.push({n:i+1,par:h?.par||4,hcp:h?.hcp||null,shots:[],putts:0,pen:0,fw:null})}
+    const r={id:'r'+Date.now(),courseId:c.id,course:c.name,date:new Date().toLocaleDateString('en-CA'),rating:c.rating,slope:c.slope,holes,hole:range[0],start:range[0],done:false};
+    c.last=Date.now();S.rounds.push(r);S.cur=r.id;save();pstep='welcome';preview=false;previewWhy=null;forceLive=false;previewPos=null;renderPlay();keepAwake();
+  };
+  $('#dl').onclick=()=>cacheTiles(c);
+  $('#rl')&&($('#rl').onclick=async()=>{const b=$('#rl');b.textContent='Reloading…';b.disabled=true;try{const full=await loadCourse(c);Object.assign(c,full,{rating:c.rating,slope:c.slope,custom:c.custom,lastHoles:c.lastHoles});save();if(pstep==='setup'&&tab==='play')renderSetup();toast(`Reloaded: ${mappedN(c)} holes mapped`)}catch(e){if($('#rl')){b.textContent='Reload failed';b.disabled=false}}});
 }
 
 /* ================= offline tiles ================= */
@@ -1053,7 +1212,7 @@ function renderBag(){
       <div class="row"><button class="btn" id="exp" style="flex:1">Copy backup</button><button class="btn" id="dlb" style="flex:1">Download backup</button></div>
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
-    <p class="note">Carry v1.14 · Course maps from OpenStreetMap contributors · Imagery © Esri</p>
+    <p class="note">Carry v1.15 · Course maps from OpenStreetMap contributors · Imagery © Esri</p>
   </section>`;
   document.querySelectorAll('[data-on]').forEach(x=>x.onchange=()=>{S.bag[+x.dataset.on].on=x.checked;save()});
   document.querySelectorAll('[data-d]').forEach(x=>x.onchange=()=>{S.bag[+x.dataset.d].d=Math.max(0,+x.value||0);save()});
