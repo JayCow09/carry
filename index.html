@@ -209,6 +209,8 @@ body.focus nav.tabs{display:none}
 .chip.warn{color:var(--warn)}
 .haz{position:absolute;left:0;right:0;bottom:10px;z-index:500;display:flex;gap:6px;overflow-x:auto;padding:0 10px;scrollbar-width:none;touch-action:pan-x;overscroll-behavior:contain}
 .haz:empty{pointer-events:none!important}
+#map{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#map.measuring{cursor:crosshair}
 .haz .chip{font-size:12px;padding:4px 9px}
 .haz .chip{flex:none;font-variant-numeric:tabular-nums}
 .haz .chip i{font-style:normal;color:var(--mute);font-weight:600}
@@ -884,7 +886,7 @@ function renderFind(){
     <div class="list" id="res"></div>
     <div class="sec" id="queue"></div>
     <div class="sec" id="saved"></div>
-    <div class="sec notlisted"><h2>Course not listed?</h2><p class="small muted">Play anyway: score and shots are tracked, tap the map for a distance to any spot, and set a green once to get yardages on that hole from then on.</p>
+    <div class="sec notlisted"><h2>Course not listed?</h2><p class="small muted">Play anyway: score and shots are tracked, press and hold the map for a distance to any spot, and set a green once to get yardages on that hole from then on.</p>
       <button class="btn ghost" id="quick" style="width:100%">Play without a course map</button></div>
   </section>`;
   $('#back').onclick=()=>{if(busy?.search)busy.abort();playStep('welcome')};
@@ -1095,7 +1097,7 @@ function renderSetup(){
   const par=c.holes.reduce((s,h)=>s+(h.par||0),0);
   $('#main').innerHTML=`<section class="view pflow setup">
     <header class="phead"><button class="back" id="back" aria-label="Back">‹</button><div><p class="eyebrow">Round setup</p><h1>${esc(c.name)}</h1></div></header>
-    <p class="cinfo">${mapped?`${holeCount(c)?holeCount(c)+'-hole course · ':''}${mapped===slots?mapped:`${mapped} of ${slots}`} holes mapped${par&&c.holes.every(h=>h.par)?` · par ${par}`:''}${c.holes.some(h=>h.line&&!h.green)?' · some greens missing':''}${mapped<slots?'. The others play with GPS and Set green':''}`:'No hole map for this course yet. You can still play: tap the map for a distance to any spot, and tap Set green on a hole to get yardages there. Greens you set are saved for next time.'}</p>
+    <p class="cinfo">${mapped?`${holeCount(c)?holeCount(c)+'-hole course · ':''}${mapped===slots?mapped:`${mapped} of ${slots}`} holes mapped${par&&c.holes.every(h=>h.par)?` · par ${par}`:''}${c.holes.some(h=>h.line&&!h.green)?' · some greens missing':''}${mapped<slots?'. The others play with GPS and Set green':''}`:'No hole map for this course yet. You can still play: press and hold the map for a distance to any spot, and tap Set green on a hole to get yardages there. Greens you set are saved for next time.'}</p>
     <h2 class="lbl">Holes</h2>
     <div class="seg" role="radiogroup" aria-label="Holes">${ch.map(([v,l])=>`<button role="radio" data-nh="${v}" aria-checked="${v===nh}">${l}</button>`).join('')}</div>
     <h2 class="lbl">Course rating and slope</h2>
@@ -1345,12 +1347,27 @@ function buildMap(){
   L_.line=L.polyline([],{color:'#fff',weight:2.5}).addTo(map);
   L_.tline=L.polyline([],{color:'#ffd166',weight:2.5}).addTo(map);
   L_.shots=L.layerGroup().addTo(map);
-  map.on('click',e=>{
-    const p=[e.latlng.lat,e.latlng.lng];
-    if(setGreenMode){setGreen(p);return}
-    target=target&&hav(target,p)<6?null:p;update();
-  });
+  map.on('click',e=>{if(setGreenMode)setGreen([e.latlng.lat,e.latlng.lng])});
+  holdMeasure();
   drawShots();
+}
+/* Measure anywhere: press and hold the map, the distance follows your finger, let go and it's gone
+   (no leftover marks on the map). A quick swipe still pans; two fingers still pinch. */
+function holdMeasure(){
+  const el=map.getContainer();let t=null,on=false,id=null,x0=0,y0=0;
+  const at=e=>{const q=map.mouseEventToLatLng(e);return[q.lat,q.lng]};
+  const stop=()=>{clearTimeout(t);t=null;id=null;if(!on)return;on=false;target=null;map.dragging.enable();el.classList.remove('measuring');update()};
+  el.addEventListener('pointerdown',e=>{
+    if(id!=null){stop();return}                                   // second finger: it's a pinch
+    if(setGreenMode||e.target.closest('.leaflet-marker-icon.leaflet-interactive'))return; // the preview dot drags itself
+    id=e.pointerId;x0=e.clientX;y0=e.clientY;
+    t=setTimeout(()=>{t=null;on=true;map.dragging.disable();el.classList.add('measuring');target=at(e);update();navigator.vibrate?.(10)},350);
+  });
+  el.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;
+    if(t&&Math.hypot(e.clientX-x0,e.clientY-y0)>8){clearTimeout(t);t=null;id=null}  // moved first: a pan
+    else if(on){target=at(e);update()}});
+  ['pointerup','pointercancel'].forEach(k=>el.addEventListener(k,e=>{if(e.pointerId===id)stop()}));
+  el.addEventListener('contextmenu',e=>e.preventDefault());
 }
 /* Drawn map: the course's OSM areas painted as simple textures (patterns in #arts) instead of
    satellite photos. Works offline and reads well in sun. Satellite stays one tap away. */
