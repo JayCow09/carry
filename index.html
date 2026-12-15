@@ -69,6 +69,7 @@ nav.tabs svg{width:22px;height:22px}
   <main id="main"></main>
   <svg id="arts" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
     <pattern id="a-rough" width="18" height="18" patternUnits="userSpaceOnUse"><rect width="18" height="18" fill="#4f8236"/><g fill="#457530"><circle cx="3" cy="4" r="1.3"/><circle cx="12" cy="8" r="1.1"/><circle cx="7" cy="14" r="1.2"/><circle cx="16" cy="16" r="1"/></g></pattern>
+    <pattern id="a-wood" width="44" height="44" patternUnits="userSpaceOnUse"><rect width="44" height="44" fill="#44772f"/><g fill="#3a6a28"><circle cx="10" cy="10" r="10"/><circle cx="32" cy="14" r="11"/><circle cx="16" cy="32" r="10.5"/><circle cx="38" cy="38" r="9"/><circle cx="0" cy="44" r="7"/><circle cx="44" cy="0" r="7"/><circle cx="0" cy="0" r="6"/><circle cx="44" cy="44" r="5"/></g></pattern>
     <pattern id="a-fw" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="28" height="28" fill="#79b84c"/><rect width="14" height="28" fill="#84c456"/></pattern>
     <pattern id="a-tee" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="8" height="8" fill="#8ccd5c"/><rect width="4" height="8" fill="#97d667"/></pattern>
     <pattern id="a-green" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="#9ade6c"/><path d="M0 0h5v5H0zM5 5h5v5H5z" fill="#a3e576"/></pattern>
@@ -493,7 +494,7 @@ function load(){
   // the drawn map came (fmt 5) they lack the fairway/rough outlines the drawn map needs; before fmt 6,
   // water cut at the map box edge was closed with a straight line into giant false lakes: refresh them quietly
   for(const c of Object.values(S.courses)){
-    if(c.fmt>=7||c.id[0]==='x'||!c.holes?.length)continue;
+    if(c.fmt>=8||c.id[0]==='x'||!c.holes?.length)continue;
     if(!S.queue.some(q=>q.id===c.id))S.queue.push({id:c.id,name:c.name,pos:c.pos,bb:c.bb||null,tries:0,next:0,refresh:true});
   }
 }
@@ -634,7 +635,7 @@ function osmToOverpass(els){
   const nodes=new Map(),ways=new Map(),seen=new Set(),out=[];
   els.forEach(e=>{if(e.type==='node')nodes.set(e.id,e);else if(e.type==='way')ways.set(e.id,e)});
   const geom=w=>w.nodes.map(id=>nodes.get(id)).map(n=>n?{lat:n.lat,lon:n.lon}:null);
-  const want=t=>t&&(t.golf||t.natural==='water'||t.waterway==='riverbank'||t.leisure==='golf_course'||t.building==='clubhouse'||t.amenity==='clubhouse');
+  const want=t=>t&&(t.golf||t.natural==='water'||t.waterway==='riverbank'||t.leisure==='golf_course'||t.building==='clubhouse'||t.amenity==='clubhouse'||t.natural==='wood'||t.landuse==='forest'||t.natural==='tree'||t.natural==='tree_row');
   els.forEach(e=>{
     const k=e.type+e.id;if(seen.has(k)||!want(e.tags))return;seen.add(k);
     if(e.type==='way'){const g=geom(e);if(g.filter(Boolean).length>1)out.push({type:'way',id:e.id,tags:e.tags,geometry:g})}
@@ -695,7 +696,7 @@ function courseBox(c){
 async function loadCourse(c,opts){
   if(c.id[0]==='x')return{...c,holes:[],loaded:Date.now()};
   const bb=courseBox(c).join(','),self=c.id[0]==='w'?`way(${c.id.slice(1)})`:c.id[0]==='r'?`rel(${c.id.slice(1)})`:null;
-  const fromOverpass=async signal=>nonEmpty((await overpass(`[out:json][timeout:25];${self?`${self};out geom;`:''}(way["golf"](${bb});node["golf"="clubhouse"](${bb});way["building"="clubhouse"](${bb});way["natural"="water"](${bb});rel["natural"="water"](${bb}););out geom(${bb});`,{signal})).elements);
+  const fromOverpass=async signal=>nonEmpty((await overpass(`[out:json][timeout:25];${self?`${self};out geom;`:''}(way["golf"](${bb});node["golf"="clubhouse"](${bb});way["building"="clubhouse"](${bb});way["natural"="water"](${bb});rel["natural"="water"](${bb});way["natural"="wood"](${bb});way["landuse"="forest"](${bb});rel["natural"="wood"](${bb});rel["landuse"="forest"](${bb});node["natural"="tree"](${bb});way["natural"="tree_row"](${bb}););out geom(${bb});`,{signal})).elements);
   const fromOsm=async signal=>osmToOverpass(await osmApiElements(courseBox(c),signal));
   const els=await firstOf([[0,fromOverpass],[5000,fromOsm]],opts);
   return buildCourse(c,els);
@@ -708,6 +709,15 @@ function buildCourse(c,els){
     // the clubhouse: a point for the course map (v1.27.2, fmt 7)
     if(t.golf==='clubhouse'||t.building==='clubhouse'||t.amenity==='clubhouse'){
       const g=e.type==='node'?[[e.lat,e.lon]]:(e.geometry||[]).filter(Boolean).map(p=>[p.lat,p.lon]);if(g.length&&!club)club=centroid(g);continue}
+    // trees for the drawn map (v1.29.1, fmt 8): woods as areas, single trees as points, tree rows as lines.
+    // Woods cut at the map box edge are closed anyway: they're only drawn (under the fairways), never hazards
+    if(t.natural==='tree'&&e.type==='node'){const a=art.tree||(art.tree=[]);if(a.length<3000)a.push([+e.lat.toFixed(6),+e.lon.toFixed(6)]);continue}
+    if(t.natural==='tree_row'){if(e.geometry)pieces(e.geometry).forEach(g=>(art.trow||(art.trow=[])).push(thin(g,2)));continue}
+    if(t.natural==='wood'||t.landuse==='forest'){
+      const shut=g=>closed(g)?g:[...g,g[0]],rs=e.type==='relation'?(role=>joinRings((e.members||[]).filter(m=>(m.role==='inner')===(role==='inner')&&m.geometry?.length>1).flatMap(m=>pieces(m.geometry)))):null;
+      const outer=rs?rs('outer'):e.geometry?joinRings(pieces(e.geometry)):[],inner=rs?rs('inner').filter(g=>g.length>2).map(shut):[];
+      outer.filter(g=>g.length>2).map(shut).forEach(g=>(art.wood||(art.wood=[])).push([thin(g,3),...inner.filter(h=>inPoly(h[0],g)).map(h=>thin(h,3))]));
+      continue}
     if(t.leisure==='golf_course'){if(+t.holes>0)tagged=+t.holes;if(e.type==='way'&&e.geometry)outline.push(...joinRings(pieces(e.geometry)).filter(closed));else outline.push(...joinRings((e.members||[]).filter(m=>m.role==='outer'&&m.geometry?.length>1).flatMap(m=>pieces(m.geometry))).filter(closed));continue}
     // what a feature is comes from its tags; v1.4-1.10 treated every relation as water, which
     // turned multipolygon fairways (sent by the OSM API backup) into water hazards
@@ -764,7 +774,7 @@ function buildCourse(c,els){
   // how many holes the course has: OSM's holes tag on the course, else the highest hole number
   const nHoles=tagged||(max>9?18:max>0?9:null);
   if(outline.length)art.outline=outline.map(o=>thin(o,1.5));
-  return{id:c.id,name:c.name,pos:c.pos,bb:c.bb||null,holes:slots,nHoles,art,clubhouse:club,rating:null,slope:null,loaded:Date.now(),fmt:7};
+  return{id:c.id,name:c.name,pos:c.pos,bb:c.bb||null,holes:slots,nHoles,art,clubhouse:club,rating:null,slope:null,loaded:Date.now(),fmt:8};
 }
 const mappedN=c=>(c?.holes||[]).filter(h=>h&&h.line).length;
 /* hole number -> [main line, second route if the number is mapped twice] */
@@ -1490,11 +1500,23 @@ function smooth(pts,closed=true,n=2){
       o.push([a[0]*.8+b[0]*.2,a[1]*.8+b[1]*.2],[a[0]*.2+b[0]*.8,a[1]*.2+b[1]*.8])}
     if(!closed)o.push(pts[m-1]);pts=o}
   return pts}
+/* single trees and tree rows: one path each (round dots on zero-length / dashed lines), so a
+   course with hundreds of trees is still two shapes; dot size follows the zoom (about 9 m crowns) */
+function drawTrees(a,R){
+  if(!a.tree?.length&&!a.trow?.length)return;
+  const t=a.tree?.length?L.polyline(a.tree.map(p=>[p,p]),{renderer:R,interactive:false,color:'#2f5a20',opacity:1,lineCap:'round'}).addTo(map):null;
+  const w=a.trow?.length?L.polyline(a.trow,{renderer:R,interactive:false,color:'#2f5a20',opacity:1,lineCap:'round'}).addTo(map):null;
+  const size=()=>{const c=map.getCenter(),mpp=40075016*Math.cos(c.lat*RAD)/2**(map.getZoom()+8),px=Math.max(3,Math.min(40,9/mpp));
+    t?.setStyle({weight:px});w?.setStyle({weight:px,dashArray:`0 ${Math.max(px*1.1,4).toFixed(1)}`})};
+  map.whenReady(size);map.on('zoomend',size);
+}
 function drawCourse(c){
   const a=c.art,R=L.svg({padding:.6,pane:mapPane('art',390)}),P=(k,o)=>(a[k]||[]).forEach(p=>L.polygon(p.map(q=>smooth(q)),{renderer:R,interactive:false,lineJoin:'round',...o}).addTo(map));
   P('outline',{stroke:false,fillColor:'url(#a-rough)',fillOpacity:1});
   P('range',{stroke:false,fillColor:'url(#a-rough)',fillOpacity:1});
   P('rough',{stroke:false,fillColor:'url(#a-rough)',fillOpacity:1});
+  P('wood',{stroke:false,fillColor:'url(#a-wood)',fillOpacity:1});
+  drawTrees(a,R);
   P('fw',{color:'#93cf62',weight:1.5,fillColor:'url(#a-fw)',fillOpacity:1});
   P('tee',{color:'#e9f7dc',weight:1.2,fillColor:'url(#a-tee)',fillOpacity:1});
   P('green',{color:'#d3f5b0',weight:2,fillColor:'url(#a-green)',fillOpacity:1});
