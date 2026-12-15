@@ -1645,7 +1645,7 @@ function update(err){
   if(P&&g.center){
     const y=fmb(P,g.poly,g.center);
     if(putt)$('#yd').innerHTML=`<div class="mid">${Math.round(hav(P,g.center)*3.281)}<small style="font-size:22px;letter-spacing:0"> ft</small></div><div class="rec">On the green · to centre${g.poly?'':' (set point)'}</div><div class="small muted">Tap the pin for an exact distance</div>`;
-    else $('#yd').innerHTML=`<div class="r"><span>Back</span>${r0(y.b)}</div><div class="mid">${r0(y.m)}</div><div class="r"><span>Front</span>${r0(y.f)}</div><div class="rec">${y.m<600?'≈ '+esc(recClub(y.m)||''):''}</div>`;
+    else $('#yd').innerHTML=`<div class="r"><span>Back</span>${r0(y.b)}</div><div class="mid">${r0(y.m)}</div><div class="r"><span>Front</span>${r0(y.f)}</div><div class="rec">${y.m<600?'≈ '+esc(recClub(y.m)?clubName(recClub(y.m)):''):''}</div>`;
     L_.line.setLatLngs(target?[]:[P,g.center]);
     clubArcs(!putt&&y.m<600&&y.m>=30?P:null,g.center,y.m);
   }else{if(L_.arcs)L_.arcs.clearLayers();$('#yd').innerHTML=`<div class="mid">–</div><div class="small muted">${g.center?'No position':'Green not mapped'}</div>`;}
