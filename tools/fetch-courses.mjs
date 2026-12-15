@@ -32,9 +32,10 @@ function osmToOverpass(els){
   const nodes=new Map(),ways=new Map(),seen=new Set(),out=[];
   els.forEach(e=>{if(e.type==='node')nodes.set(e.id,e);else if(e.type==='way')ways.set(e.id,e)});
   const geom=w=>w.nodes.map(id=>nodes.get(id)).filter(Boolean).map(n=>({lat:n.lat,lon:n.lon}));
-  const want=t=>t&&(t.golf||t.natural==='water'||t.leisure==='golf_course');
+  const want=t=>t&&(t.golf||t.natural==='water'||t.leisure==='golf_course'||t.natural==='wood'||t.natural==='tree'||t.natural==='tree_row'||t.landuse==='forest');
   els.forEach(e=>{const k=e.type+e.id;if(seen.has(k)||!want(e.tags))return;seen.add(k);
-    if(e.type==='way'){const g=geom(e);if(g.length>1)out.push({type:'way',id:e.id,tags:e.tags,geometry:g})}
+    if(e.type==='node'){if(e.tags.natural==='tree')out.push({type:'node',id:e.id,tags:e.tags,lat:e.lat,lon:e.lon})}
+    else if(e.type==='way'){const g=geom(e);if(g.length>1)out.push({type:'way',id:e.id,tags:e.tags,geometry:g})}
     else if(e.type==='relation')out.push({type:'relation',id:e.id,tags:e.tags,members:(e.members||[]).filter(m=>m.type==='way'&&ways.has(m.ref)).map(m=>({type:'way',ref:m.ref,role:m.role,geometry:geom(ways.get(m.ref))}))})});
   return out;
 }
@@ -54,7 +55,7 @@ for(const w of wanted){
   const box=bb.map(v=>v.toFixed(6)).join(',');
   const self=e.e.type==='way'?`way(${e.e.id});out geom;`:e.e.type==='relation'?`rel(${e.e.id});out geom;`:'';
   let data;
-  try{data=await overpass(`[out:json][timeout:90];${self}(way["golf"](${box});way["natural"="water"](${box});rel["natural"="water"](${box}););out geom(${box});`)}
+  try{data=await overpass(`[out:json][timeout:90];${self}(way["golf"](${box});way["natural"="water"](${box});rel["natural"="water"](${box});way["natural"~"^(wood|tree_row)$"](${box});rel["natural"="wood"](${box});way["landuse"="forest"](${box});node["natural"="tree"](${box}););out geom(${box});`)}
   catch(err){console.log('Overpass map failed, using the OSM API');data={elements:osmToOverpass(await osmMap(bb))}}
   const holes=data.elements.filter(x=>x.tags?.golf==='hole').length;
   console.log(`${name} (${id}): ${data.elements.length} features, ${holes} hole lines`);
