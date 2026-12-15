@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.29.1">
+<html lang="en" data-version="v1.30.1">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -709,7 +709,7 @@ function buildCourse(c,els){
     // the clubhouse: a point for the course map (v1.27.2, fmt 7)
     if(t.golf==='clubhouse'||t.building==='clubhouse'||t.amenity==='clubhouse'){
       const g=e.type==='node'?[[e.lat,e.lon]]:(e.geometry||[]).filter(Boolean).map(p=>[p.lat,p.lon]);if(g.length&&!club)club=centroid(g);continue}
-    // trees for the drawn map (v1.29.1, fmt 8): woods as areas, single trees as points, tree rows as lines.
+    // trees for the drawn map (v1.30.1, fmt 8): woods as areas, single trees as points, tree rows as lines.
     // Woods cut at the map box edge are closed anyway: they're only drawn (under the fairways), never hazards
     if(t.natural==='tree'&&e.type==='node'){const a=art.tree||(art.tree=[]);if(a.length<3000)a.push([+e.lat.toFixed(6),+e.lon.toFixed(6)]);continue}
     if(t.natural==='tree_row'){if(e.geometry)pieces(e.geometry).forEach(g=>(art.trow||(art.trow=[])).push(thin(g,2)));continue}
@@ -1602,16 +1602,25 @@ function recClub(dist){
 }
 /* Club arcs: partial rings around you at the recommended club's distance and the clubs either
    side of it (two above or two below at the ends of the bag), facing the green. */
-function clubArcs(P,aim,dist){
-  if(L_.arcs)L_.arcs.clearLayers();else{L_.arcs=L.layerGroup().addTo(map);map.on('zoomend',()=>L_.arcArgs&&clubArcs(...L_.arcArgs))}
-  L_.arcArgs=[P,aim,dist];
-  const bag=bagByDist(),rec=recClub(dist);if(!P||!aim||!rec||bag.length<2)return;
+const arcSpan=m=>Math.min(.45,22/Math.max(m,1)*1.1+.12);   // ~±15-25°, wider for short clubs
+// which arcs show (recommended club first, then its neighbours) and how to place points on them
+function arcSet(P,aim,dist){
+  const bag=bagByDist(),rec=recClub(dist);if(!P||!aim||!rec||bag.length<2)return null;
   const i=bag.findIndex(b=>b.n===rec),lo=Math.max(0,Math.min(i-1,bag.length-3)),show=bag.slice(lo,lo+3);
   const la=P[0]*Math.PI/180,M=111320,bear=Math.atan2((aim[1]-P[1])*Math.cos(la),aim[0]-P[0]);
   const at=(m,b)=>[P[0]+m*Math.cos(b)/M,P[1]+m*Math.sin(b)/(M*Math.cos(la))];
+  return{show:show.sort((a,b)=>(b.n===rec)-(a.n===rec)),rec,at,bear};
+}
+// outline points of the arcs (ends and middle), so a fit can keep them all on screen
+function arcPts(P,aim,dist){const A=arcSet(P,aim,dist);if(!A)return[];
+  return A.show.flatMap(b=>{const m=b.d/YD,s=arcSpan(m);return[-1,-.5,0,.5,1].map(k=>A.at(m,A.bear+s*k))})}
+function clubArcs(P,aim,dist){
+  if(L_.arcs)L_.arcs.clearLayers();else{L_.arcs=L.layerGroup().addTo(map);map.on('zoomend',()=>L_.arcArgs&&clubArcs(...L_.arcArgs))}
+  L_.arcArgs=[P,aim,dist];
+  const A=arcSet(P,aim,dist);if(!A)return;const{show,rec,at,bear}=A;
   const placed=[];
-  show.sort((a,b)=>(b.n===rec)-(a.n===rec)).forEach(b=>{
-    const m=b.d/YD,mine=b.n===rec,span=Math.min(.45,22/Math.max(m,1)*1.1+.12),pts=[];   // ~±15-25°, wider for short clubs
+  show.forEach(b=>{
+    const m=b.d/YD,mine=b.n===rec,span=arcSpan(m),pts=[];
     for(let k=-12;k<=12;k++)pts.push(at(m,bear+span*k/12));
     L.polyline(pts,{color:'#000',weight:mine?6:4.5,opacity:.28,interactive:false}).addTo(L_.arcs);
     L.polyline(pts,{color:'#fff',weight:mine?3:2,opacity:mine?.95:.7,dashArray:mine?null:'2 6',lineCap:'round',interactive:false}).addTo(L_.arcs);
@@ -1759,29 +1768,25 @@ function autoNote(msg,undo){
 function fitHole(){
   if(!map)return;const r=cur(),c=courseOf(r),h=c.holes[r.hole],g=greenOf(r.hole);
   map.setMinZoom(0);
-  // keep the hole clear of the floating header and controls; no zoom animation (a hole switch can remove the map mid-animation)
-  // Safe area: below the header, above the lowest row of chips; then, if you or the flag still sit
-  // under the yardage box or a chip, push that edge in and fit again.
-  const wr=map.getContainer().parentElement.getBoundingClientRect(),H=wr.height,M=12;
+  // Safe area (Jason's red box): from below the lowest thing at the top (header, yardage card, the
+  // pills on the right) down to just above the highest thing at the bottom (hazard chips, last-shot
+  // chip, controls), with side margins. Everything that matters is fitted inside it: the hole (or
+  // what's left of it), the green, you, and the club arcs. No zoom animation (a hole switch can
+  // remove the map mid-animation).
+  const wr=map.getContainer().parentElement.getBoundingClientRect(),H=wr.height,M=14;
   const rel=el=>{const b=el.getBoundingClientRect();return b.width&&b.height?{l:b.left-wr.left,t:b.top-wr.top,r:b.right-wr.left,b:b.bottom-wr.top}:null};
-  const boxes=[...document.querySelectorAll('.view.play .ovl #yd, .view.play .ovl #gps>*, .view.play .ovl #haz>*, .view.play .ovl #mstyle, .view.play .ovl #ls')].map(rel).filter(b=>b&&b.r>0&&b.l<wr.width);
-  const hb=$('.hbar'),ct=$('.ctrl'),low=boxes.filter(b=>b.t>H/2).map(b=>b.t);
-  let top=(hb?rel(hb)?.b||0:0)+M,bot=H-Math.min(ct?rel(ct)?.t??H:H,...low)+M;
-  const P=playerPos(),near=P&&g.center&&hav(P,g.center)<700,keys=[g.center,near?P:null].filter(Boolean);
+  const boxes=[...document.querySelectorAll('.view.play>.hbar, .view.play .ovl #yd, .view.play .ovl .rcol>*:not(.hide):not(#recenter):not(#gps), .view.play .ovl #gps>*, .view.play .ovl #haz>*, .view.play .ovl #ls:not(.hide), .view.play>.ctrl')].map(rel).filter(b=>b&&b.r>0&&b.l<wr.width);
+  const up=boxes.filter(b=>(b.t+b.b)/2<H/2),dnb=boxes.filter(b=>(b.t+b.b)/2>=H/2);
+  let top=Math.max(0,...up.map(b=>b.b))+M,bot=H-Math.min(H,...dnb.map(b=>b.t))+M;
+  if(H-top-bot<160){const k=(top+bot-(H-160))/2;top-=k;bot-=k}   // tiny screens: never squeeze the map shut
+  const P=playerPos(),near=P&&g.center&&hav(P,g.center)<700;
   // walking the hole (live GPS, or dropping the preview dot): frame just what's left (you to the green), so the map zooms in as you go
   const t0=h?.tee||h?.line?.[0],walk=near&&t0&&hav(P,g.center)<hav(t0,g.center)-40;FIT.p=!preview&&P?P:null;
-  const fit=()=>{const o={animate:false,paddingTopLeft:[M,top],paddingBottomRight:[M,bot]};
-    if(PV.on&&!PV.off){if(g.poly)fitPts([...g.poly,...(near?[P]:[])],.35,20,o);else map.setView(g.center,20,{animate:false})}
-    else if(walk)fitPts([P,...(g.poly||[g.center])],.15,19,o);
-    else if(h?.line)fitPts([...h.line,...(g.poly||[]),...(near?[P]:[])],.08,undefined,o);else if(g.center)map.setView(g.center,18,{animate:false})};
-  fit();
-  for(let n=0;n<4&&h?.line;n++){
-    let moved=false;
-    for(const k of keys){const q=screenPt(k);
-      for(const b of boxes)if(q.x>b.l-M&&q.x<b.r+M&&q.y>b.t-M&&q.y<b.b+M){
-        if((b.t+b.b)/2<H/2){if(b.b+M+10>top){top=b.b+M+10;moved=true}}else if(H-b.t+M+10>bot){bot=H-b.t+M+10;moved=true}}}
-    if(!moved||top+bot>H-80)break;fit();
-  }
+  const dg=near?yd(P,g.center):0,arcs=near&&dg>=30&&dg<600&&!(PV.on&&!PV.off)?arcPts(P,g.center,dg):[];
+  const o={animate:false,paddingTopLeft:[M,top],paddingBottomRight:[M,bot]};
+  if(PV.on&&!PV.off){if(g.poly)fitPts([...g.poly,...(near?[P]:[])],.35,20,o);else map.setView(g.center,20,{animate:false})}
+  else if(walk)fitPts([P,...(g.poly||[g.center]),...arcs],.06,19,o);
+  else if(h?.line)fitPts([...h.line,...(g.poly||[]),...(near?[P]:[]),...arcs],.05,undefined,o);else if(g.center)map.setView(g.center,18,{animate:false});
   // you can zoom out a little past the hole, not across the county; and the Recenter pill goes
   FIT.z=map.getZoom();FIT.c=map.getCenter();map.setMinZoom(Math.max(12,FIT.z-1.5));
   $('#recenter')?.classList.add('hide');
@@ -2148,7 +2153,7 @@ function renderSettings(){
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
     <div class="sec"><h2>About</h2><p class="small muted">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p></div>
-    <p class="note">Carry v1.29.1</p>
+    <p class="note">Carry v1.30.1</p>
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
