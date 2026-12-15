@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.29.0">
+<html lang="en" data-version="v1.29.1">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -1364,6 +1364,10 @@ function holdMeasure(keep){
     if(id!=null){stop();return}                                   // second finger: it's a pinch
     if(setGreenMode||e.target.closest('.leaflet-marker-icon.leaflet-interactive'))return; // the preview dot drags itself
     id=e.pointerId;x0=e.clientX;y0=e.clientY;
+    const go=()=>{t=null;on=true;map.dragging.disable();el.classList.add('measuring');target=at(e);update()};
+    // Press and maintain: touching near the spot you left grabs it right away (no wait), instead of panning
+    if(keep&&target){const q=screenPt(target),w=el.parentElement.getBoundingClientRect();
+      if(Math.hypot(e.clientX-w.left-q.x,e.clientY-w.top-q.y)<40){go();return}}
     t=setTimeout(()=>{t=null;on=true;map.dragging.disable();el.classList.add('measuring');target=at(e);update();navigator.vibrate?.(10)},350);
   });
   el.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;
@@ -1633,7 +1637,7 @@ function update(err){
   if(P){
     if(!L_.me){L_.me=L.circleMarker(P,{radius:9,color:'#fff',weight:3,fillColor:'#2b7cff',fillOpacity:1}).addTo(map)}
     L_.me.setLatLng(P);L_.me.setStyle({fillColor:preview?'#8a8f98':'#2b7cff'});
-    if(preview&&!L_.drag){L_.drag=L.marker(P,{draggable:true,opacity:0,icon:L.divIcon({className:'',iconSize:[44,44]})}).addTo(map);L_.drag.on('drag',e=>{previewPos=[e.latlng.lat,e.latlng.lng];update()});L_.drag.on('dragend',()=>{if(!autoHole(playerPos(),'drop'))update()})}
+    if(preview&&!L_.drag){L_.drag=L.marker(P,{draggable:true,opacity:0,icon:L.divIcon({className:'',iconSize:[44,44]})}).addTo(map);L_.drag.on('drag',e=>{previewPos=[e.latlng.lat,e.latlng.lng];update()});L_.drag.on('dragend',()=>{if(autoHole(playerPos(),'drop'))return;update();if($('#recenter')?.classList.contains('hide'))fitHole()})}
     if(!preview&&L_.drag){L_.drag.remove();L_.drag=null}
     if(L_.drag&&!previewPos)L_.drag.setLatLng(P);
   }
@@ -1742,8 +1746,8 @@ function fitHole(){
   const hb=$('.hbar'),ct=$('.ctrl'),low=boxes.filter(b=>b.t>H/2).map(b=>b.t);
   let top=(hb?rel(hb)?.b||0:0)+M,bot=H-Math.min(ct?rel(ct)?.t??H:H,...low)+M;
   const P=playerPos(),near=P&&g.center&&hav(P,g.center)<700,keys=[g.center,near?P:null].filter(Boolean);
-  // walking the hole on live GPS: frame just what's left (you to the green), so the map zooms in as you go
-  const t0=h?.tee||h?.line?.[0],walk=near&&!preview&&t0&&hav(P,g.center)<hav(t0,g.center)-40;FIT.p=!preview&&P?P:null;
+  // walking the hole (live GPS, or dropping the preview dot): frame just what's left (you to the green), so the map zooms in as you go
+  const t0=h?.tee||h?.line?.[0],walk=near&&t0&&hav(P,g.center)<hav(t0,g.center)-40;FIT.p=!preview&&P?P:null;
   const fit=()=>{const o={animate:false,paddingTopLeft:[M,top],paddingBottomRight:[M,bot]};
     if(PV.on&&!PV.off){if(g.poly)fitPts([...g.poly,...(near?[P]:[])],.35,20,o);else map.setView(g.center,20,{animate:false})}
     else if(walk)fitPts([P,...(g.poly||[g.center])],.15,19,o);
@@ -2122,7 +2126,7 @@ function renderSettings(){
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
     <div class="sec"><h2>About</h2><p class="small muted">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p></div>
-    <p class="note">Carry v1.29.0</p>
+    <p class="note">Carry v1.29.1</p>
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
