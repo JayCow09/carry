@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.28.1">
+<html lang="en" data-version="v1.29.0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -207,7 +207,10 @@ body.focus nav.tabs{display:none}
 .gps .chip{text-align:right}
 .chip{background:color-mix(in srgb,var(--bg) 94%,transparent);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;box-shadow:0 1px 6px rgba(0,0,0,.2)}
 .chip.warn{color:var(--warn)}
-.haz{position:absolute;left:0;right:0;bottom:10px;z-index:500;display:flex;gap:6px;overflow-x:auto;padding:0 10px;scrollbar-width:none}
+.haz{position:absolute;left:0;right:0;bottom:10px;z-index:500;display:flex;gap:6px;overflow-x:auto;padding:0 10px;scrollbar-width:none;touch-action:pan-x;overscroll-behavior:contain}
+.haz:empty{pointer-events:none!important}
+#map{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#map.measuring{cursor:crosshair}
 .haz .chip{font-size:12px;padding:4px 9px}
 .haz .chip{flex:none;font-variant-numeric:tabular-nums}
 .haz .chip i{font-style:normal;color:var(--mute);font-weight:600}
@@ -273,6 +276,8 @@ table.sc{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;f
 .hnum.on b{background:var(--acc);color:#fff;transform:scale(1.15)}
 .chouse span{display:inline-flex;align-items:center;gap:5px;transform:translate(-50%,-50%);white-space:nowrap;padding:5px 10px;border-radius:14px;background:#fff;color:#14301f;font:700 12px system-ui;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 .chouse svg{width:15px;height:15px}
+#map.rot .hnum b{rotate:var(--unrot)}
+#map.rot .chouse span{transform-origin:0 0;transform:rotate(var(--unrot)) translate(-50%,-50%)}
 .hdots{font-style:normal;color:var(--acc2);font-size:18px;line-height:0;margin-left:3px;letter-spacing:-2px;vertical-align:-1px}
 .netl{display:grid;gap:2px;margin:4px 0 12px;padding:12px 14px;border-radius:14px;background:var(--panel)}
 .netl b{font-size:20px}.netl0{margin:0 0 10px}
@@ -366,8 +371,14 @@ body:not(.inround):not(.focus) .welcome{padding-bottom:calc(96px + var(--safe-b)
 .view.play>.mapwrap{grid-row:1/-1;grid-column:1;position:relative}
 .view.play>.hbar,.view.play>.ovl,.view.play>.ctrl{grid-column:1;z-index:600}
 .view.play>.hbar{grid-row:1}.view.play>.ctrl{grid-row:3}
-/* iPhone blurs the strip under the status bar: keep the header's text below it, over a calm dark band */
-.view.play::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(var(--safe-t) + 30px);z-index:550;pointer-events:none;background:linear-gradient(light-dark(rgba(0,0,0,.35),rgba(0,0,0,.6)) calc(100% - 30px),transparent)}
+/* iPhone (iOS 26) frosts the strip under the status bar. Tint that strip in the tone of whatever is
+   behind it so it blends in: the page colour on plain screens, the map/fog colour on the round and
+   course map, a deep green on the welcome art. Fades out below the status bar. */
+:root{--sbar:var(--bg)}
+body:has(.welcome){--sbar:rgba(14,40,20,.55)}
+body::after{content:"";position:fixed;left:0;right:0;top:0;height:calc(var(--safe-t) + 18px);z-index:1500;pointer-events:none;background:linear-gradient(var(--sbar) calc(100% - 18px),transparent)}
+body:has(.view.play)::after{display:none}
+.view.play::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(var(--safe-t) + 30px);z-index:550;pointer-events:none;background:linear-gradient(light-dark(#eceeeb,#1b1d1c) calc(100% - 30px),transparent)}
 .ovl{grid-row:2;position:relative;pointer-events:none}
 .ovl>*{pointer-events:auto}
 .ovl .lastshot{pointer-events:none}
@@ -643,8 +654,10 @@ async function findCourses(center,name,opts){
   // name search: Nominatim only (Overpass name searches time out on every public server);
   // near me: Overpass and Nominatim, an empty list from one doesn't stop the other
   try{list=await firstOf(name?[[0,signal=>nominatimCourses(center,name,signal)]]:[[0,fromOverpass],[2500,signal=>nominatimCourses(center,name,signal)]],opts)}
-  catch(e){if(mine.length&&e.name!=='AbortError')return mine;if(e.message==='no courses found')return[];throw e}
-  return[...mine,...list.filter(c=>!mine.some(m=>m.id===c.id))];
+  catch(e){if(mine.length&&e.name!=='AbortError')return mine.sort((a,b)=>a.d-b.d);if(e.message==='no courses found')return[];throw e}
+  // saved courses take their place by distance (a saved course miles away isn't "closest to you")
+  const all=[...mine,...list.filter(c=>!mine.some(m=>m.id===c.id))];
+  return name?all:all.sort((a,b)=>a.d-b.d);
 }
 /* "Bristol, RI": the town and state shown under a course name. From a Nominatim address or
    OSM addr: tags; a course that has neither gets one reverse lookup (fillPlaces), and every
@@ -873,7 +886,7 @@ function renderFind(){
     <div class="list" id="res"></div>
     <div class="sec" id="queue"></div>
     <div class="sec" id="saved"></div>
-    <div class="sec notlisted"><h2>Course not listed?</h2><p class="small muted">Play anyway: score and shots are tracked, tap the map for a distance to any spot, and set a green once to get yardages on that hole from then on.</p>
+    <div class="sec notlisted"><h2>Course not listed?</h2><p class="small muted">Play anyway: score and shots are tracked, press and hold the map for a distance to any spot, and set a green once to get yardages on that hole from then on.</p>
       <button class="btn ghost" id="quick" style="width:100%">Play without a course map</button></div>
   </section>`;
   $('#back').onclick=()=>{if(busy?.search)busy.abort();playStep('welcome')};
@@ -1084,7 +1097,7 @@ function renderSetup(){
   const par=c.holes.reduce((s,h)=>s+(h.par||0),0);
   $('#main').innerHTML=`<section class="view pflow setup">
     <header class="phead"><button class="back" id="back" aria-label="Back">‹</button><div><p class="eyebrow">Round setup</p><h1>${esc(c.name)}</h1></div></header>
-    <p class="cinfo">${mapped?`${holeCount(c)?holeCount(c)+'-hole course · ':''}${mapped===slots?mapped:`${mapped} of ${slots}`} holes mapped${par&&c.holes.every(h=>h.par)?` · par ${par}`:''}${c.holes.some(h=>h.line&&!h.green)?' · some greens missing':''}${mapped<slots?'. The others play with GPS and Set green':''}`:'No hole map for this course yet. You can still play: tap the map for a distance to any spot, and tap Set green on a hole to get yardages there. Greens you set are saved for next time.'}</p>
+    <p class="cinfo">${mapped?`${holeCount(c)?holeCount(c)+'-hole course · ':''}${mapped===slots?mapped:`${mapped} of ${slots}`} holes mapped${par&&c.holes.every(h=>h.par)?` · par ${par}`:''}${c.holes.some(h=>h.line&&!h.green)?' · some greens missing':''}${mapped<slots?'. The others play with GPS and Set green':''}`:'No hole map for this course yet. You can still play: press and hold the map for a distance to any spot, and tap Set green on a hole to get yardages there. Greens you set are saved for next time.'}</p>
     <h2 class="lbl">Holes</h2>
     <div class="seg" role="radiogroup" aria-label="Holes">${ch.map(([v,l])=>`<button role="radio" data-nh="${v}" aria-checked="${v===nh}">${l}</button>`).join('')}</div>
     <h2 class="lbl">Course rating and slope</h2>
@@ -1168,6 +1181,7 @@ function renderHole(){
       <div class="acts" id="acts"><button class="btn pri" id="mark">Mark shot<small>Hold to add a stroke only</small></button><button class="btn pri fin hide" id="fin">Final putt<small>Next hole ›</small></button><button class="btn" id="undo">Undo</button></div>
     </div></section>`;
   $('#menu').onclick=roundMenu;
+  ['touchstart','touchmove','pointerdown','pointermove','mousedown','wheel'].forEach(t=>$('#haz').addEventListener(t,e=>e.stopPropagation(),{passive:true})); // swiping the hazard chips never pans the map
   $('#topar').onclick=()=>go('card');
   $('#prev').onclick=()=>moveHole(-1);
   $('#next').onclick=()=>moveHole(1);
@@ -1275,19 +1289,25 @@ function renderCourseMap(){
     <div class="mapwrap"><div id="map"></div></div>
     <header class="hbar cmh"><button id="cmback" aria-label="Back to the hole">‹</button><div class="t"><h2>${esc(c.name)}</h2><span>Tap a hole to go there</span></div><span></span></header>
   </section>`;
+  const hb=$('.hbar').getBoundingClientRect(),wr=$('.cmapv .mapwrap'),all=[];
+  c.holes.forEach(h=>h?.line&&all.push(...h.line));if(c.clubhouse)all.push(c.clubhouse);
+  setRotation(all.length>1?bestTurn(all,wr.clientWidth-20,wr.clientHeight-hb.bottom-30):0);
   map=L.map('map',{zoomControl:false,attributionControl:false,maxZoom:19,zoomSnap:.25});
+  if(ROT.a)map.mouseEventToContainerPoint=rotPoint;
   const drawn=mapStyle(c)==='drawn';$('#map').classList.toggle('drawn',drawn);
   if(drawn)drawCourse(c);else L.tileLayer(TILE,{maxZoom:20,maxNativeZoom:19}).addTo(map);
-  const pts=[];
-  c.holes.forEach((h,i)=>{if(!h?.line)return;pts.push(...h.line);
-    const on=i===r.hole,mid=h.line[Math.floor(h.line.length/2)]||h.tee;
+  drawCourseFog(c);
+  const ms=[],lines=L.layerGroup().addTo(map);
+  c.holes.forEach((h,i)=>{if(!h?.line)return;const on=i===r.hole;
     L.polyline(h.line,{color:'#fff',weight:on?3:2,opacity:on?.95:.6,dashArray:on?null:'4 6',interactive:false}).addTo(map);
-    L.marker(h.tee,{icon:L.divIcon({className:'hnum'+(on?' on':''),html:`<b>${i+1}</b>`,iconSize:[30,30]})}).addTo(map).on('click',()=>{r.hole=i;save();renderPlay()});
+    const m=L.marker(h.tee,{zIndexOffset:on?1000:0,icon:L.divIcon({className:'hnum'+(on?' on':''),html:`<b>${i+1}</b>`,iconSize:[30,30]})}).addTo(map).on('click',()=>{r.hole=i;save();renderPlay()});
+    m._home=L.latLng(h.tee);ms.push(m);
   });
-  if(c.clubhouse){pts.push(c.clubhouse);L.marker(c.clubhouse,{interactive:false,icon:L.divIcon({className:'chouse',html:`<span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9H3z"/><path d="M10 20v-5h4v5"/></svg>Clubhouse</span>`,iconSize:[0,0]})}).addTo(map)}
+  let ch=null;
+  if(c.clubhouse){ch=L.marker(c.clubhouse,{interactive:false,zIndexOffset:-100,icon:L.divIcon({className:'chouse',html:`<span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9H3z"/><path d="M10 20v-5h4v5"/></svg>Clubhouse</span>`,iconSize:[0,0]})}).addTo(map);ch._home=L.latLng(c.clubhouse)}
   const P=playerPos();if(P&&!preview)L.circleMarker(P,{radius:8,color:'#fff',weight:3,fillColor:'#2b7cff',fillOpacity:1}).addTo(map);
-  const hb=$('.hbar').getBoundingClientRect();
-  if(pts.length)map.fitBounds(L.latLngBounds(pts).pad(.06),{paddingTopLeft:[10,hb.bottom+6],paddingBottomRight:[10,20],animate:false});else map.setView(c.pos,16);
+  if(all.length)fitPts(all,.04,19,{paddingTopLeft:[14,hb.bottom+14],paddingBottomRight:[14,24]});else map.setView(c.pos,16);
+  spreadLabels(ms,ch,lines);map.on('zoomend',()=>spreadLabels(ms,ch,lines));
   $('#cmback').onclick=()=>renderPlay();
 }
 /* tab bar during a round: hidden everywhere; off the round screen a bar leads back to it */
@@ -1327,12 +1347,30 @@ function buildMap(){
   L_.line=L.polyline([],{color:'#fff',weight:2.5}).addTo(map);
   L_.tline=L.polyline([],{color:'#ffd166',weight:2.5}).addTo(map);
   L_.shots=L.layerGroup().addTo(map);
-  map.on('click',e=>{
-    const p=[e.latlng.lat,e.latlng.lng];
-    if(setGreenMode){setGreen(p);return}
-    target=target&&hav(target,p)<6?null:p;update();
-  });
+  // Settings > Measuring: press and drag either way; 'hold' (default) clears on release, 'keep' leaves the spot
+  const keep=S.settings.measure==='keep';
+  map.on('click',e=>{if(setGreenMode){setGreen([e.latlng.lat,e.latlng.lng]);return}
+    if(keep&&target&&Date.now()-(holdMeasure.end||0)>400){target=null;update()}}); // keep mode: a quick tap clears the spot
+  holdMeasure(keep);
   drawShots();
+}
+/* Measure anywhere: press and hold the map, the distance follows your finger. Let go and it's gone
+   (no leftover marks), or with keep it stays where you let go. A quick swipe still pans; two fingers still pinch. */
+function holdMeasure(keep){
+  const el=map.getContainer();let t=null,on=false,id=null,x0=0,y0=0;
+  const at=e=>{const q=map.mouseEventToLatLng(e);return[q.lat,q.lng]};
+  const stop=()=>{clearTimeout(t);t=null;id=null;if(!on)return;on=false;holdMeasure.end=Date.now();if(!keep)target=null;map.dragging.enable();el.classList.remove('measuring');update()};
+  el.addEventListener('pointerdown',e=>{
+    if(id!=null){stop();return}                                   // second finger: it's a pinch
+    if(setGreenMode||e.target.closest('.leaflet-marker-icon.leaflet-interactive'))return; // the preview dot drags itself
+    id=e.pointerId;x0=e.clientX;y0=e.clientY;
+    t=setTimeout(()=>{t=null;on=true;map.dragging.disable();el.classList.add('measuring');target=at(e);update();navigator.vibrate?.(10)},350);
+  });
+  el.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;
+    if(t&&Math.hypot(e.clientX-x0,e.clientY-y0)>8){clearTimeout(t);t=null;id=null}  // moved first: a pan
+    else if(on){target=at(e);update()}});
+  ['pointerup','pointercancel'].forEach(k=>el.addEventListener(k,e=>{if(e.pointerId===id)stop()}));
+  el.addEventListener('contextmenu',e=>e.preventDefault());
 }
 /* Drawn map: the course's OSM areas painted as simple textures (patterns in #arts) instead of
    satellite photos. Works offline and reads well in sun. Satellite stays one tap away. */
@@ -1355,6 +1393,76 @@ function holeCorridor(h,g,e=0,sh=[0,0]){
   const cap=(c,nv,rad,dir)=>{const a0=Math.atan2(nv[1],nv[0]),out=[];for(let k=1;k<12;k++){const a=a0+dir*Math.PI*k/12;out.push([c[0]+Math.cos(a)*rad,c[1]+Math.sin(a)*rad])}return out};
   const ring=[...L,...cap(P[n-1],N[n-1],Re,-1),...Rr.reverse(),...cap(P[0],[-N[0][0],-N[0][1]],W,-1)];
   return smooth(ring,true,4).map(q=>ll([q[0]+sh[0],q[1]+sh[1]])); // soft, flowing curve
+}
+/* Whole-course fog: the union of every hole's corridor, found as the outline of a distance field
+   (marching squares), so overlapping holes merge into one clean cutout. Plain fills only (no filters). */
+function fieldRings(F,box,step,thr){
+  const [x0,y0,x1,y1]=box,nx=Math.ceil((x1-x0)/step)+1,ny=Math.ceil((y1-y0)/step)+1,v=(i,j)=>F[j*nx+i]-thr;
+  const pt=(k)=>{const[t,i,j]=k.split(',').map((q,n)=>n?+q:q),a=v(i,j),b=t==='h'?v(i+1,j):v(i,j+1),f=a/(a-b);
+    return t==='h'?[x0+(i+f)*step,y0+j*step]:[x0+i*step,y0+(j+f)*step]};
+  const adj=new Map(),link=(a,b)=>{(adj.get(a)||adj.set(a,[]).get(a)).push(b);(adj.get(b)||adj.set(b,[]).get(b)).push(a)};
+  const S={1:[['T','L']],2:[['T','R']],3:[['L','R']],4:[['R','B']],5:[['T','L'],['R','B']],6:[['T','B']],7:[['L','B']],8:[['L','B']],9:[['T','B']],10:[['T','R'],['L','B']],11:[['R','B']],12:[['L','R']],13:[['T','R']],14:[['T','L']]};
+  for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){
+    const k=(v(i,j)<0)|(v(i+1,j)<0)<<1|(v(i+1,j+1)<0)<<2|(v(i,j+1)<0)<<3;if(!S[k])continue;
+    const E={T:`h,${i},${j}`,B:`h,${i},${j+1}`,L:`v,${i},${j}`,R:`v,${i+1},${j}`};
+    S[k].forEach(([a,b])=>link(E[a],E[b]));
+  }
+  const seen=new Set(),rings=[];
+  for(const k0 of adj.keys()){if(seen.has(k0))continue;const ring=[];let prev=null,k=k0;
+    while(k&&!seen.has(k)){seen.add(k);ring.push(pt(k));const n=adj.get(k),nx2=n[0]!==prev?n[0]:n[1];prev=k;k=nx2}
+    if(ring.length>3)rings.push(ring)}
+  return rings;
+}
+function drawCourseFog(c,W=45){
+  const hs=c.holes.map((h,i)=>h?.line?.length>1?[h,greenOf(i)]:null).filter(Boolean);if(!hs.length)return;
+  const o=hs[0][0].line[0],kx=Math.cos(o[0]*RAD)*111320,ky=110540;
+  const xy=p=>[(p[1]-o[1])*kx,(o[0]-p[0])*ky],ll=q=>[o[0]-q[1]/ky,o[1]+q[0]/kx]; // x east, y south (metres)
+  const segs=[],discs=[];
+  hs.forEach(([h,g])=>{const pts=[...h.line];if(g?.center&&hav(pts[pts.length-1],g.center)>10)pts.push(g.center);
+    const P=pts.map(xy);for(let i=0;i<P.length-1;i++)segs.push([...P[i],...P[i+1]]);
+    const gc=g?.center||pts[pts.length-1],gr=g?.poly?Math.max(...g.poly.map(q=>hav(q,gc))):18;discs.push([...xy(gc),Math.max(W,gr+25)])});
+  if(c.clubhouse)discs.push([...xy(c.clubhouse),40]);
+  const all=[...segs.flatMap(s=>[[s[0],s[1]],[s[2],s[3]]]),...discs],M=W+80,step=6;
+  const box=[Math.min(...all.map(q=>q[0]))-M,Math.min(...all.map(q=>q[1]))-M,Math.max(...all.map(q=>q[0]))+M,Math.max(...all.map(q=>q[1]))+M];
+  const nx=Math.ceil((box[2]-box[0])/step)+1,ny=Math.ceil((box[3]-box[1])/step)+1,F=new Float32Array(nx*ny);
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const x=box[0]+i*step,y=box[1]+j*step;let m=1e9;
+    for(const[ax,ay,bx,by]of segs){const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));m=Math.min(m,Math.hypot(x-ax-t*dx,y-ay-t*dy)-W)}
+    for(const[cx,cy,r]of discs)m=Math.min(m,Math.hypot(x-cx,y-cy)-r);F[j*nx+i]=m}
+  const rings=(thr,sh=[0,0])=>fieldRings(F,box,step,thr).map(r=>smooth(r,true,2).map(q=>ll([q[0]+sh[0],q[1]+sh[1]])));
+  const d=.08,outer=[[o[0]-d,o[1]-d*1.4],[o[0]-d,o[1]+d*1.4],[o[0]+d,o[1]+d*1.4],[o[0]+d,o[1]-d*1.4]];
+  const R=L.svg({padding:.6,pane:mapPane('fog',395)}),dk=darkUI(),hole=rings(0);
+  L.polygon([outer,...hole],{renderer:R,interactive:false,stroke:false,fillRule:'evenodd',fillColor:dk?'#1b1d1c':'#eceeeb',fillOpacity:1}).addTo(map);
+  const t=(ROT.a||0)*Math.PI/180,dn=[Math.sin(t),Math.cos(t)]; // screen-down in x east / y south metres
+  [[2,2],[5,3],[8,4],[11,5],[14,6],[18,7]].forEach(([e,s])=>L.polygon([...rings(e,[dn[0]*s,dn[1]*s]),...hole],{renderer:R,interactive:false,stroke:false,fillRule:'evenodd',fillColor:'#000',fillOpacity:dk?.09:.035}).addTo(map));
+}
+/* course map labels: push tee numbers apart (and off the clubhouse pill) on screen, with a thin
+   leader back to the tee when one has to move. Rerun on zoom. */
+function spreadLabels(ms,ch,lines){
+  lines.clearLayers();if(!map)return;
+  const tp=p=>{const c=map.latLngToContainerPoint(p);return turn(c.x,c.y)};
+  // nodes: tee numbers (circles) and the clubhouse pill (a box); all can move, the pill moves least
+  const N=ms.map(m=>({m,h:tp(m._home),w:17,hh:17}));
+  if(ch){const e=ch._icon?.firstChild;if(e){const r=e.getBoundingClientRect();N.push({m:ch,h:tp(ch._home),w:r.width/2+2,hh:r.height/2+2,heavy:1})}}
+  N.forEach(n=>{n.x=n.h.x;n.y=n.h.y});
+  for(let it=0;it<160;it++){const k0=it<120?.04:0;
+    for(let i=0;i<N.length;i++)for(let j=i+1;j<N.length;j++){const a=N[i],b=N[j];
+      const dx=b.x-a.x,dy=b.y-a.y,ox=a.w+b.w-Math.abs(dx),oy=a.hh+b.hh-Math.abs(dy);
+      if(ox<=0||oy<=0)continue;
+      if(!a.heavy&&!b.heavy){const d=Math.hypot(dx,dy)||.01;if(d>=34)continue;const k=(34-d)/2/d;
+        a.x-=dx*k;a.y-=dy*k;b.x+=dx*k;b.y+=dy*k;continue}
+      // box overlap: separate along the shorter axis; the pill takes a fifth of the move
+      const wa=a.heavy?.2:.8,wb=b.heavy?.2:.8,sx=dx<0?-1:1,sy=dy<0?-1:1;
+      if(ox<oy){a.x-=sx*ox*wa;b.x+=sx*ox*wb}else{a.y-=sy*oy*wa;b.y+=sy*oy*wb}}
+    N.forEach(n=>{n.x+=(n.h.x-n.x)*k0;n.y+=(n.h.y-n.y)*k0})}
+  N.forEach(n=>{const c0=map.latLngToContainerPoint(n.m._home),d=unturn(n.x-n.h.x,n.y-n.h.y),p=map.containerPointToLatLng(c0.add(d));
+    n.m.setLatLng(p);if(Math.hypot(d.x,d.y)>12)L.polyline([n.m._home,p],{color:'#fff',weight:1.5,opacity:.85,interactive:false}).addTo(lines)});
+}
+/* turn the course map so the course fills the tall phone screen (only when that's clearly bigger) */
+function bestTurn(pts,W,H){
+  const o=pts[0],kx=Math.cos(o[0]*RAD),P=pts.map(p=>[(p[1]-o[1])*kx,o[0]-p[0]]);let best=[0,0];
+  for(let a=0;a<180;a+=5){const r=a*Math.PI/180,X=P.map(p=>p[0]*Math.cos(r)-p[1]*Math.sin(r)),Y=P.map(p=>p[0]*Math.sin(r)+p[1]*Math.cos(r));
+    const sc=Math.min(W/(Math.max(...X)-Math.min(...X)||1e-9),H/(Math.max(...Y)-Math.min(...Y)||1e-9))*(a?1:1.15);if(sc>best[1])best=[a,sc]}
+  return best[0]>90?best[0]-180:best[0];
 }
 function drawFog(h,g,drawn){
   if(!h?.line||h.line.length<2)return;
@@ -1499,7 +1607,7 @@ function update(err){
   if(away!=null&&away<=3000&&preview&&previewWhy==='away'){preview=false;previewWhy=null;previewPos=null}
   const P=playerPos();
   if(P&&!preview&&autoHole(P))return;                          // moved hole: renderHole() redrew everything
-  if(P)puttView(P,g);
+  if(P&&!puttView(P,g)&&!preview&&(!FIT.p||hav(P,FIT.p)>20)&&$('#recenter')?.classList.contains('hide'))fitHole(); // follow you down the hole
   const putt=PV.on&&!PV.off,dst=(a,b)=>putt?Math.round(hav(a,b)*3.281)+' ft':Math.round(yd(a,b));
   // gps chip
   const gp=[];
@@ -1634,8 +1742,11 @@ function fitHole(){
   const hb=$('.hbar'),ct=$('.ctrl'),low=boxes.filter(b=>b.t>H/2).map(b=>b.t);
   let top=(hb?rel(hb)?.b||0:0)+M,bot=H-Math.min(ct?rel(ct)?.t??H:H,...low)+M;
   const P=playerPos(),near=P&&g.center&&hav(P,g.center)<700,keys=[g.center,near?P:null].filter(Boolean);
+  // walking the hole on live GPS: frame just what's left (you to the green), so the map zooms in as you go
+  const t0=h?.tee||h?.line?.[0],walk=near&&!preview&&t0&&hav(P,g.center)<hav(t0,g.center)-40;FIT.p=!preview&&P?P:null;
   const fit=()=>{const o={animate:false,paddingTopLeft:[M,top],paddingBottomRight:[M,bot]};
     if(PV.on&&!PV.off){if(g.poly)fitPts([...g.poly,...(near?[P]:[])],.35,20,o);else map.setView(g.center,20,{animate:false})}
+    else if(walk)fitPts([P,...(g.poly||[g.center])],.15,19,o);
     else if(h?.line)fitPts([...h.line,...(g.poly||[]),...(near?[P]:[])],.08,undefined,o);else if(g.center)map.setView(g.center,18,{animate:false})};
   fit();
   for(let n=0;n<4&&h?.line;n++){
@@ -1650,7 +1761,7 @@ function fitHole(){
   $('#recenter')?.classList.add('hide');
 }
 /* Recenter: after you drag or pinch the map away from the hole, a pill brings it back */
-const FIT={z:null,c:null};
+const FIT={z:null,c:null,p:null};
 function watchRecenter(){
   const el=map.getContainer();let user=false;
   ['pointerdown','touchstart','wheel'].forEach(t=>el.addEventListener(t,()=>{user=true},{passive:true}));
@@ -1995,6 +2106,9 @@ function renderSettings(){
       <div class="field" style="margin-top:12px"><label>Map direction</label>
         <div class="fw" id="mup">${[['hole','Tee at bottom'],['north','North up']].map(([k,n])=>`<button data-up="${k}" aria-pressed="${(S.settings.mapUp||'hole')===k}">${n}</button>`).join('')}</div>
         <p class="small muted" style="margin:6px 0 0">Tee at bottom turns each hole so you look down it toward the green.</p></div>
+      <div class="field" style="margin-top:12px"><label>Measuring on the map</label>
+        <div class="fw" id="mmeas">${[['hold','Press and hold'],['keep','Press and maintain']].map(([k,n])=>`<button data-meas="${k}" aria-pressed="${(S.settings.measure||'hold')===k}">${n}</button>`).join('')}</div>
+        <p class="small muted" style="margin:6px 0 0">${S.settings.measure==='keep'?'Press and drag on the map to measure to any spot. It stays where you let go; tap the map to clear it.':'Press and drag on the map to measure to any spot. Let go and it clears.'}</p></div>
       <div class="field" style="margin-top:12px"><label>Screen colours</label>
         <div class="fw" id="thm">${[['auto','Auto'],['sun','Sun'],['dark','Dark']].map(([k,n])=>`<button data-t="${k}" aria-pressed="${(S.settings.theme||'auto')===k}">${n}</button>`).join('')}</div>
         <p class="small muted" style="margin:6px 0 0">Sun is extra bold and high contrast for bright daylight. Auto follows your phone.</p></div></div>
@@ -2008,10 +2122,11 @@ function renderSettings(){
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
     <div class="sec"><h2>About</h2><p class="small muted">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p></div>
-    <p class="note">Carry v1.28.1</p>
+    <p class="note">Carry v1.29.0</p>
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
+  document.querySelectorAll('[data-meas]').forEach(b=>b.onclick=()=>{S.settings.measure=b.dataset.meas;save();renderSettings()});
   document.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{S.settings.mapUp=b.dataset.up;save();renderSettings()});
   document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{S.settings.theme=b.dataset.t;save();applyTheme();renderSettings()});
   $('#rep').onclick=()=>window.carryReport?window.carryReport.open():toast('Reporter not loaded. Reopen the app while online.');
