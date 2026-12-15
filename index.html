@@ -1146,11 +1146,16 @@ function renderHole(){
   // Tap: mark the shot where you stand. Hold: count a stroke without a spot (replaces the old + Stroke button).
   const mk=$('#mark');let hold=null,held=false;
   const endHold=()=>{clearTimeout(hold);hold=null;mk.classList.remove('holding')};
-  mk.addEventListener('pointerdown',()=>{held=false;mk.classList.add('holding');hold=setTimeout(()=>{held=true;endHold();rh.shots.push({club:null,pos:null});save();refreshCtrl();navigator.vibrate&&navigator.vibrate(30);toast('Stroke added')},500)});
+  /* standing on the green (live GPS, not preview): any new stroke is a putt. The first putt's
+     spot is where the approach ended. The Putts − + stays for corrections. */
+  const puttHere=h=>{const P=puttMode()&&me;if(!P)return false;
+    if(!h.putts&&!h.on)h.on=[+P[0].toFixed(6),+P[1].toFixed(6)];
+    h.putts++;save();refreshCtrl();drawShots();toast(`Putt ${h.putts}`);return true};
+  mk.addEventListener('pointerdown',()=>{held=false;mk.classList.add('holding');hold=setTimeout(()=>{held=true;endHold();navigator.vibrate&&navigator.vibrate(30);if(puttHere(rh))return;rh.shots.push({club:null,pos:null});save();refreshCtrl();toast('Stroke added')},500)});
   ['pointerup','pointerleave','pointercancel'].forEach(e=>mk.addEventListener(e,endHold));
   mk.addEventListener('contextmenu',e=>e.preventDefault());
-  mk.onclick=()=>{if(held){held=false;return}if(autoHole(playerPos(),'mark')){const r2=cur();clubSheet(r2.holes.find(h=>h.n===r2.hole+1))}else clubSheet(rh)};
-  $('#undo').onclick=()=>{if(rh.putts){rh.putts--}else if(rh.shots.length){rh.shots.pop()}else if(rh.pen){rh.pen--}save();refreshCtrl();drawShots()};
+  mk.onclick=()=>{if(held){held=false;return}const moved=autoHole(playerPos(),'mark'),r2=cur(),h2=moved?r2.holes.find(h=>h.n===r2.hole+1):rh;if(!puttHere(h2))clubSheet(h2)};
+  $('#undo').onclick=()=>{if(rh.putts){if(!--rh.putts)delete rh.on}else if(rh.shots.length){rh.shots.pop()}else if(rh.pen){rh.pen--}save();refreshCtrl();drawShots()};
   buildMap();
   startGPS();keepAwake();
   update();
@@ -1168,6 +1173,7 @@ function refreshCtrl(){
   $('#sc').innerHTML=`${holeScore(rh)||'–'}<small>score</small>`;$('#pt').textContent=rh.putts;$('#pn').textContent=rh.pen;
   $('#fw').classList.toggle('hide',!(rh.par>=4&&rh.shots.length));
   if($('#topar'))$('#topar').textContent=toParText(r);
+  const mk=$('#mark'),pm=puttMode();if(mk&&mk.dataset.pm!==String(pm)){mk.dataset.pm=pm;mk.innerHTML=pm?'Mark putt<small>You’re on the green</small>':'Mark shot<small>Hold to add a stroke only</small>'}
 }
 /* running score against par for the holes played so far */
 function toParText(r){
@@ -1508,13 +1514,15 @@ function screenPt(ll){
   const cp=map.latLngToContainerPoint(ll);if(!ROT.a)return cp;
   const w=ROT.el.parentElement,D=ROT.el.offsetWidth;return turn(cp.x-D/2,cp.y-D/2).add([w.clientWidth/2,w.clientHeight/2]);
 }
+// on the green with live GPS: Mark shot counts putts (the putting view is on)
+const puttMode=()=>!preview&&!!me&&PV.on;
 // putting view on/off; returns true when it changed
 function puttView(P,g){
   const on=onGreenNow(P,g,PV.on);
   if(on===PV.on){PV.n=0;return false}
   if(!preview&&++PV.n<2)return false;                           // two fixes in a row
   PV.n=0;PV.on=on;if(!on){PV.off=false;PV.left=true}else PV.left=false;
-  $('.view.play')?.classList.toggle('putt',PV.on&&!PV.off);fitHole();
+  $('.view.play')?.classList.toggle('putt',PV.on&&!PV.off);fitHole();if($('#sc'))refreshCtrl();
   return true;
 }
 const midpt=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
@@ -1537,7 +1545,7 @@ function clubSheet(rh){
 function holeEnd(r,c,h){
   const holed=h.putts>0||r.done||r.holes.some(x=>x!==h&&played(x)&&r.holes.indexOf(x)>r.holes.indexOf(h));
   if(!holed)return null;
-  return c?.custom?.[h.n-1]||c?.holes?.[h.n-1]?.center||null;
+  return h.on||c?.custom?.[h.n-1]||c?.holes?.[h.n-1]?.center||null;
 }
 function shotDistances(){
   const out=[];
