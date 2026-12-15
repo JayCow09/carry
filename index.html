@@ -1122,8 +1122,12 @@ async function cacheTiles(c,quiet){
 /* ================= PLAY: hole view ================= */
 let map=null,L_={},target=null;
 function destroyMap(){if(map){map.remove();map=null;L_={}}}
+let lastView=null;
 function renderHole(){
   fwOpen=false;
+  /* a new round or hole: drop the tap-to-measure spot, the preview dot and putting state, so a
+     spot from another course (or hole) never stays on the map (Jason saw a 5508 yd line) */
+  {const r0=cur(),k=r0&&r0.id+':'+r0.hole;if(k!==lastView){if(!lastView||lastView.split(':')[0]!==r0?.id)previewPos=null;target=null;PV.on=false;PV.off=false;PV.left=false;lastView=k}}
   const r=cur(),c=courseOf(r);
   const hi=r.hole,rh=r.holes.find(h=>h.n===hi+1),ch=c.holes[hi]||{};
   const par=rh.par;
