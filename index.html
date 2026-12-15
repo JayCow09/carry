@@ -1347,8 +1347,11 @@ function buildMap(){
   L_.line=L.polyline([],{color:'#fff',weight:2.5}).addTo(map);
   L_.tline=L.polyline([],{color:'#ffd166',weight:2.5}).addTo(map);
   L_.shots=L.layerGroup().addTo(map);
-  map.on('click',e=>{if(setGreenMode)setGreen([e.latlng.lat,e.latlng.lng])});
-  holdMeasure();
+  const tapMode=S.settings.measure==='tap'; // Settings > Measuring: hold-and-drag (default) or tap to place a spot that stays
+  map.on('click',e=>{const p=[e.latlng.lat,e.latlng.lng];
+    if(setGreenMode){setGreen(p);return}
+    if(tapMode){target=target&&hav(target,p)<6?null:p;update()}});
+  if(!tapMode)holdMeasure();
   drawShots();
 }
 /* Measure anywhere: press and hold the map, the distance follows your finger, let go and it's gone
@@ -2103,6 +2106,9 @@ function renderSettings(){
       <div class="field" style="margin-top:12px"><label>Map direction</label>
         <div class="fw" id="mup">${[['hole','Tee at bottom'],['north','North up']].map(([k,n])=>`<button data-up="${k}" aria-pressed="${(S.settings.mapUp||'hole')===k}">${n}</button>`).join('')}</div>
         <p class="small muted" style="margin:6px 0 0">Tee at bottom turns each hole so you look down it toward the green.</p></div>
+      <div class="field" style="margin-top:12px"><label>Measuring on the map</label>
+        <div class="fw" id="mmeas">${[['hold','Hold and drag'],['tap','Tap to place']].map(([k,n])=>`<button data-meas="${k}" aria-pressed="${(S.settings.measure||'hold')===k}">${n}</button>`).join('')}</div>
+        <p class="small muted" style="margin:6px 0 0">${S.settings.measure==='tap'?'Tap the map to measure to a spot. It stays until you tap it again.':'Press and hold the map, drag to any spot, let go and it clears.'}</p></div>
       <div class="field" style="margin-top:12px"><label>Screen colours</label>
         <div class="fw" id="thm">${[['auto','Auto'],['sun','Sun'],['dark','Dark']].map(([k,n])=>`<button data-t="${k}" aria-pressed="${(S.settings.theme||'auto')===k}">${n}</button>`).join('')}</div>
         <p class="small muted" style="margin:6px 0 0">Sun is extra bold and high contrast for bright daylight. Auto follows your phone.</p></div></div>
@@ -2120,6 +2126,7 @@ function renderSettings(){
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
+  document.querySelectorAll('[data-meas]').forEach(b=>b.onclick=()=>{S.settings.measure=b.dataset.meas;save();renderSettings()});
   document.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{S.settings.mapUp=b.dataset.up;save();renderSettings()});
   document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{S.settings.theme=b.dataset.t;save();applyTheme();renderSettings()});
   $('#rep').onclick=()=>window.carryReport?window.carryReport.open():toast('Reporter not loaded. Reopen the app while online.');
