@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.26.4">
+<html lang="en" data-version="v1.26.5">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -271,7 +271,11 @@ table.sc{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;f
 .s.bo{border:2px solid var(--mute)}
 .s.db{border:2px solid var(--mute);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--mute)}
 .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.kpi{background:var(--panel);border-radius:14px;padding:14px}
+.kpi{background:var(--panel);border-radius:14px;padding:14px;position:relative}
+.sinfo{width:22px;height:22px;border-radius:50%;border:1.5px solid currentColor;color:var(--mute);font:italic 700 12px/1 Georgia,serif;display:inline-grid;place-items:center;padding:0;background:none;opacity:.8}
+.kpi .sinfo{position:absolute;top:10px;right:10px}
+.kpi.big .sinfo{color:inherit}
+.sec h2 .sinfo{margin-left:8px;vertical-align:3px}
 .kpi b{display:block;font:600 34px/1 Newsreader,serif;margin-top:4px}
 .kpi span{font-size:13px;color:var(--mute);font-weight:700}
 .kpi.big{grid-column:1/-1;background:var(--acc);color:#fff}
@@ -1681,20 +1685,35 @@ function renderStats(){
   $('#main').innerHTML=`<section class="view">
     <div class="vhead"><h1>Your game</h1><span class="muted small">${done.length} round${done.length===1?'':'s'}</span></div>
     <div class="kpis">
-      <div class="kpi big"><span>Handicap estimate</span><b>${hc.idx==null?'–':hc.idx}</b><span>${hc.idx==null?`Needs 3 finished 18-hole rounds (${hc.n} so far)`:`From ${hc.n} round${hc.n>1?'s':''}${hc.rough?' · rough: some rounds have no rating/slope':''}`}</span></div>
-      <div class="kpi"><span>Scoring avg (18)</span><b>${scoreAvg==null?'–':scoreAvg.toFixed(1)}</b></div>
-      <div class="kpi"><span>Putts / round</span><b>${putts==null?'–':putts.toFixed(1)}</b></div>
-      <div class="kpi"><span>Fairways hit</span><b>${fir==null?'–':Math.round(fir)+'%'}</b>${miss?`<span>${miss.L} left · ${miss.R} right</span>`:''}</div>
-      <div class="kpi"><span>Greens in reg.</span><b>${gir==null?'–':Math.round(gir)+'%'}</b></div>
+      <div class="kpi big" data-stat="hcp"><button class="sinfo" data-info="hcp" aria-label="What is this?">i</button><span>Handicap estimate</span><b>${hc.idx==null?'–':hc.idx}</b><span>${hc.idx==null?`Needs 3 finished 18-hole rounds (${hc.n} so far)`:`From ${hc.n} round${hc.n>1?'s':''}${hc.rough?' · rough: some rounds have no rating/slope':''}`}</span></div>
+      <div class="kpi" data-stat="avg"><button class="sinfo" data-info="avg" aria-label="What is this?">i</button><span>Scoring avg (18)</span><b>${scoreAvg==null?'–':scoreAvg.toFixed(1)}</b></div>
+      <div class="kpi" data-stat="putts"><button class="sinfo" data-info="putts" aria-label="What is this?">i</button><span>Putts / round</span><b>${putts==null?'–':putts.toFixed(1)}</b></div>
+      <div class="kpi" data-stat="fir"><button class="sinfo" data-info="fir" aria-label="What is this?">i</button><span>Fairways hit</span><b>${fir==null?'–':Math.round(fir)+'%'}</b>${miss?`<span>${miss.L} left · ${miss.R} right</span>`:''}</div>
+      <div class="kpi" data-stat="gir"><button class="sinfo" data-info="gir" aria-label="What is this?">i</button><span>Greens in reg.</span><b>${gir==null?'–':Math.round(gir)+'%'}</b></div>
     </div>
-    <div class="sec"><h2>Average score by par</h2><div class="bars">${byPar.map(b=>`<div class="bar"><span>Par ${b.p}</span><div class="tr"><i style="width:${b.v?Math.min(100,b.v/(b.p+4)*100):0}%"></i></div><b>${b.v?b.v.toFixed(2):'–'}</b></div>`).join('')}</div></div>
-    <div class="sec"><h2>Club distances</h2>${clubs.length?`<div class="bars">${clubs.map(c=>`<div class="bar"><span>${esc(c.name)}</span><div class="tr"><i style="width:${c.avg/mx*100}%"></i></div><b>${Math.round(c.avg)} yd</b></div>`).join('')}</div><p class="note">Average of tracked shots (outliers trimmed once there are 6+). The club picker uses these once a club has 3 shots.</p>`:'<p class="muted">Mark shots with a club on the course and your real distances show up here.</p>'}</div>
+    <div class="sec" data-stat="bypar"><h2>Average score by par<button class="sinfo" data-info="bypar" aria-label="What is this?">i</button></h2><div class="bars">${byPar.map(b=>`<div class="bar"><span>Par ${b.p}</span><div class="tr"><i style="width:${b.v?Math.min(100,b.v/(b.p+4)*100):0}%"></i></div><b>${b.v?b.v.toFixed(2):'–'}</b></div>`).join('')}</div></div>
+    <div class="sec" data-stat="clubs"><h2>Club distances<button class="sinfo" data-info="clubs" aria-label="What is this?">i</button></h2>${clubs.length?`<div class="bars">${clubs.map(c=>`<div class="bar"><span>${esc(c.name)}</span><div class="tr"><i style="width:${c.avg/mx*100}%"></i></div><b>${Math.round(c.avg)} yd</b></div>`).join('')}</div><p class="note">Average of tracked shots (outliers trimmed once there are 6+). The club picker uses these once a club has 3 shots.</p>`:'<p class="muted">Mark shots with a club on the course and your real distances show up here.</p>'}</div>
     ${coursesSection()}
     <div class="sec"><h2>Rounds</h2><div class="list">${[...done].reverse().map(r=>{const t=r.holes.reduce((s,h)=>s+holeScore(h),0),p=r.holes.filter(played).reduce((s,h)=>s+h.par,0);return`<button class="item" data-r="${esc(r.id)}"><span><b>${esc(r.course)}</b><span class="muted small">${esc(r.date)} · ${r.holes.length} holes${r.diff!=null&&r.holes.length===18?' · diff '+r.diff:''}</span></span><b>${t} <span class="muted small">${t-p>0?'+':''}${t-p||'E'}</span></b></button>`}).join('')||'<p class="muted">Finished rounds will list here.</p>'}</div></div>
   </section>`;
   document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const r=S.rounds.find(x=>x.id===b.dataset.r);viewRound=r;renderCardFor(r)});
   document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>removeCourse(b.dataset.del));
+  document.querySelectorAll('[data-info]').forEach(b=>b.onclick=e=>{e.stopPropagation();statInfo(b.dataset.info)});
+  document.querySelectorAll('.kpi[data-stat]').forEach(t=>t.onclick=()=>statTap(t.dataset.stat));
 }
+/* What each stat means and how Carry works it out (the ⓘ buttons on Stats) */
+const STAT_INFO={
+  hcp:['Handicap estimate','Roughly how many strokes over a course\'s difficulty you usually shoot. Each finished 18-hole round becomes a score differential (your score, with any hole capped at net double bogey, compared with the course rating and slope), and Carry averages your best few of your last 20. It needs 3 rounds. Without a rating and slope it uses par, so treat it as rough.'],
+  avg:['Scoring average','Your average total score over finished 18-hole rounds. 9-hole rounds aren\'t included.'],
+  putts:['Putts per round','How many putts you take in a finished 18-hole round, on average. Tour pros average about 29; many amateurs are in the mid 30s. On the green, Mark putt and Final putt count them for you.'],
+  fir:['Fairways hit','How often your tee shot finishes in the fairway on par 4s and 5s (par 3s don\'t count). Carry sets it from where your next shot was marked: inside a mapped fairway is a hit, otherwise left or right of the hole. You can change it on the hole. The left and right counts show which way you tend to miss.'],
+  gir:['Greens in regulation','Reaching the green with two putts left for par: in 1 stroke on a par 3, 2 on a par 4, 3 on a par 5. Carry counts your strokes and penalties before putting. More greens in regulation usually means lower scores.'],
+  bypar:['Average score by par','Your average strokes on par 3s, 4s and 5s across finished rounds. Compare each with its par to see where you lose the most shots.'],
+  clubs:['Club distances','How far each club goes on average, from shots you marked: the distance from where you hit to where your next shot, or your first putt, was marked. With 6 or more shots, the longest and shortest are left out.'],
+};
+function statInfo(k){const t=STAT_INFO[k];if(!t)return;sheet(`<h3>${t[0]}</h3><p style="margin:6px 0 14px;line-height:1.5">${t[1]}</p><button class="btn" style="width:100%" onclick="this.closest('.sheet').remove()">Got it</button>`)}
+/* tapping a stat tile: the info for now; later this opens its trend over time */
+function statTap(k){statInfo(k)}
 /* Stats: one card per course with the details that used to crowd the Play screen */
 function coursesSection(){
   const list=Object.values(S.courses);
@@ -1866,7 +1885,7 @@ function renderSettings(){
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
     <div class="sec"><h2>About</h2><p class="small muted">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p></div>
-    <p class="note">Carry v1.26.4</p>
+    <p class="note">Carry v1.26.5</p>
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
