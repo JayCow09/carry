@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.19.0">
+<html lang="en" data-version="v1.19.1">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -45,7 +45,11 @@ input,select{font-size:16px;padding:10px 12px;border:1px solid var(--line);borde
 <body>
 
 <style>
-#app{display:grid;grid-template-rows:minmax(0,1fr) auto;position:fixed;top:0;left:0;right:0;height:100vh;height:var(--app-h,100dvh)}
+#app{display:grid;grid-template-rows:minmax(0,1fr) auto;position:fixed;inset:0}
+/* Home-screen app on iOS 26+: WebKit lays the page out one status bar short of the screen and
+   paints nothing below that, leaving a black band at the bottom (WebKit bugs 301108/301994).
+   Asking for a root taller than the short viewport makes iOS hand over the full screen. */
+@media (display-mode:standalone){html,body{height:100vh}html{overflow:hidden;min-height:min(100lvh,calc(100% + env(safe-area-inset-top)))}}
 #main{grid-row:1}nav.tabs,#rbar{grid-row:2}
 /* during a round: no tab bar. The round screen has a menu; other screens get a bar back to the round */
 body.inround nav.tabs{display:none}
@@ -1353,7 +1357,7 @@ function renderSettings(){
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
     <div class="sec"><h2>About</h2><p class="small muted">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p></div>
-    <p class="note">Carry v1.19.0</p>
+    <p class="note">Carry v1.19.1</p>
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
@@ -1366,15 +1370,7 @@ function renderSettings(){
 }
 
 /* ================= boot ================= */
-// Home-screen app on iPhone: some iOS versions report a viewport shorter than the screen, which
-// leaves a gap at the bottom and makes everything look shifted up. Size the app to the screen.
-function fitApp(){
-  const sa=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
-  const portrait=innerHeight>innerWidth,full=portrait?Math.max(screen.height,screen.width):Math.min(screen.height,screen.width);
-  const gap=full-innerHeight;
-  document.documentElement.style.setProperty('--app-h',sa&&gap>0&&gap<=140?full+'px':'100dvh');
-}
-fitApp();addEventListener('resize',fitApp);addEventListener('orientationchange',()=>setTimeout(fitApp,300));addEventListener('pageshow',fitApp);
+
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 // Update check: an installed app often resumes instead of reloading, so compare the live version on open and when brought back
 let updShown=false;
