@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.20.0">
+<html lang="en" data-version="v1.21.0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -178,8 +178,10 @@ body.focus nav.tabs{display:none}
 .rmenu{display:grid;gap:8px}
 .rmenu .item{font-weight:700}
 .rmenu .item small{font-weight:600;color:var(--mute)}
-.mapwrap{position:relative;min-height:0}
+.mapwrap{position:relative;min-height:0;overflow:hidden}
 #map{position:absolute;inset:0;background:#2a3a2a}
+#map.rot{inset:auto;transform:rotate(var(--rot));transform-origin:50% 50%}
+#map.rot .tgt div{transform-origin:0 0;transform:rotate(var(--unrot)) translate(-50%,-130%)}
 .yd{position:absolute;top:10px;left:10px;z-index:500;background:color-mix(in srgb,var(--bg) 94%,transparent);border-radius:14px;padding:8px 12px;box-shadow:0 2px 12px rgba(0,0,0,.25);min-width:120px}
 .yd .r{display:flex;justify-content:space-between;gap:12px;font-weight:700;font-size:18px;font-variant-numeric:tabular-nums}
 .yd .r span{color:var(--mute);font-weight:600;font-size:13px;align-self:center}
@@ -1044,7 +1046,9 @@ $('#rbar').onclick=()=>go('play');
 function buildMap(){
   destroyMap();
   const r=cur(),c=courseOf(r),h=c.holes[r.hole];
+  setRotation(holeUp()?holeAngle(h,greenOf(r.hole)):0);
   map=L.map('map',{zoomControl:false,attributionControl:false,maxZoom:20,tap:true});
+  if(ROT.a)map.mouseEventToContainerPoint=rotPoint;
   const drawn=mapStyle(c)==='drawn';
   $('#map').classList.toggle('drawn',drawn);
   if(drawn)drawCourse(c);
@@ -1088,6 +1092,53 @@ function drawCourse(c){
   P('water',{color:'#9fd0f5',weight:1.5,fillColor:'url(#a-water)',fillOpacity:1});
   P('bunker',{color:'#c8b27a',weight:1.2,fillColor:'url(#a-sand)',fillOpacity:1});
   (a.path||[]).forEach(p=>L.polyline(p,{renderer:R,interactive:false,color:'#c9c4b4',weight:3,opacity:.75}).addTo(map));
+}
+/* Hole up: the map turns so the tee is at the bottom and the green at the top. Leaflet can't
+   rotate, so #map is made a square big enough to cover the screen at any angle and turned with
+   CSS; taps and drags are turned back into the map's own frame (rotPoint, Draggable patch). */
+const ROT={a:0};
+const holeUp=()=>S.settings.mapUp!=='north';
+function holeAngle(h,g){
+  const t=h?.tee,e=g?.center;if(!t||!e||hav(t,e)<20)return 0;
+  const P=x=>L.CRS.EPSG3857.latLngToPoint(L.latLng(x),20),d=P(e).subtract(P(t));
+  return -90-Math.atan2(d.y,d.x)*180/Math.PI;          // turns tee→green to point up the screen
+}
+function setRotation(a){
+  const el=$('#map'),w=el?.parentElement;if(!el)return;
+  a=((a%360)+540)%360-180;ROT.a=Math.abs(a)<1?0:a;ROT.el=el;
+  el.classList.toggle('rot',!!ROT.a);
+  if(!ROT.a){el.style.cssText='';return}
+  const W=w.clientWidth,H=w.clientHeight,D=Math.ceil(Math.hypot(W,H))+2;
+  el.style.cssText=`width:${D}px;height:${D}px;left:${(W-D)/2}px;top:${(H-D)/2}px;--rot:${ROT.a}deg;--unrot:${-ROT.a}deg`;
+}
+// screen vector -> map container vector (undo the CSS turn)
+const unturn=(x,y,a=-ROT.a*Math.PI/180)=>L.point(x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a));
+const turn=(x,y)=>unturn(x,y,ROT.a*Math.PI/180);
+function rotPoint(e){
+  const b=ROT.el.parentElement.getBoundingClientRect(),D=ROT.el.offsetWidth;
+  return unturn(e.clientX-b.left-b.width/2,e.clientY-b.top-b.height/2).add([D/2,D/2]);
+}
+// drags (map pan, preview dot) measure finger moves on screen: turn them into the map's frame
+(()=>{const D=L.Draggable.prototype,down=D._onDown,move=D._onMove;
+  const on=d=>ROT.a&&ROT.el&&ROT.el.contains(d._element);
+  const fake=e=>{const t=e.touches&&e.touches.length===1?e.touches[0]:e,p=unturn(t.clientX,t.clientY),f={clientX:p.x,clientY:p.y};
+    return{type:e.type,target:e.target,srcElement:e.srcElement,shiftKey:e.shiftKey,which:e.which,button:e.button,
+      touches:e.touches&&(e.touches.length===1?[f]:e.touches),clientX:p.x,clientY:p.y,
+      preventDefault:()=>e.preventDefault(),stopPropagation:()=>e.stopPropagation()}};
+  D._onDown=function(e){if(!on(this))return down.call(this,e);down.call(this,fake(e));if(this._parentScale)this._parentScale={x:1,y:1}};
+  D._onMove=function(e){return move.call(this,on(this)?fake(e):e)};
+})();
+// fit points into the clear part of the screen (between the header and the controls), turned or not
+function fitPts(pts,pad,maxZ,o){
+  if(!ROT.a){map.fitBounds(L.latLngBounds(pts).pad(pad),{maxZoom:maxZ,...o});return}
+  const w=ROT.el.parentElement,W=w.clientWidth,H=w.clientHeight,[l,t]=o.paddingTopLeft,[rr,bt]=o.paddingBottomRight;
+  const z0=18,q=pts.map(p=>{const v=map.project(p,z0);return turn(v.x,v.y)});
+  const xs=q.map(v=>v.x),ys=q.map(v=>v.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  const bw=(x1-x0)*(1+2*pad)||1,bh=(y1-y0)*(1+2*pad)||1,aw=W-l-rr,ah=H-t-bt;
+  const z=Math.min(maxZ??map.getMaxZoom(),z0+Math.log2(Math.min(aw/bw,ah/bh)));
+  const k=2**(z-z0),mid=unturn((x0+x1)/2,(y0+y1)/2).multiplyBy(k);   // box centre, map pixels at zoom z
+  const s=unturn((l-rr)/2,(t-bt)/2);                                  // where the clear area's centre sits
+  map.setView(map.unproject(mid.subtract(s),z),z,{animate:false});
 }
 let setGreenMode=false,PVHINT=0;
 function greenOf(i){
@@ -1248,10 +1299,10 @@ function autoNote(msg,undo){
 function fitHole(){
   if(!map)return;const r=cur(),c=courseOf(r),h=c.holes[r.hole],g=greenOf(r.hole);
   // keep the hole clear of the floating header and controls; no zoom animation (a hole switch can remove the map mid-animation)
-  const hb=$('.hbar')?.getBoundingClientRect(),ct=$('.ctrl')?.getBoundingClientRect(),H=map.getContainer().clientHeight;
+  const hb=$('.hbar')?.getBoundingClientRect(),ct=$('.ctrl')?.getBoundingClientRect(),H=map.getContainer().parentElement.clientHeight;
   const o={animate:false,paddingTopLeft:[8,(hb?hb.bottom:0)+8],paddingBottomRight:[8,(ct?H-ct.top:0)+8]};
-  if(PV.on&&!PV.off){if(g.poly)map.fitBounds(L.latLngBounds(g.poly).pad(.35),{maxZoom:20,...o});else map.setView(g.center,20,{animate:false});return}
-  if(h?.line)map.fitBounds(L.latLngBounds([...h.line,...(g.poly||[])]).pad(.12),o);else if(g.center)map.setView(g.center,18,{animate:false});
+  if(PV.on&&!PV.off){if(g.poly)fitPts(g.poly,.35,20,o);else map.setView(g.center,20,{animate:false});return}
+  if(h?.line)fitPts([...h.line,...(g.poly||[])],.12,undefined,o);else if(g.center)map.setView(g.center,18,{animate:false});
 }
 // putting view on/off; returns true when it changed
 function puttView(P,g){
@@ -1408,6 +1459,9 @@ function renderSettings(){
     <div class="sec" style="margin-top:0"><h2>On the course</h2>
       <label class="bagrow" style="grid-template-columns:auto 1fr"><input type="checkbox" id="wk" ${S.settings.wake?'checked':''}><span>Keep the screen on during a round</span></label>
       <label class="bagrow" style="grid-template-columns:auto 1fr"><input type="checkbox" id="ah" ${S.settings.autoHole!==false?'checked':''}><span>Switch holes by location <span class="muted small">(mapped courses; the arrows always work)</span></span></label>
+      <div class="field" style="margin-top:12px"><label>Map direction</label>
+        <div class="fw" id="mup">${[['hole','Tee at bottom'],['north','North up']].map(([k,n])=>`<button data-up="${k}" aria-pressed="${(S.settings.mapUp||'hole')===k}">${n}</button>`).join('')}</div>
+        <p class="small muted" style="margin:6px 0 0">Tee at bottom turns each hole so you look down it toward the green.</p></div>
       <div class="field" style="margin-top:12px"><label>Screen colours</label>
         <div class="fw" id="thm">${[['auto','Auto'],['sun','Sun'],['dark','Dark']].map(([k,n])=>`<button data-t="${k}" aria-pressed="${(S.settings.theme||'auto')===k}">${n}</button>`).join('')}</div>
         <p class="small muted" style="margin:6px 0 0">Sun is extra bold and high contrast for bright daylight. Auto follows your phone.</p></div></div>
@@ -1421,10 +1475,11 @@ function renderSettings(){
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
     <div class="sec"><h2>About</h2><p class="small muted">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p></div>
-    <p class="note">Carry v1.20.0</p>
+    <p class="note">Carry v1.21.0</p>
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
+  document.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{S.settings.mapUp=b.dataset.up;save();renderSettings()});
   document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{S.settings.theme=b.dataset.t;save();applyTheme();renderSettings()});
   $('#rep').onclick=()=>window.carryReport?window.carryReport.open():toast('Reporter not loaded. Reopen the app while online.');
   $('#feat').onclick=()=>window.carryReport?window.carryReport.feature():toast('Reporter not loaded. Reopen the app while online.');
@@ -1454,7 +1509,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 go('play');
 setTimeout(runQueue,1500);
 window.__yb={ // hooks for automated tests only; nothing in the app calls these
-  get S(){return S},buildCourse,fmb,frontCarry,handicap,clubAverages,setPreview(p){preview=true;previewPos=p;update()},holeAt,autoHole,PV,AH,setLive(p,a){me=p;acc=a??5;preview=false;previewWhy=null;forceLive=true;onGPS()}};
+  get S(){return S},get map(){return map},ROT,turn,courseOf,cur,buildCourse,fmb,frontCarry,handicap,clubAverages,setPreview(p){preview=true;previewPos=p;update()},holeAt,autoHole,PV,AH,setLive(p,a){me=p;acc=a??5;preview=false;previewWhy=null;forceLive=true;onGPS()}};
 }
 </script>
 </body>
