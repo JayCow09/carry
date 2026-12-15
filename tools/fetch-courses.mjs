@@ -21,7 +21,11 @@ async function overpass(q){
 async function getJSON(url){const r=await fetch(url,{headers:UA,signal:AbortSignal.timeout(60000)});if(!r.ok){const e=new Error(url+' '+r.status);e.status=r.status;throw e}return r.json()}
 async function nominatim(w){
   const j=await getJSON(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=10&q=${encodeURIComponent(w.query||w.name)}`);
-  const golf=j.filter(e=>e.type==='golf_course'&&e.osm_type!=='node');
+  let golf=j.filter(e=>e.type==='golf_course'&&e.osm_type!=='node');
+  if(!golf.length&&w.near){ // no match by name: any golf course in a small box around the spot
+    const [la,lo]=w.near,vb=[lo-.03,la+.03,lo+.03,la-.03].join(',');
+    const k=await getJSON(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=20&q=golf&viewbox=${vb}&bounded=1`);
+    golf=k.filter(e=>e.type==='golf_course'&&e.osm_type!=='node');console.log('nearby golf:',golf.map(e=>e.name).join(' | '))}
   return golf.map(e=>{const b=e.boundingbox.map(Number);return{type:e.osm_type,id:e.osm_id,tags:{name:e.name},bounds:{minlat:b[0],maxlat:b[1],minlon:b[2],maxlon:b[3]}}});
 }
 async function osmMap(bb,depth=0){

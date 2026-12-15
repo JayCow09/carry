@@ -1,6 +1,8 @@
 [
-  {"name": "TPC Sawgrass", "near": [30.197, -81.394], "query": "TPC Sawgrass Stadium Course, Ponte Vedra Beach"},
-  {"name": "Whistling Straits", "near": [43.851, -87.733], "query": "Whistling Straits, Haven, Wisconsin"},
-  {"name": "Augusta National", "near": [33.503, -82.022], "query": "Augusta National Golf Club"},
-  {"name": "Pebble Beach Golf Links", "near": [36.568, -121.950], "query": "Pebble Beach Golf Links"}
+  {"name": "Stadium", "near": [30.1975, -81.3945], "query": "TPC Sawgrass"},
+  {"name": "Straits", "near": [43.8505, -87.7330], "query": "Whistling Straits"},
+  {"name": "Pebble Beach", "near": [36.5680, -121.9480], "query": "Pebble Beach Golf Links"},
+  {"name": "Old Course", "near": [56.3440, -2.8040], "query": "Old Course St Andrews"},
+  {"name": "Ocean Course", "near": [32.6150, -80.0230], "query": "Kiawah Island Ocean Course"},
+  {"name": "Black", "near": [40.7440, -73.4560], "query": "Bethpage Black Course"}
 ]
