@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.28.0">
+<html lang="en" data-version="v1.28.1">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -68,14 +68,6 @@ nav.tabs svg{width:22px;height:22px}
 <div id="app">
   <main id="main"></main>
   <svg id="arts" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-    <!-- the clear hole casts a soft shadow onto the fog around it, like the glass panels (drawFog sets offset and strength) -->
-    <filter id="fogShadow" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
-      <feComponentTransfer in="SourceAlpha" result="hole"><feFuncA type="table" tableValues="1 0"/></feComponentTransfer>
-      <feGaussianBlur in="hole" stdDeviation="12" result="b"/><feOffset in="b" id="fsOff" dx="0" dy="8" result="o"/>
-      <feFlood id="fsCol" flood-color="#000" flood-opacity=".2"/><feComposite in2="o" operator="in" result="sh"/>
-      <feComposite in="sh" in2="SourceAlpha" operator="in" result="shOnFog"/>
-      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="shOnFog"/></feMerge>
-    </filter>
     <pattern id="a-rough" width="18" height="18" patternUnits="userSpaceOnUse"><rect width="18" height="18" fill="#4f8236"/><g fill="#457530"><circle cx="3" cy="4" r="1.3"/><circle cx="12" cy="8" r="1.1"/><circle cx="7" cy="14" r="1.2"/><circle cx="16" cy="16" r="1"/></g></pattern>
     <pattern id="a-fw" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="28" height="28" fill="#79b84c"/><rect width="14" height="28" fill="#84c456"/></pattern>
     <pattern id="a-tee" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="8" height="8" fill="#8ccd5c"/><rect width="4" height="8" fill="#97d667"/></pattern>
@@ -1350,31 +1342,32 @@ function mapPane(n,z){let p=map.getPane(n);if(!p){p=map.createPane(n);p.style.zI
 /* "fog of war": everything outside this hole's corridor (tee, fairway line, green, plus a margin)
    sits under a soft dark veil, so the hole you're on stands out. Between the course art and
    the overlays (lines, pin, you), so those stay bright. Blurred edge via the pane's CSS filter. */
-function holeCorridor(h,g){
+function holeCorridor(h,g,e=0,sh=[0,0]){
   const pts=[...h.line];if(g.center&&hav(pts[pts.length-1],g.center)>10)pts.push(g.center);
   const o=pts[0],kx=Math.cos(o[0]*RAD)*111320,ky=110540;
   const xy=p=>[(p[1]-o[1])*kx,(p[0]-o[0])*ky],ll=q=>[o[0]+q[1]/ky,o[1]+q[0]/kx];
-  const P=pts.map(xy),n=P.length,W=55;
-  const gr=g.poly?Math.max(...g.poly.map(q=>hav(q,g.center||pts[n-1]))):18,Re=Math.max(W,gr+30);
+  const P=pts.map(xy),n=P.length,W=55+e;
+  const gr=g.poly?Math.max(...g.poly.map(q=>hav(q,g.center||pts[n-1]))):18,Re=Math.max(W,gr+30+e);
   const nrm=(a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;return[-dy/l,dx/l]};
   const N=P.map((p,i)=>{const a=i>0?nrm(P[i-1],p):null,b=i<n-1?nrm(p,P[i+1]):null,v=a&&b?[a[0]+b[0],a[1]+b[1]]:(a||b),l=Math.hypot(...v)||1;return[v[0]/l,v[1]/l]});
   const w=i=>i===n-1?Re:W,L=[],Rr=[];
   P.forEach((p,i)=>{L.push([p[0]+N[i][0]*w(i),p[1]+N[i][1]*w(i)]);Rr.push([p[0]-N[i][0]*w(i),p[1]-N[i][1]*w(i)])});
   const cap=(c,nv,rad,dir)=>{const a0=Math.atan2(nv[1],nv[0]),out=[];for(let k=1;k<12;k++){const a=a0+dir*Math.PI*k/12;out.push([c[0]+Math.cos(a)*rad,c[1]+Math.sin(a)*rad])}return out};
   const ring=[...L,...cap(P[n-1],N[n-1],Re,-1),...Rr.reverse(),...cap(P[0],[-N[0][0],-N[0][1]],W,-1)];
-  return smooth(ring,true,4).map(ll); // soft, flowing curve
+  return smooth(ring,true,4).map(q=>ll([q[0]+sh[0],q[1]+sh[1]])); // soft, flowing curve
 }
 function drawFog(h,g,drawn){
   if(!h?.line||h.line.length<2)return;
   const o=h.line[0],d=.08,outer=[[o[0]-d,o[1]-d*1.4],[o[0]-d,o[1]+d*1.4],[o[0]+d,o[1]+d*1.4],[o[0]+d,o[1]-d*1.4]];
-  const R=L.svg({padding:.6,pane:mapPane('fog',395)});
+  const R=L.svg({padding:.6,pane:mapPane('fog',395)}),dk=darkUI(),hole=holeCorridor(h,g);
   map.getPane('fog').classList.add('fog');
-  const f=L.polygon([outer,holeCorridor(h,g)],{renderer:R,interactive:false,stroke:false,fillColor:darkUI()?'#1b1d1c':'#eceeeb',fillOpacity:1}).addTo(map);
-  // shadow falls down the screen whichever way the map is turned
-  const t=-(ROT.a||0)*Math.PI/180,fo=document.getElementById('fsOff'),c=document.getElementById('fsCol');
-  if(fo){fo.setAttribute('dx',(-8*Math.sin(t)).toFixed(2));fo.setAttribute('dy',(8*Math.cos(t)).toFixed(2))}
-  if(c)c.setAttribute('flood-opacity',darkUI()?'.55':'.22');
-  f._path&&f._path.setAttribute('filter','url(#fogShadow)');
+  // opaque fog with the hole cut out (evenodd), plain fills only: SVG filters on a path this big
+  // stall iOS Safari and drop the cutout, so no filter here
+  L.polygon([outer,hole],{renderer:R,interactive:false,stroke:false,fillRule:'evenodd',fillColor:dk?'#1b1d1c':'#eceeeb',fillOpacity:1}).addTo(map);
+  // soft drop shadow cast by the hole onto the fog: a few faint bands, each a wider copy of the hole
+  // nudged down the screen (whichever way the map is turned), minus the hole itself
+  const t=(ROT.a||0)*Math.PI/180,dn=[Math.sin(t),-Math.cos(t)]; // screen-down as east/north metres
+  [[2,2],[5,3],[8,4],[11,5],[14,6],[18,7]].forEach(([e,s])=>L.polygon([holeCorridor(h,g,e,[dn[0]*s,dn[1]*s]),hole],{renderer:R,interactive:false,stroke:false,fillRule:'evenodd',fillColor:'#000',fillOpacity:dk?.09:.035}).addTo(map));
 }
 /* Chaikin corner cutting: rounds the drawn shapes' jagged OSM corners (drawing only; distances
    use the real outlines). Two passes; a closed ring wraps, an open line keeps its ends. */
@@ -2015,7 +2008,7 @@ function renderSettings(){
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
     <div class="sec"><h2>About</h2><p class="small muted">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p></div>
-    <p class="note">Carry v1.28.0</p>
+    <p class="note">Carry v1.28.1</p>
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
