@@ -267,7 +267,7 @@ table.sc{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;f
 .sc tr.tot td{font-weight:800;border-bottom:2px solid var(--ink)}
 .sc tr[data-h]{cursor:pointer}
 .leaflet-pane.fog{filter:blur(9px)}
-:root:not([data-theme=dark]) .leaflet-pane.fog{filter:blur(6px)}
+:root:not([data-theme=dark]) .leaflet-pane.fog{filter:blur(9px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme]) .leaflet-pane.fog{filter:blur(9px)}}
 .hdots{font-style:normal;color:var(--acc2);font-size:18px;line-height:0;margin-left:3px;letter-spacing:-2px;vertical-align:-1px}
 .netl{display:grid;gap:2px;margin:4px 0 12px;padding:12px 14px;border-radius:14px;background:var(--panel)}
@@ -1313,8 +1313,8 @@ function holeCorridor(h,g){
   const pts=[...h.line];if(g.center&&hav(pts[pts.length-1],g.center)>10)pts.push(g.center);
   const o=pts[0],kx=Math.cos(o[0]*RAD)*111320,ky=110540;
   const xy=p=>[(p[1]-o[1])*kx,(p[0]-o[0])*ky],ll=q=>[o[0]+q[1]/ky,o[1]+q[0]/kx];
-  const P=pts.map(xy),n=P.length,W=38;
-  const gr=g.poly?Math.max(...g.poly.map(q=>hav(q,g.center||pts[n-1]))):18,Re=Math.max(W,gr+14);
+  const P=pts.map(xy),n=P.length,W=55;
+  const gr=g.poly?Math.max(...g.poly.map(q=>hav(q,g.center||pts[n-1]))):18,Re=Math.max(W,gr+30);
   const nrm=(a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;return[-dy/l,dx/l]};
   const N=P.map((p,i)=>{const a=i>0?nrm(P[i-1],p):null,b=i<n-1?nrm(p,P[i+1]):null,v=a&&b?[a[0]+b[0],a[1]+b[1]]:(a||b),l=Math.hypot(...v)||1;return[v[0]/l,v[1]/l]});
   const w=i=>i===n-1?Re:W,L=[],Rr=[];
@@ -1328,7 +1328,7 @@ function drawFog(h,g,drawn){
   const o=h.line[0],d=.08,outer=[[o[0]-d,o[1]-d*1.4],[o[0]-d,o[1]+d*1.4],[o[0]+d,o[1]+d*1.4],[o[0]+d,o[1]-d*1.4]];
   const R=L.svg({padding:.6,pane:mapPane('fog',395)});
   map.getPane('fog').classList.add('fog');
-  L.polygon([outer,holeCorridor(h,g)],{renderer:R,interactive:false,stroke:false,...(darkUI()?{fillColor:'#0c0d0c',fillOpacity:drawn?.5:.45}:{fillColor:'#f3f4f2',fillOpacity:drawn?.32:.28})}).addTo(map);
+  L.polygon([outer,holeCorridor(h,g)],{renderer:R,interactive:false,stroke:false,fillColor:darkUI()?'#1b1d1c':'#eceeeb',fillOpacity:1}).addTo(map);
 }
 /* Chaikin corner cutting: rounds the drawn shapes' jagged OSM corners (drawing only; distances
    use the real outlines). Two passes; a closed ring wraps, an open line keeps its ends. */
