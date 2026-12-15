@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.11">
+<html lang="en" data-version="v1.12">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -467,7 +467,6 @@ function renderPlay(){
   destroyMap();
   const recent=Object.values(S.courses).sort((a,b)=>(b.last||0)-(a.last||0));
   const ready=BUNDLED.filter(b=>b.holes>0&&!S.courses[b.id]?.holes?.length&&!S.hidden.includes(b.id));
-  const hiddenN=BUNDLED.filter(b=>S.hidden.includes(b.id)&&!S.courses[b.id]).length;
   $('#main').innerHTML=`<section class="view hero">
     <h1>Carry</h1><p>Find a course, tee off, and the yardages follow you around.</p>
     <div class="row"><button class="btn pri" id="near" style="flex:1">Courses near me</button></div>
@@ -476,9 +475,7 @@ function renderPlay(){
     <button class="btn ghost hide" id="cancel" style="width:100%">Cancel</button>
     <div class="list" id="res">${found.map(courseItem).join('')}</div>
     <div class="sec" id="queue"></div>
-    ${ready.length?`<div class="sec" id="ready"><h2>Ready to play</h2><div class="list">${ready.map(b=>`<button class="item" data-ready="${esc(b.id)}"><span><b>${esc(b.name)}</b><span class="muted small">${b.holes} holes mapped · saved in the app, loads instantly</span></span><span>›</span></button>`).join('')}</div></div>`:''}
-    ${recent.length?`<div class="sec"><div class="row" style="justify-content:space-between"><h2>Your courses</h2><button class="btn ghost" id="edit" style="min-height:36px;padding:6px 12px">${editCourses?'Done':'Edit'}</button></div><div class="list">${recent.map(c=>{const set=Object.keys(c.custom||{}).length;return`<div class="item2"><button class="item" data-saved="${esc(c.id)}"><span><b>${esc(c.name)}</b><span class="muted small">${c.holes.length?`${c.holes.length} holes mapped`:set?`${set} green${set>1?'s':''} set by you`:'No map, GPS + tap to measure'}${c.rating?` · ${c.rating}/${c.slope}`:''}</span></span><span>›</span></button>${editCourses?`<button class="pre" data-del="${esc(c.id)}" style="color:#b3261e">Remove</button>`:''}</div>`}).join('')}</div></div>`:''}
-    ${hiddenN?`<button class="btn ghost" id="unhide" style="width:100%;margin-top:12px">Show ${hiddenN} built-in course${hiddenN>1?'s':''} again</button>`:''}
+    ${ready.length||recent.length?`<div class="sec" id="ready"><h2>Ready to play</h2><div class="list">${recent.map(c=>`<button class="item" data-saved="${esc(c.id)}"><b>${esc(c.name)}</b><span>›</span></button>`).join('')}${ready.map(b=>`<button class="item" data-ready="${esc(b.id)}"><b>${esc(b.name)}</b><span>›</span></button>`).join('')}</div><p class="note">Course details and removing courses are on the Stats tab.</p></div>`:''}
     <div class="sec"><h2>Course not listed?</h2><p class="small muted" style="margin:0 0 8px">Play anyway: score and shots are tracked, tap the map for a distance to any spot, and set a green once to get yardages on that hole from then on.</p>
       <button class="btn ghost" id="quick" style="width:100%">Play without a course map</button></div>
   </section>`;
@@ -489,23 +486,19 @@ function renderPlay(){
   bindCourseList();
   renderQueue();
   document.querySelectorAll('[data-ready]').forEach(b=>b.onclick=()=>pickCourse(BUNDLED.find(x=>x.id===b.dataset.ready)));
-  $('#edit')&&($('#edit').onclick=()=>{editCourses=!editCourses;renderPlay()});
-  $('#unhide')&&($('#unhide').onclick=()=>{S.hidden=[];save();renderPlay()});
-  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>removeCourse(b.dataset.del));
   document.querySelectorAll('[data-saved]').forEach(b=>b.onclick=()=>{const c=S.courses[b.dataset.saved];if(!c.holes.length&&bundledOf(c.id))pickCourse(c);else startRoundSheet(c)});
 }
 /* remove a course from "Your courses": rounds and scores stay (they keep the course name);
    its saved map tiles are dropped; built-in courses can be shown again */
-let editCourses=false;
 function removeCourse(id){
-  const c=S.courses[id];if(!c)return;
+  const b=BUNDLED.find(x=>x.id===id),c=S.courses[id]||(b&&{id,name:b.name,holes:[],pos:b.pos,bb:b.bb});if(!c)return;
   if(cur()?.courseId===id){toast('Finish or discard the round on this course first');return}
   const n=S.rounds.filter(r=>r.courseId===id).length;
   confirm2(`Remove ${c.name}?`,async()=>{
     const urls=tileUrls(c);
     delete S.courses[id];S.queue=S.queue.filter(q=>q.id!==id);
     if(BUNDLED.some(b=>b.id===id)&&!S.hidden.includes(id))S.hidden.push(id);
-    save();if(!Object.keys(S.courses).length)editCourses=false;renderPlay();
+    save();VIEWS[tab]();
     toast(n?`Removed. Your ${n} round${n>1?'s':''} there are kept.`:'Course removed');
     try{const cache=await caches.open('carry-run-v1');await Promise.all(urls.map(u=>cache.delete(u)))}catch(e){}
   });
@@ -997,9 +990,30 @@ function renderStats(){
     </div>
     <div class="sec"><h2>Average score by par</h2><div class="bars">${byPar.map(b=>`<div class="bar"><span>Par ${b.p}</span><div class="tr"><i style="width:${b.v?Math.min(100,b.v/(b.p+4)*100):0}%"></i></div><b>${b.v?b.v.toFixed(2):'–'}</b></div>`).join('')}</div></div>
     <div class="sec"><h2>Club distances</h2>${clubs.length?`<div class="bars">${clubs.map(c=>`<div class="bar"><span>${esc(c.name)}</span><div class="tr"><i style="width:${c.avg/mx*100}%"></i></div><b>${Math.round(c.avg)} yd</b></div>`).join('')}</div><p class="note">Average of tracked shots (outliers trimmed once there are 6+). The club picker uses these once a club has 3 shots.</p>`:'<p class="muted">Mark shots with a club on the course and your real distances show up here.</p>'}</div>
+    ${coursesSection()}
     <div class="sec"><h2>Rounds</h2><div class="list">${[...done].reverse().map(r=>{const t=r.holes.reduce((s,h)=>s+holeScore(h),0),p=r.holes.filter(played).reduce((s,h)=>s+h.par,0);return`<button class="item" data-r="${esc(r.id)}"><span><b>${esc(r.course)}</b><span class="muted small">${esc(r.date)} · ${r.holes.length} holes${r.diff!=null&&r.holes.length===18?' · diff '+r.diff:''}</span></span><b>${t} <span class="muted small">${t-p>0?'+':''}${t-p||'E'}</span></b></button>`}).join('')||'<p class="muted">Finished rounds will list here.</p>'}</div></div>
   </section>`;
   document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const r=S.rounds.find(x=>x.id===b.dataset.r);viewRound=r;renderCardFor(r)});
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>removeCourse(b.dataset.del));
+  $('#unhide')&&($('#unhide').onclick=()=>{S.hidden=[];save();renderStats()});
+}
+/* Stats: one card per course with the details that used to crowd the Play screen */
+function coursesSection(){
+  const list=[...Object.values(S.courses).map(c=>({c,saved:true})),...BUNDLED.filter(b=>b.holes>0&&!S.courses[b.id]&&!S.hidden.includes(b.id)).map(b=>({c:{id:b.id,name:b.name,holes:{length:b.holes}},saved:false}))];
+  const hiddenN=BUNDLED.filter(b=>S.hidden.includes(b.id)&&!S.courses[b.id]).length;
+  if(!list.length&&!hiddenN)return'';
+  const rows=list.sort((a,b)=>(b.c.last||0)-(a.c.last||0)).map(({c,saved})=>{
+    const rs=S.rounds.filter(r=>r.done&&r.courseId===c.id);
+    const tot=r=>r.holes.reduce((s,h)=>s+holeScore(h),0);
+    const full=rs.filter(r=>r.holes.length===18&&r.holes.every(played)).map(tot);
+    const set=Object.keys(c.custom||{}).length,built=BUNDLED.some(b=>b.id===c.id);
+    const bits=[c.holes.length?`${c.holes.length} holes mapped`:set?`${set} green${set>1?'s':''} set by you`:'No hole map'];
+    if(built)bits.push('built into the app');
+    if(c.rating)bits.push(`rating ${c.rating} / slope ${c.slope}`);
+    bits.push(rs.length?`${rs.length} round${rs.length>1?'s':''}`+(full.length?` · best ${Math.min(...full)} · avg ${(full.reduce((a,b)=>a+b,0)/full.length).toFixed(1)}`:''):'no rounds yet');
+    return`<div class="item"><span><b>${esc(c.name)}</b><span class="muted small">${bits.join(' · ')}</span></span>${saved||built?`<button class="btn ghost" data-del="${esc(c.id)}" style="min-height:36px;padding:6px 10px">Remove</button>`:''}</div>`;
+  }).join('');
+  return`<div class="sec"><h2>Courses</h2><div class="list">${rows}</div>${hiddenN?`<button class="btn ghost" id="unhide" style="width:100%;margin-top:8px">Show ${hiddenN} built-in course${hiddenN>1?'s':''} again</button>`:''}<p class="note">Removing a course keeps its rounds and scores.</p></div>`;
 }
 let viewRound=null;
 function renderCardFor(r){const saveCur=S.cur;S.cur=r.id;renderCard();S.cur=saveCur;
@@ -1027,7 +1041,7 @@ function renderBag(){
       <div class="row"><button class="btn" id="exp" style="flex:1">Copy backup</button><button class="btn" id="dlb" style="flex:1">Download backup</button></div>
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
-    <p class="note">Carry v1.11 · Course maps from OpenStreetMap contributors · Imagery © Esri</p>
+    <p class="note">Carry v1.12 · Course maps from OpenStreetMap contributors · Imagery © Esri</p>
   </section>`;
   document.querySelectorAll('[data-on]').forEach(x=>x.onchange=()=>{S.bag[+x.dataset.on].on=x.checked;save()});
   document.querySelectorAll('[data-d]').forEach(x=>x.onchange=()=>{S.bag[+x.dataset.d].d=Math.max(0,+x.value||0);save()});
