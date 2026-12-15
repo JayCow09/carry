@@ -415,6 +415,13 @@ body.inround .toast{bottom:calc(190px + var(--safe-b))}
 .ctile.crs .cdel{border-radius:17px}
 .ctile .item.cfront{display:flex;grid-template-columns:none;padding:14px;border-radius:18px;gap:12px}
 .list.swl{gap:8px}
+.cavg{display:grid;justify-items:end;gap:1px;padding:4px 6px;border-radius:12px;min-width:64px}
+.cavg:active{background:light-dark(rgba(0,0,0,.05),rgba(255,255,255,.08))}
+.cavg .cyd b{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.ctr{font-size:12px;font-weight:700;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ctr.up{color:var(--good)}.ctr.dn{color:#c0392b}
+.cman{display:grid;justify-items:end;gap:2px}
+.ctr.link2{color:var(--acc2);text-decoration:underline;text-underline-offset:2px;padding:2px}
 </style>
 
 <script src="leaflet.js"></script>
@@ -1274,7 +1281,7 @@ function drawShots(){
 // clubs in the bag, shortest first, each at its average from marked shots (3+) or its Bag distance
 function bagByDist(){
   const avgs=clubAverages();
-  return S.bag.filter(b=>b.on&&b.d>0).map(b=>({n:b.n,d:avgs[b.n]?.n>=3?avgs[b.n].avg:b.d})).sort((a,b)=>a.d-b.d);
+  return S.bag.filter(b=>b.on&&clubYd(b,avgs)>0).map(b=>({n:b.n,d:clubYd(b,avgs)})).sort((a,b)=>a.d-b.d);
 }
 function recClub(dist){
   const bag=bagByDist();
@@ -1480,7 +1487,7 @@ function clubSheet(rh){
   const dist=P&&g.center?yd(P,g.center):null,rec=recClub(dist);
   const avgs=clubAverages();
   sheet(`<h3>Shot ${rh.shots.length+1} · which club?</h3>
-    <div class="clubs">${S.bag.filter(b=>b.on&&b.n!=='Pt').map(b=>`<button data-c="${esc(b.n)}" class="${b.n===rec?'rec':''}">${esc(b.n)}<small>${Math.round(avgs[b.n]?.n>=3?avgs[b.n].avg:b.d)}</small></button>`).join('')}</div>
+    <div class="clubs">${S.bag.filter(b=>b.on&&b.n!=='Pt').map(b=>`<button data-c="${esc(b.n)}" class="${b.n===rec?'rec':''}">${esc(b.n)}<small>${Math.round(clubYd(b,avgs))}</small></button>`).join('')}</div>
     <p class="small muted" style="margin-top:10px">${P?'Marks this spot as where the shot was hit from. Mark the next shot where the ball lands to measure it.':'No position yet, so the shot is counted without a location.'}</p>`,el=>el.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{
       rh.shots.push({club:b.dataset.c,pos:P?[+P[0].toFixed(6),+P[1].toFixed(6)]:null,t:Date.now()});save();el.remove();refreshCtrl();drawShots();update();
     }));
@@ -1504,9 +1511,17 @@ function shotDistances(){
 function clubAverages(){
   if(avgCache)return avgCache;
   const m={};shotDistances().forEach(({club,d})=>{(m[club]=m[club]||[]).push(d)});
-  const o={};for(const k in m){const a=m[k].sort((x,y)=>x-y);const trim=a.length>=6?a.slice(1,-1):a;o[k]={avg:trim.reduce((s,v)=>s+v,0)/trim.length,max:a[a.length-1],n:a.length}}
+  const mean=a=>a.reduce((s,v)=>s+v,0)/a.length;
+  const o={};for(const k in m){const seq=m[k];const a=[...seq].sort((x,y)=>x-y);const trim=a.length>=6?a.slice(1,-1):a;
+    o[k]={avg:mean(trim),max:a[a.length-1],n:a.length};
+    /* trend: your latest shots (a third, 3 to 10 of them) against the ones before, in % */
+    if(seq.length>=6){const r=Math.min(10,Math.max(3,Math.floor(seq.length/3)));const old=mean(seq.slice(0,-r));if(old>0)o[k].trend=(mean(seq.slice(-r))-old)/old*100}}
   return avgCache=o;
 }
+/* the distance a club is planned with: its tracked average once it has TRACK_MIN shots,
+   unless you pinned your own number (b.fix) on the Bag page */
+const TRACK_MIN=3;
+function clubYd(b,avgs=clubAverages()){const t=avgs[b.n];return!b.fix&&t?.n>=TRACK_MIN?t.avg:b.d}
 const HTAB={3:[1,-2],4:[1,-1],5:[1,0],6:[2,-1],7:[2,0],8:[2,0],9:[3,0],10:[3,0],11:[3,0],12:[4,0],13:[4,0],14:[4,0],15:[5,0],16:[5,0],17:[6,0],18:[6,0],19:[7,0],20:[8,0]};
 function indexFrom(diffs){const d=diffs.slice(-20),t=HTAB[d.length];if(!t)return null;const low=[...d].sort((a,b)=>a-b).slice(0,t[0]);return Math.min(54,Math.round((low.reduce((s,v)=>s+v,0)/low.length+t[1])*10)/10)}
 function handicap(){
@@ -1632,17 +1647,20 @@ function toastUndo(m,undo,done){document.querySelectorAll('.toast.undo').forEach
   const t=document.createElement('div');t.className='toast undo';t.innerHTML=`<span></span><button>Undo</button>`;t.firstChild.textContent=m;
   t._flush=()=>{t._flush=null;done&&done()};const tm=setTimeout(()=>{t._flush&&t._flush();t.remove()},5000);t.lastChild.onclick=()=>{clearTimeout(tm);t._flush=null;t.remove();undo()};document.body.appendChild(t);}
 function renderBag(){
-  const ca=clubAverages(),use=b=>ca[b.n]?.n>=3?ca[b.n].avg:b.d;
+  const ca=clubAverages(),use=b=>clubYd(b,ca);
   const on=S.bag.filter(b=>b.on),mx=Math.max(1,...S.bag.filter(b=>b.n!=='Pt').map(use));
   const far=on.filter(b=>b.n!=='Pt').sort((a,b)=>use(b)-use(a))[0];
   const tile=(b,i)=>{const k=clubKind(b.n),t=ca[b.n],nm=clubName(b.n);
-    const sub=k==='putter'?'For the green':t?`<em>Avg ${Math.round(t.avg)}</em> · ${t.n} shot${t.n>1?'s':''}`:(nm===b.n?'No shots yet':`${esc(b.n)} · no shots yet`);
+    const auto=k!=='putter'&&!b.fix&&t?.n>=TRACK_MIN,shots=t?`${t.n} shot${t.n>1?'s':''}`:'';
+    const sub=k==='putter'?'For the green':auto?`${esc(b.n)} · avg of ${shots}`:t?(b.fix?`${esc(b.n)} · <em>avg ${Math.round(t.avg)}</em>`:`${esc(b.n)} · ${t.n} of ${TRACK_MIN} shots`):(nm===b.n?'No shots yet':`${esc(b.n)} · no shots yet`);
+    const tr=t?.trend,trend=tr==null?`<small class="ctr">tracked</small>`:Math.abs(tr)<1.5?`<small class="ctr">steady</small>`:`<small class="ctr ${tr>0?'up':'dn'}">${tr>0?'▲':'▼'} ${Math.abs(tr).toFixed(Math.abs(tr)<10?1:0)}%</small>`;
     return`<div class="ctile${b.on?'':' off'}" data-i="${i}">
       <button class="cdel" data-x="${i}" tabindex="-1" aria-label="Delete ${esc(nm)}"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>Delete</span></button>
       <div class="cfront">
         <div class="cicon">${clubIcon(k)}</div>
         <div class="cinfo"><b>${esc(nm)}</b><span class="sub">${sub}</span>${k==='putter'?'':`<div class="cbar"><i style="width:${Math.round(use(b)/mx*100)}%"></i></div>`}</div>
-        ${k==='putter'||b.n==='Pt'?'<span></span>':`<label class="cyd"><input type="number" inputmode="numeric" data-d="${i}" value="${b.d}" aria-label="${esc(nm)} carry in yards"><span>yd</span></label>`}
+        ${k==='putter'||b.n==='Pt'?'<span></span>':auto?`<button class="cavg" data-a="${i}" aria-label="${esc(nm)}: ${Math.round(t.avg)} yards tracked average. Tap to set your own"><span class="cyd"><b>${Math.round(t.avg)}</b><span>yd</span></span>${trend}</button>`
+          :`<div class="cman"><label class="cyd"><input type="number" inputmode="numeric" data-d="${i}" value="${b.d}" aria-label="${esc(nm)} carry in yards"><span>yd</span></label>${b.fix&&t?.n>=TRACK_MIN?`<button class="ctr link2" data-a="${i}">use avg</button>`:''}</div>`}
         <label class="sw" title="In the bag"><input type="checkbox" data-on="${i}" ${b.on?'checked':''} aria-label="Carry the ${esc(nm)}"><i></i></label>
       </div></div>`};
   $('#main').innerHTML=`<section class="view">
@@ -1650,7 +1668,7 @@ function renderBag(){
     <div class="bagsum"><span><b>${on.length}</b>clubs in the bag</span><span><b>${far?Math.round(use(far))+' yd':'–'}</b>longest${far?' · '+esc(clubName(far.n)):''}</span></div>
     <div class="bagl">${S.bag.map(tile).join('')}</div>
     <div class="addc"><div class="cicon">+</div><input id="nc" placeholder="Add a club (e.g. 3H)" maxlength="5" enterkeyhint="done"><button class="btn pri" id="add">Add</button></div>
-    <p class="note">Swipe a club left to delete it. The switch keeps it out of your round without deleting it. Your set distance is used until a club has 3 tracked shots, then the average takes over.</p>
+    <p class="note">Swipe a club left to delete it. The switch keeps it out of your round without deleting it. Once a club has ${TRACK_MIN} marked shots, its average replaces your number and the % shows if it's getting longer or shorter lately. Tap the average to set your own instead.</p>
   </section>`;
   document.querySelectorAll('[data-on]').forEach(x=>x.onchange=()=>{S.bag[+x.dataset.on].on=x.checked;save();x.closest('.ctile').classList.toggle('off',!x.checked);
     const n=S.bag.filter(b=>b.on).length;$('.bagsum b').textContent=n});
@@ -1659,8 +1677,18 @@ function renderBag(){
     if(S.bag.some(b=>b.n.toLowerCase()===n.toLowerCase())){toast(`${n} is already in your bag`);return}
     const pt=S.bag.findIndex(b=>clubKind(b.n)==='putter');S.bag.splice(pt<0?S.bag.length:pt,0,{n,d:100,on:true});save();renderBag()};
   $('#add').onclick=add;$('#nc').onkeydown=e=>{if(e.key==='Enter')add()};
+  document.querySelectorAll('[data-a]').forEach(x=>x.onclick=()=>clubDistSheet(+x.dataset.a));
   swipeTiles($('.bagl'),t=>bagDelete(+t.dataset.i));
 }
+/* tracked average vs your own number for one club */
+function clubDistSheet(i){const b=S.bag[i],t=clubAverages()[b?.n];if(!b||!t)return;const nm=clubName(b.n),tr=t.trend;
+  sheet(`<h3>${esc(nm)}</h3>
+    <p class="small muted" style="margin:4px 0 14px">Tracked average <b style="color:var(--ink)">${Math.round(t.avg)} yd</b> from ${t.n} shot${t.n>1?'s':''}${tr==null?'':Math.abs(tr)<1.5?', steady lately':`, ${tr>0?'up':'down'} ${Math.abs(tr).toFixed(1)}% lately`}. Longest ${Math.round(t.max)} yd.</p>
+    <button class="btn ${b.fix?'':'pri'}" id="usea" style="width:100%">Use the tracked average</button>
+    <div class="row" style="margin-top:10px"><input id="own" type="number" inputmode="numeric" value="${b.d}" style="flex:1;min-width:0" aria-label="Your own distance in yards"><button class="btn ${b.fix?'pri':'ghost'}" id="useo">Use my number</button></div>`,el=>{
+    el.querySelector('#usea').onclick=()=>{delete b.fix;save();el.remove();renderBag()};
+    el.querySelector('#useo').onclick=()=>{const v=Math.round(+el.querySelector('#own').value);if(!(v>0&&v<=400)){toast('Enter yards from 1 to 400');return}b.d=v;b.fix=true;save();el.remove();renderBag()};
+  });}
 function bagDelete(i){const b=S.bag[i];if(!b)return;
   tileOut(document.querySelector(`.ctile[data-i="${i}"]`),()=>{S.bag.splice(i,1);save();renderBag();
     toastUndo(`${clubName(b.n)} deleted`,()=>{S.bag.splice(Math.min(i,S.bag.length),0,b);save();if(document.querySelector('.bagl'))renderBag()})});}
