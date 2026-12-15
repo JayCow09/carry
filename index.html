@@ -327,11 +327,12 @@ body:not(.inround):not(.focus) .welcome{padding-bottom:calc(96px + var(--safe-b)
 .view.play>.mapwrap{grid-row:1/-1;grid-column:1;position:relative}
 .view.play>.hbar,.view.play>.ovl,.view.play>.ctrl{grid-column:1;z-index:600}
 .view.play>.hbar{grid-row:1}.view.play>.ctrl{grid-row:3}
-.view.play::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(var(--safe-t) + 24px);z-index:550;pointer-events:none;background:linear-gradient(rgba(0,0,0,.45),transparent)}
+/* iPhone blurs the strip under the status bar: keep the header's text below it, over a calm dark band */
+.view.play::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(var(--safe-t) + 30px);z-index:550;pointer-events:none;background:linear-gradient(rgba(0,0,0,.6) calc(100% - 30px),transparent)}
 .ovl{grid-row:2;position:relative;pointer-events:none}
 .ovl>*{pointer-events:auto}
 .ovl .lastshot{pointer-events:none}
-.hbar{margin:calc(4px + var(--safe-t)) 10px 0;padding:6px;border-radius:26px;background:var(--glass-tint);border:1px solid rgba(255,255,255,.22);box-shadow:var(--gshadow);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+.hbar{margin:calc(14px + var(--safe-t)) 10px 0;padding:6px;border-radius:26px;background:var(--glass-tint);border:1px solid rgba(255,255,255,.22);box-shadow:var(--gshadow);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
 .hbar button{border-radius:22px}
 .hbar #topar{background:rgba(255,255,255,.2);border-radius:22px}
 .hbar .t h2{font-size:21px}
@@ -1004,6 +1005,7 @@ function renderHole(){
   buildMap();
   startGPS();keepAwake();
   update();
+  fitHole();               // again, now the yardage box and chips are in place to keep clear of
 }
 function prompt2(title,val,opts,cb){sheet(`<h3>${esc(title)}</h3><div class="clubs">${opts.map(o=>`<button data-o="${o}">${o}</button>`).join('')}</div>`,el=>el.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{cb(+b.dataset.o);el.remove()}))}
 function moveHole(d){
@@ -1061,7 +1063,7 @@ function buildMap(){
   if(sb){sb.classList.toggle('hide',!hasArt(c));
     sb.innerHTML=drawn?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>Satellite':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>Drawn map';
     sb.setAttribute('aria-label',drawn?'Switch to satellite view':'Switch to drawn map');
-    sb.onclick=()=>{S.settings.mapStyle=drawn?'sat':'drawn';save();buildMap();update()}}
+    sb.onclick=()=>{S.settings.mapStyle=drawn?'sat':'drawn';save();buildMap();update();fitHole()}}
   const g=greenOf(r.hole);
   if(h?.line||g.center)fitHole();
   else map.setView(me||c.pos,17);
@@ -1139,7 +1141,7 @@ function fitPts(pts,pad,maxZ,o){
   const z0=18,q=pts.map(p=>{const v=map.project(p,z0);return turn(v.x,v.y)});
   const xs=q.map(v=>v.x),ys=q.map(v=>v.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
   const bw=(x1-x0)*(1+2*pad)||1,bh=(y1-y0)*(1+2*pad)||1,aw=W-l-rr,ah=H-t-bt;
-  const z=Math.min(maxZ??map.getMaxZoom(),z0+Math.log2(Math.min(aw/bw,ah/bh)));
+  const sn=map.options.zoomSnap||1,z=Math.min(maxZ??map.getMaxZoom(),Math.floor((z0+Math.log2(Math.min(aw/bw,ah/bh)))/sn)*sn);  // round down like fitBounds
   const k=2**(z-z0),mid=unturn((x0+x1)/2,(y0+y1)/2).multiplyBy(k);   // box centre, map pixels at zoom z
   const s=unturn((l-rr)/2,(t-bt)/2);                                  // where the clear area's centre sits
   map.setView(map.unproject(mid.subtract(s),z),z,{animate:false});
@@ -1151,7 +1153,7 @@ function greenOf(i){
   if(h)return{center:h.green?h.center:(h.line?h.center:null),poly:h.green};
   return{center:null,poly:null};
 }
-function setGreen(p){const r=cur(),c=S.courses[r.courseId];c.custom=c.custom||{};c.custom[baseHole(r,r.hole)]=p;setGreenMode=false;save();buildMap();update();toast('Green set for this hole')}
+function setGreen(p){const r=cur(),c=S.courses[r.courseId];c.custom=c.custom||{};c.custom[baseHole(r,r.hole)]=p;setGreenMode=false;save();buildMap();update();fitHole();toast('Green set for this hole')}
 function drawShots(){
   if(!L_.shots)return;
   L_.shots.clearLayers();
@@ -1329,10 +1331,30 @@ function autoNote(msg,undo){
 function fitHole(){
   if(!map)return;const r=cur(),c=courseOf(r),h=c.holes[r.hole],g=greenOf(r.hole);
   // keep the hole clear of the floating header and controls; no zoom animation (a hole switch can remove the map mid-animation)
-  const hb=$('.hbar')?.getBoundingClientRect(),ct=$('.ctrl')?.getBoundingClientRect(),H=map.getContainer().parentElement.clientHeight;
-  const o={animate:false,paddingTopLeft:[8,(hb?hb.bottom:0)+8],paddingBottomRight:[8,(ct?H-ct.top:0)+8]};
-  if(PV.on&&!PV.off){if(g.poly)fitPts(g.poly,.35,20,o);else map.setView(g.center,20,{animate:false});return}
-  if(h?.line)fitPts([...h.line,...(g.poly||[])],.12,undefined,o);else if(g.center)map.setView(g.center,18,{animate:false});
+  // Safe area: below the header, above the lowest row of chips; then, if you or the flag still sit
+  // under the yardage box or a chip, push that edge in and fit again.
+  const wr=map.getContainer().parentElement.getBoundingClientRect(),H=wr.height,M=12;
+  const rel=el=>{const b=el.getBoundingClientRect();return b.width&&b.height?{l:b.left-wr.left,t:b.top-wr.top,r:b.right-wr.left,b:b.bottom-wr.top}:null};
+  const boxes=[...document.querySelectorAll('.view.play .ovl #yd, .view.play .ovl #gps>*, .view.play .ovl #haz>*, .view.play .ovl #mstyle, .view.play .ovl #ls')].map(rel).filter(b=>b&&b.r>0&&b.l<wr.width);
+  const hb=$('.hbar'),ct=$('.ctrl'),low=boxes.filter(b=>b.t>H/2).map(b=>b.t);
+  let top=(hb?rel(hb)?.b||0:0)+M,bot=H-Math.min(ct?rel(ct)?.t??H:H,...low)+M;
+  const P=playerPos(),near=P&&g.center&&hav(P,g.center)<700,keys=[g.center,near?P:null].filter(Boolean);
+  const fit=()=>{const o={animate:false,paddingTopLeft:[M,top],paddingBottomRight:[M,bot]};
+    if(PV.on&&!PV.off){if(g.poly)fitPts([...g.poly,...(near?[P]:[])],.35,20,o);else map.setView(g.center,20,{animate:false})}
+    else if(h?.line)fitPts([...h.line,...(g.poly||[]),...(near?[P]:[])],.12,undefined,o);else if(g.center)map.setView(g.center,18,{animate:false})};
+  fit();
+  for(let n=0;n<4&&h?.line;n++){
+    let moved=false;
+    for(const k of keys){const q=screenPt(k);
+      for(const b of boxes)if(q.x>b.l-M&&q.x<b.r+M&&q.y>b.t-M&&q.y<b.b+M){
+        if((b.t+b.b)/2<H/2){if(b.b+M+10>top){top=b.b+M+10;moved=true}}else if(H-b.t+M+10>bot){bot=H-b.t+M+10;moved=true}}}
+    if(!moved||top+bot>H-80)break;fit();
+  }
+}
+// where a map point is on screen, relative to the map's frame (turned or not)
+function screenPt(ll){
+  const cp=map.latLngToContainerPoint(ll);if(!ROT.a)return cp;
+  const w=ROT.el.parentElement,D=ROT.el.offsetWidth;return turn(cp.x-D/2,cp.y-D/2).add([w.clientWidth/2,w.clientHeight/2]);
 }
 // putting view on/off; returns true when it changed
 function puttView(P,g){
@@ -1539,7 +1561,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 go('play');
 setTimeout(runQueue,1500);
 window.__yb={ // hooks for automated tests only; nothing in the app calls these
-  get S(){return S},get map(){return map},ROT,turn,courseOf,cur,buildCourse,fmb,frontCarry,handicap,clubAverages,setPreview(p){preview=true;previewPos=p;update()},holeAt,autoHole,PV,AH,setLive(p,a){me=p;acc=a??5;preview=false;previewWhy=null;forceLive=true;onGPS()}};
+  get S(){return S},get map(){return map},ROT,turn,courseOf,cur,screenPt,playerPos,greenOf,buildCourse,fmb,frontCarry,handicap,clubAverages,setPreview(p){preview=true;previewPos=p;update()},holeAt,autoHole,PV,AH,setLive(p,a){me=p;acc=a??5;preview=false;previewWhy=null;forceLive=true;onGPS()}};
 }
 </script>
 </body>
