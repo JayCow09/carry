@@ -140,8 +140,38 @@
     };
   }
 
+  /* ---------- feature requests (same prefilled-issue route, labelled enhancement) ---------- */
+  function featureUrl(idea,why){
+    idea=(idea||'').trim();why=(why||'').trim();
+    var title='Feature request: '+clip(idea.split('\n')[0]||'from the app',80);
+    var b=['### The idea',idea||'_(no idea written)_','','### Why it would help',why||'_(not given)_','',
+      '### Sent from',env(),'','<!-- carry-feature -->'].join('\n');
+    var url='https://github.com/'+REPO+'/issues/new?labels=enhancement&title='+encodeURIComponent(title)+'&body='+encodeURIComponent(b);
+    return url.length>7000?url.slice(0,7000):url;
+  }
+  function openFeature(){
+    addCss();
+    var w=document.createElement('div');w.className='cr-wrap';
+    w.innerHTML='<div class="cr-box" role="dialog" aria-label="Request a feature"><h3>Request a feature</h3>'+
+      '<p>Got an idea for Carry? Write it here. This opens GitHub with it filled in. Tap <b>Create</b> there to send it.</p>'+
+      '<textarea id="cr-idea" placeholder="What would you like Carry to do?"></textarea>'+
+      '<textarea id="cr-why" style="min-height:60px" placeholder="Why would it help? (optional)"></textarea>'+
+      '<div class="cr-row"><button id="cr-x">Cancel</button><button class="cr-pri" id="cr-go">Open GitHub</button></div></div>';
+    document.body.appendChild(w);
+    var idea=w.querySelector('#cr-idea');setTimeout(function(){idea.focus()},50);
+    w.onclick=function(e){if(e.target===w)w.remove()};
+    w.querySelector('#cr-x').onclick=function(){w.remove()};
+    w.querySelector('#cr-go').onclick=function(){
+      if(!idea.value.trim()){idea.focus();idea.placeholder='Write your idea first';return}
+      var url=featureUrl(idea.value,w.querySelector('#cr-why').value);w.remove();
+      var win=window.open(url,'_blank');if(!win)location.href=url;
+    };
+  }
+
   window.carryReport={
     open:open,
+    feature:openFeature,
+    featureUrl:featureUrl,
     // for handled errors the app wants on record: carryReport.log('Course load', err)
     log:function(label,err){record('handled',label+(err?': '+(err.message||err):''),err&&err.stack||'')},
     get entries(){return L},
