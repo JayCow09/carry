@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.17">
+<html lang="en" data-version="v1.18">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -49,6 +49,11 @@ input,select{font-size:16px;padding:10px 12px;border:1px solid var(--line);borde
 
 <style>
 #app{display:grid;grid-template-rows:minmax(0,1fr) auto;height:100vh;height:100dvh}
+#main{grid-row:1}nav.tabs,#rbar{grid-row:2}
+/* during a round: no tab bar. The round screen has a menu; other screens get a bar back to the round */
+body.inround nav.tabs{display:none}
+#rbar{display:none;align-items:center;justify-content:center;gap:8px;min-height:58px;padding:0 16px var(--safe-b);background:var(--acc);color:#fff;font-weight:800;font-size:17px;width:100%}
+body.inround:not(.onplay) #rbar{display:flex}
 #main{min-height:0;overflow:hidden}
 .view{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(16px + var(--safe-t)) 16px 24px}
 .view.play{padding:0;overflow:hidden;display:grid;grid-template-rows:auto 1fr auto}
@@ -66,6 +71,7 @@ nav.tabs svg{width:22px;height:22px}
     <button data-tab="bag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v5M12 2v6M16 4v4"/><rect x="6" y="8" width="12" height="13" rx="3"/><path d="M6 13h12"/></svg>Bag</button>
     <button data-tab="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Settings</button>
   </nav>
+  <button id="rbar" type="button">‹ Back to round</button>
 </div>
 
 <style>
@@ -154,11 +160,16 @@ body.focus nav.tabs{display:none}
 
 <style>
 /* hole view */
-.hbar{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;padding:calc(6px + var(--safe-t)) 8px 6px;background:var(--acc);color:#fff}
+.hbar{display:grid;grid-template-columns:44px 44px 1fr 44px 44px;align-items:center;padding:calc(6px + var(--safe-t)) 8px 6px;background:var(--acc);color:#fff}
 .hbar button{height:44px;width:44px;border-radius:10px;color:#fff;font-size:24px;font-weight:700}
 .hbar .t{text-align:center}
 .hbar .t h2{font-size:24px}
 .hbar .t span{font-size:13px;opacity:.85}
+.hbar #menu svg{width:24px;height:24px;display:block;margin:auto}
+.hbar #topar{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;background:rgba(255,255,255,.16)}
+.rmenu{display:grid;gap:8px}
+.rmenu .item{font-weight:700}
+.rmenu .item small{font-weight:600;color:var(--mute)}
 .mapwrap{position:relative;min-height:0}
 #map{position:absolute;inset:0;background:#2a3a2a}
 .yd{position:absolute;top:10px;left:10px;z-index:500;background:color-mix(in srgb,var(--bg) 94%,transparent);border-radius:16px;padding:10px 14px;box-shadow:0 2px 12px rgba(0,0,0,.25);min-width:132px}
@@ -538,13 +549,14 @@ function playerPos(){
 /* ================= routing ================= */
 let tab='play';
 const VIEWS={play:renderPlay,card:renderCard,stats:renderStats,bag:renderBag,set:renderSettings};
-function go(t){if(busy)busy.abort();tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===t));if(t!=='play'){destroyMap();document.body.classList.remove('focus')}VIEWS[t]()}
+function go(t){if(busy)busy.abort();tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===t));if(t!=='play'){destroyMap();document.body.classList.remove('focus')}syncChrome();VIEWS[t]()}
 document.querySelectorAll('#tabs button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.tab)));
 
 /* ================= PLAY: step flow =================
    Welcome -> Choose a course (nearby list + search) -> Loading -> Round setup -> hole view */
 let found=[],foundAt=0,foundQ='',showAll=false,pstep='welcome',pcourse=null,pfail=null,loadT0=0;
 function renderPlay(){
+  syncChrome();
   const focus=!(cur()&&courseOf(cur()))&&(pstep==='loading'||pstep==='setup');
   document.body.classList.toggle('focus',focus);
   if(cur()&&courseOf(cur()))return renderHole();
@@ -834,9 +846,9 @@ function renderHole(){
   const hi=r.hole,rh=r.holes.find(h=>h.n===hi+1),ch=c.holes[hi]||{};
   const par=rh.par;
   $('#main').innerHTML=`<section class="view play">
-    <header class="hbar"><button id="prev" aria-label="Previous hole">‹</button>
+    <header class="hbar"><button id="menu" aria-label="Round menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button id="prev" aria-label="Previous hole">‹</button>
       <div class="t"><h2>Hole ${hi+1}</h2><span>Par <b id="par">${par}</b>${rh.hcp?` · Hcp ${rh.hcp}`:''}${ch.line?` · ${Math.round(yd(ch.tee,ch.center))} yd`:''}</span></div>
-      <button id="next" aria-label="Next hole">›</button></header>
+      <button id="next" aria-label="Next hole">›</button><button id="topar" aria-label="Score to par, open scorecard">${toParText(r)}</button></header>
     <div class="mapwrap"><div id="map"></div>
       <div class="yd" id="yd"></div>
       <div class="gps" id="gps"></div>
@@ -854,6 +866,8 @@ function renderHole(){
       </div>
       <div class="acts"><button class="btn pri" id="mark">Mark shot</button><button class="btn" id="stroke">+ Stroke</button><button class="btn" id="undo">Undo</button></div>
     </div></section>`;
+  $('#menu').onclick=roundMenu;
+  $('#topar').onclick=()=>go('card');
   $('#prev').onclick=()=>moveHole(-1);
   $('#next').onclick=()=>moveHole(1);
   $('#par').parentElement.onclick=()=>{const v=prompt2('Par for this hole',par,[3,4,5,6],n=>{rh.par=n;save();renderHole()})};
@@ -878,7 +892,37 @@ function refreshCtrl(){
   const r=cur(),rh=r.holes.find(h=>h.n===r.hole+1);
   $('#sc').innerHTML=`${holeScore(rh)||'–'}<small>score</small>`;$('#pt').textContent=rh.putts;$('#pn').textContent=rh.pen;
   $('#fw').classList.toggle('hide',!(rh.par>=4&&rh.shots.length));
+  if($('#topar'))$('#topar').textContent=toParText(r);
 }
+/* running score against par for the holes played so far */
+function toParText(r){
+  const pl=r.holes.filter(played);if(!pl.length)return'E';
+  const d=pl.reduce((s,h)=>s+holeScore(h)-h.par,0);return d>0?'+'+d:d<0?'−'+(-d):'E';
+}
+function askFinish(r){const left=r.holes.filter(h=>!played(h)).length;if(left)confirm2(`Finish with ${left} hole${left>1?'s':''} blank?`,()=>finish(r));else finish(r)}
+function roundMenu(){
+  const r=cur();if(!r)return;
+  const tot=r.holes.reduce((s,h)=>s+holeScore(h),0),pl=r.holes.filter(played).length;
+  sheet(`<h3>${esc(r.course)}</h3><p class="small muted" style="margin:-6px 0 12px">Hole ${r.hole+1} · ${pl?`${tot} through ${pl} (${toParText(r)})`:'no scores yet'}</p>
+    <div class="rmenu">
+      <button class="item" data-go="card"><span>Scorecard</span><span>›</span></button>
+      <button class="item" data-go="stats"><span>Stats</span><span>›</span></button>
+      <button class="item" data-go="bag"><span>Bag <small>· club distances</small></span><span>›</span></button>
+      <button class="item" data-go="set"><span>Settings <small>· theme, auto hole, feedback</small></span><span>›</span></button>
+      <button class="btn pri" id="mfin" style="margin-top:6px">Finish round</button>
+    </div>`,el=>{
+      el.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{el.remove();go(b.dataset.go)});
+      el.querySelector('#mfin').onclick=()=>{el.remove();askFinish(r)};
+    });
+}
+/* tab bar during a round: hidden everywhere; off the round screen a bar leads back to it */
+function syncChrome(){
+  const r=cur(),on=!!(r&&courseOf(r));
+  document.body.classList.toggle('inround',on);
+  document.body.classList.toggle('onplay',tab==='play');
+  if(on)$('#rbar').textContent=`‹ Back to round · Hole ${r.hole+1}`;
+}
+$('#rbar').onclick=()=>go('play');
 function buildMap(){
   destroyMap();
   const r=cur(),c=courseOf(r),h=c.holes[r.hole];
@@ -1138,9 +1182,9 @@ function renderCard(){
     <p class="note">Tap a hole to jump to it. GIR is worked out from strokes before putting.</p>
   </section>`;
   document.querySelectorAll('tr[data-h]').forEach(t=>t.onclick=()=>{if(r.done)return;if(r.id===S.cur)holdAuto();r.hole=+t.dataset.h;PV.on=false;PV.off=false;PV.left=false;save();go('play')});
-  $('#fin')&&($('#fin').onclick=()=>{const left=r.holes.filter(h=>!played(h)).length;if(left&&!confirm2(`Finish with ${left} hole${left>1?'s':''} blank?`,()=>finish(r)))return;if(!left)finish(r)});
-  $('#reopen')&&($('#reopen').onclick=()=>{r.done=false;S.cur=r.id;save();renderCard()});
-  $('#del').onclick=()=>confirm2('Delete this round for good?',()=>{S.rounds=S.rounds.filter(x=>x!==r);if(S.cur===r.id)S.cur=null;save();renderCard()});
+  $('#fin')&&($('#fin').onclick=()=>askFinish(r));
+  $('#reopen')&&($('#reopen').onclick=()=>{r.done=false;S.cur=r.id;save();syncChrome();renderCard()});
+  $('#del').onclick=()=>confirm2('Delete this round for good?',()=>{S.rounds=S.rounds.filter(x=>x!==r);if(S.cur===r.id)S.cur=null;save();syncChrome();renderCard()});
 }
 function finish(r){r.done=true;S.cur=null;save();try{wake&&wake.release()}catch(e){}toast('Round saved');go('stats')}
 function confirm2(msg,yes){sheet(`<h3>${esc(msg)}</h3><div class="row"><button class="btn ghost" id="no" style="flex:1">Cancel</button><button class="btn pri" id="yes" style="flex:1">Yes</button></div>`,el=>{el.querySelector('#no').onclick=()=>el.remove();el.querySelector('#yes').onclick=()=>{el.remove();yes()}});return false}
@@ -1228,7 +1272,7 @@ function renderSettings(){
       <div class="row"><button class="btn" id="exp" style="flex:1">Copy backup</button><button class="btn" id="dlb" style="flex:1">Download backup</button></div>
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
-    <p class="note">Carry v1.17 · Course maps from OpenStreetMap contributors · Imagery © Esri</p>
+    <p class="note">Carry v1.18 · Course maps from OpenStreetMap contributors · Imagery © Esri</p>
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
