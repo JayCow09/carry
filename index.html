@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.26.0">
+<html lang="en" data-version="v1.26.1">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -200,7 +200,10 @@ body.focus nav.tabs{display:none}
 .yd .r span{color:var(--mute);font-weight:600;font-size:13px;align-self:center}
 .yd .mid{font-family:"Public Sans",system-ui,sans-serif;font-weight:800;font-size:54px;line-height:1;letter-spacing:-2px;font-variant-numeric:tabular-nums;margin:2px 0}
 .yd .rec{font-size:13px;color:var(--acc2);font-weight:700}
-.gps{position:absolute;top:10px;right:10px;z-index:500;display:grid;gap:6px;justify-items:end;max-width:calc(100% - 164px)}
+.rcol{position:absolute;top:10px;right:10px;z-index:500;display:grid;gap:6px;justify-items:end;max-width:calc(100% - 164px);pointer-events:none!important}
+.rcol>*{pointer-events:auto}
+.gps{display:grid;gap:6px;justify-items:end}
+.gps:empty{display:none}
 .gps .chip{text-align:right}
 .chip{background:color-mix(in srgb,var(--bg) 94%,transparent);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;box-shadow:0 1px 6px rgba(0,0,0,.2)}
 .chip.warn{color:var(--warn)}
@@ -209,7 +212,7 @@ body.focus nav.tabs{display:none}
 .haz .chip{flex:none;font-variant-numeric:tabular-nums}
 .haz .chip i{font-style:normal;color:var(--mute);font-weight:600}
 .lastshot{position:absolute;left:10px;bottom:44px;z-index:500}
-.mstyle{position:absolute;right:10px;bottom:44px;z-index:500;display:flex;align-items:center;gap:6px;border:0;color:var(--ink);font:700 13px "Public Sans",system-ui,sans-serif}
+.mstyle{display:flex;align-items:center;gap:6px;border:0;color:var(--ink);font:700 13px "Public Sans",system-ui,sans-serif}
 .mstyle svg{width:16px;height:16px}
 #map.drawn{background:#3d6631 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Cg fill='%23375d2c'%3E%3Ccircle cx='4' cy='5' r='2.2'/%3E%3Ccircle cx='15' cy='12' r='2.6'/%3E%3Ccircle cx='7' cy='17' r='1.8'/%3E%3C/g%3E%3C/svg%3E")}
 .tgt{background:none;border:0}
@@ -347,7 +350,7 @@ body:not(.inround):not(.focus) .welcome{padding-bottom:calc(96px + var(--safe-b)
 .ovl{grid-row:2;position:relative;pointer-events:none}
 .ovl>*{pointer-events:auto}
 .ovl .lastshot{pointer-events:none}
-.hbar{margin:calc(14px + var(--safe-t)) 10px 0;padding:6px;border-radius:26px;background:light-dark(var(--glass),var(--glass-tint));color:light-dark(var(--ink),#fff);border:1px solid light-dark(var(--glass-hi),rgba(255,255,255,.22));box-shadow:var(--gshadow);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+.hbar{margin:calc(28px + var(--safe-t)) 10px 0;padding:6px;border-radius:26px;background:light-dark(var(--glass),var(--glass-tint));color:light-dark(var(--ink),#fff);border:1px solid light-dark(var(--glass-hi),rgba(255,255,255,.22));box-shadow:var(--gshadow);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
 .hbar button{border-radius:22px}
 .hbar #topar{background:light-dark(var(--acc),rgba(255,255,255,.2));color:#fff;border-radius:22px}
 .hbar .t h2{font-size:21px}
@@ -1113,14 +1116,13 @@ function renderHole(){
   $('#main').innerHTML=`<section class="view play">
     <div class="mapwrap"><div id="map"></div></div>
     <header class="hbar"><button id="menu" aria-label="Round menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button id="prev" aria-label="Previous hole">‹</button>
-      <div class="t"><h2>Hole ${hi+1}</h2><span>Par <b id="par">${par}</b>${rh.hcp?` · Hcp ${rh.hcp}`:''}${ch.line?` · ${Math.round(yd(ch.tee,ch.center))} yd`:''}</span></div>
+      <div class="t"><h2>Hole ${hi+1}</h2><span>Par <b id="par">${par}</b>${rh.hcp?` · Difficulty ${rh.hcp}`:''}${ch.line?` · ${Math.round(yd(ch.tee,ch.center))} yd`:''}</span></div>
       <button id="next" aria-label="Next hole">›</button><button id="topar" aria-label="Score to par, open scorecard">${toParText(r)}</button></header>
     <div class="ovl">
       <div class="yd" id="yd"></div>
-      <div class="gps" id="gps"></div>
+      <div class="rcol"><div class="gps" id="gps"></div><button class="chip mstyle hide" id="mstyle"></button></div>
       <div class="lastshot hide" id="ls"><span class="chip" id="lsv"></span></div>
       <div class="haz" id="haz"></div>
-      <button class="chip mstyle hide" id="mstyle"></button>
     </div>
     <div class="ctrl">
       <div class="fw ${rh.par>=4&&rh.shots.length?'':'hide'}" id="fw"><span>Fairway</span>${['L','Hit','R'].map(v=>`<button data-fw="${v}" aria-pressed="${rh.fw===v}">${v==='L'?'← Left':v==='R'?'Right →':'Hit'}</button>`).join('')}</div>
@@ -1139,16 +1141,21 @@ function renderHole(){
   $('#next').onclick=()=>moveHole(1);
   $('#par').parentElement.onclick=()=>{const v=prompt2('Par for this hole',par,[3,4,5,6],n=>{rh.par=n;save();renderHole()})};
   document.querySelectorAll('[data-fw]').forEach(b=>b.onclick=()=>{rh.fw=rh.fw===b.dataset.fw?null:b.dataset.fw;save();document.querySelectorAll('[data-fw]').forEach(x=>x.setAttribute('aria-pressed',rh.fw===x.dataset.fw))});
-  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{rh.putts=Math.max(0,rh.putts+ +b.dataset.p);save();refreshCtrl()});
+  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{rh.putts=Math.max(0,rh.putts+ +b.dataset.p);save();refreshCtrl();drawShots()});
   $('[data-pen]').onclick=()=>{rh.pen=(rh.pen+1)%4;save();refreshCtrl()};
   // Tap: mark the shot where you stand. Hold: count a stroke without a spot (replaces the old + Stroke button).
   const mk=$('#mark');let hold=null,held=false;
   const endHold=()=>{clearTimeout(hold);hold=null;mk.classList.remove('holding')};
-  mk.addEventListener('pointerdown',()=>{held=false;mk.classList.add('holding');hold=setTimeout(()=>{held=true;endHold();rh.shots.push({club:null,pos:null});save();refreshCtrl();navigator.vibrate&&navigator.vibrate(30);toast('Stroke added')},500)});
+  /* standing on the green (live GPS, not preview): any new stroke is a putt. The first putt's
+     spot is where the approach ended. The Putts − + stays for corrections. */
+  const puttHere=h=>{const P=puttMode()&&me;if(!P)return false;
+    if(!h.putts&&!h.on)h.on=[+P[0].toFixed(6),+P[1].toFixed(6)];
+    h.putts++;save();refreshCtrl();drawShots();toast(`Putt ${h.putts}`);return true};
+  mk.addEventListener('pointerdown',()=>{held=false;mk.classList.add('holding');hold=setTimeout(()=>{held=true;endHold();navigator.vibrate&&navigator.vibrate(30);if(puttHere(rh))return;rh.shots.push({club:null,pos:null});save();refreshCtrl();toast('Stroke added')},500)});
   ['pointerup','pointerleave','pointercancel'].forEach(e=>mk.addEventListener(e,endHold));
   mk.addEventListener('contextmenu',e=>e.preventDefault());
-  mk.onclick=()=>{if(held){held=false;return}if(autoHole(playerPos(),'mark')){const r2=cur();clubSheet(r2.holes.find(h=>h.n===r2.hole+1))}else clubSheet(rh)};
-  $('#undo').onclick=()=>{if(rh.putts){rh.putts--}else if(rh.shots.length){rh.shots.pop()}else if(rh.pen){rh.pen--}save();refreshCtrl();drawShots()};
+  mk.onclick=()=>{if(held){held=false;return}const moved=autoHole(playerPos(),'mark'),r2=cur(),h2=moved?r2.holes.find(h=>h.n===r2.hole+1):rh;if(!puttHere(h2))clubSheet(h2)};
+  $('#undo').onclick=()=>{if(rh.putts){if(!--rh.putts)delete rh.on}else if(rh.shots.length){rh.shots.pop()}else if(rh.pen){rh.pen--}save();refreshCtrl();drawShots()};
   buildMap();
   startGPS();keepAwake();
   update();
@@ -1166,6 +1173,7 @@ function refreshCtrl(){
   $('#sc').innerHTML=`${holeScore(rh)||'–'}<small>score</small>`;$('#pt').textContent=rh.putts;$('#pn').textContent=rh.pen;
   $('#fw').classList.toggle('hide',!(rh.par>=4&&rh.shots.length));
   if($('#topar'))$('#topar').textContent=toParText(r);
+  const mk=$('#mark'),pm=puttMode();if(mk&&mk.dataset.pm!==String(pm)){mk.dataset.pm=pm;mk.innerHTML=pm?'Mark putt<small>You’re on the green</small>':'Mark shot<small>Hold to add a stroke only</small>'}
 }
 /* running score against par for the holes played so far */
 function toParText(r){
@@ -1307,6 +1315,8 @@ function drawShots(){
   L_.shots.clearLayers();
   const r=cur(),rh=r.holes.find(h=>h.n===r.hole+1);
   const pts=rh.shots.filter(s=>s.pos).map(s=>s.pos);
+  // once you're putting, the last shot's line runs on to the green
+  const end=pts.length&&rh.putts>0&&holeEnd(r,courseOf(r),rh);if(end)pts.push(end);
   if(pts.length>1)L.polyline(pts,{color:'#8fd3ff',weight:2.5,opacity:.95}).addTo(L_.shots);
   rh.shots.forEach((s,i)=>{if(s.pos)L.marker(s.pos,{icon:L.divIcon({className:'tgt',html:`<div>${i+1}${s.club?' · '+esc(s.club):''}</div>`,iconSize:[0,0]})}).addTo(L_.shots).on('click',ev=>L.DomEvent.stop(ev))});
 }
@@ -1504,13 +1514,15 @@ function screenPt(ll){
   const cp=map.latLngToContainerPoint(ll);if(!ROT.a)return cp;
   const w=ROT.el.parentElement,D=ROT.el.offsetWidth;return turn(cp.x-D/2,cp.y-D/2).add([w.clientWidth/2,w.clientHeight/2]);
 }
+// on the green with live GPS: Mark shot counts putts (the putting view is on)
+const puttMode=()=>!preview&&!!me&&PV.on;
 // putting view on/off; returns true when it changed
 function puttView(P,g){
   const on=onGreenNow(P,g,PV.on);
   if(on===PV.on){PV.n=0;return false}
   if(!preview&&++PV.n<2)return false;                           // two fixes in a row
   PV.n=0;PV.on=on;if(!on){PV.off=false;PV.left=true}else PV.left=false;
-  $('.view.play')?.classList.toggle('putt',PV.on&&!PV.off);fitHole();
+  $('.view.play')?.classList.toggle('putt',PV.on&&!PV.off);fitHole();if($('#sc'))refreshCtrl();
   return true;
 }
 const midpt=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
@@ -1526,6 +1538,15 @@ function clubSheet(rh){
 }
 
 /* ================= stats engine ================= */
+/* where the last marked shot on a hole ended: on the green once you've putted there, or in the
+   cup when you moved on without a putt (a chip-in). The green is the one you set, else the
+   mapped green, else the end of the hole line. Before v1.26.1 an unmapped green meant the
+   approach that reached it was never counted. */
+function holeEnd(r,c,h){
+  const holed=h.putts>0||r.done||r.holes.some(x=>x!==h&&played(x)&&r.holes.indexOf(x)>r.holes.indexOf(h));
+  if(!holed)return null;
+  return h.on||c?.custom?.[h.n-1]||c?.holes?.[h.n-1]?.center||null;
+}
 function shotDistances(){
   const out=[];
   for(const r of S.rounds){const c=courseOf(r);
@@ -1533,7 +1554,7 @@ function shotDistances(){
       h.shots.forEach((s,i)=>{
         if(!s.club||!s.pos)return;
         let nx=h.shots.slice(i+1).find(x=>x.pos)?.pos;
-        if(!nx&&h.putts>0){const cu=c?.custom?.[h.n-1],ch=c?.holes?.[h.n-1];nx=cu||(ch?.green?ch.center:null)}
+        if(!nx)nx=holeEnd(r,c,h);
         if(!nx)return;
         const d=yd(s.pos,nx);if(d>5&&d<380)out.push({club:s.club,d});
       });
@@ -1798,7 +1819,7 @@ function renderSettings(){
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
     <div class="sec"><h2>About</h2><p class="small muted">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p></div>
-    <p class="note">Carry v1.26.0</p>
+    <p class="note">Carry v1.26.1</p>
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
