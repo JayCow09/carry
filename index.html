@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.31.1">
+<html lang="en" data-version="v1.32.0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -556,6 +556,15 @@ nav.tabs button[aria-current=true] .ti-f{display:block}
 .chip.wind.hide{display:none}
 .chip.wind .wa{width:17px;height:17px;color:var(--acc2)}
 .chip.wind i{font-style:normal;color:var(--mute);font-weight:600}
+/* quick launch (v1.32.0): a glass row above the main button, the last course you set up */
+.wl-foot{position:relative}
+.wl-quick{width:100%;display:flex;align-items:center;gap:12px;margin-bottom:12px;padding:12px 48px 12px 14px;border-radius:20px;background:rgba(8,32,16,.55);border:1px solid rgba(255,255,255,.2);color:#fff;text-align:left;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.wl-quick svg{width:30px;height:30px;flex:none;color:#a8e6bd}
+.wl-quick span{flex:1;min-width:0;display:grid}
+.wl-quick b{font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wl-quick small{font-size:13px;opacity:.85}
+.wl-qx{position:absolute;top:13px;right:8px;width:36px;height:36px;border-radius:18px;color:#fff;opacity:.75;font-size:22px;line-height:1}
+
 
 </style>
 
@@ -1099,19 +1108,23 @@ function welcomeArt(){
 function renderWelcome(){
   const saving=S.queue.filter(q=>!q.refresh).length,hr=new Date().getHours();
   const hi=hr<5?'Late round?':hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
-  const lr=[...S.rounds].reverse().find(r=>r.done);
-  const lt=lr?lr.holes.reduce((s,h)=>s+holeScore(h),0):0;
+  /* quick launch (v1.32.0, Jason's ask): a round set up on the setup screen with "Save for later"
+     (S.ready: course + holes; rating and slope stay on the course) tees off here in one tap */
+  const qc=S.ready&&S.courses[S.ready.id];
+  const qnh=qc&&S.ready.nh,qlbl=qc&&(holeChoices(qc).find(o=>o[0]===qnh)||[,''])[1];
   $('#main').innerHTML=`<section class="view pflow welcome">
     ${welcomeArt()}
     <div class="wl-hero">
       <p class="eyebrow">${hi}</p>
       <h1>Let’s play</h1>
-      <p class="lede">${lr?`Last round: ${esc(lr.course)}${lt?`, ${lt}`:''}.`:'Pick a course and Carry handles the yardages and the card.'}</p>
+      <p class="lede">Pick a course and Carry handles the yardages and the card.</p>
       <div class="wx hide" id="wx" aria-live="polite"></div></div>
-    <div class="wl-foot"><button class="btn big wl-go" id="start">Start a round</button>
+    <div class="wl-foot">${qc?`<button class="wl-quick" id="quickgo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 20.5V3.5"/><path d="M7 4h9.4a.7.7 0 0 1 .55 1.13L14.6 8l2.35 2.87a.7.7 0 0 1-.55 1.13H7" fill="currentColor"/><path d="M3 20.6c1.2-.7 2.6-1 4-1s2.8.3 4 1"/></svg><span><b>${esc(qc.name)}</b><small>Saved round${qlbl?' · '+esc(qlbl):''} · Tee off now</small></span></button><button class="wl-qx" id="quickx" aria-label="Remove the saved round">×</button>`:''}
+      <button class="btn big wl-go" id="start">${qc?'Choose a course':'Start a round'}</button>
       ${saving?`<p class="wl-note">Saving ${saving} course${saving>1?'s':''} for offline in the background.</p>`:''}</div>
   </section>`;
   $('#start').onclick=()=>playStep('find');
+  if(qc){$('#quickgo').onclick=()=>startRound(qc,qnh);$('#quickx').onclick=()=>{const was=S.ready;delete S.ready;save();renderWelcome();toastUndo('Saved round removed',()=>{S.ready=was;save();if(tab==='play'&&pstep==='welcome'&&!cur())renderWelcome()})}}
   wlCycle();
   fillWelcomeWx();
 }
@@ -1337,6 +1350,15 @@ const holeCount=c=>c?.nHoles||(c?.holes?.length?(c.holes.length>9?18:9):null);
 function holeChoices(c){
   return holeCount(c)===9?[['9f','9 holes'],['9x2','18 (play the 9 twice)']]:[['18','18 holes'],['9f','Front 9'],['9b','Back 9']];
 }
+/* start a round on course c with holes choice nh ('18', '9f', '9b', '9x2'); used by Tee off and quick launch */
+function startRound(c,nh){
+  c.lastHoles=nh;delete S.ready;
+  const twice=nh==='9x2',range=nh==='9f'?[0,9]:nh==='9b'?[9,18]:[0,18];
+  const r={id:'r'+Date.now(),courseId:c.id,course:c.name,date:new Date().toLocaleDateString('en-CA'),rating:c.rating,slope:c.slope,holes:[],hole:range[0],start:range[0],done:false,...(twice?{twice:true}:{})};
+  const v=courseOf(r)||c;
+  for(let i=range[0];i<range[1];i++){const h=v.holes[i];r.holes.push({n:i+1,par:h?.par||4,hcp:h?.hcp||null,shots:[],putts:0,pen:0,fw:null})}
+  c.last=Date.now();S.rounds.push(r);S.cur=r.id;save();pstep='welcome';preview=false;previewWhy=null;forceLive=false;previewPos=null;renderPlay();keepAwake();
+}
 function renderSetup(){
   const c=pcourse;if(!c)return playStep('find');
   const mapped=mappedN(c),slots=c.holes.length,ch=holeChoices(c);
@@ -1351,19 +1373,14 @@ function renderSetup(){
     <div class="two big"><div class="field"><label for="cr">Rating</label><input id="cr" type="number" step="0.1" inputmode="decimal" placeholder="69.8" value="${c.rating??''}"></div>
       <div class="field"><label for="sl">Slope</label><input id="sl" type="number" inputmode="numeric" placeholder="121" value="${c.slope??''}"></div></div>
     <p class="small muted hint">${c.rating||c.slope?'Filled in from your last round here.':'On the scorecard or the USGA course rating lookup. Leave blank for a rough handicap based on par.'}</p>
-    <div class="setup-foot"><button class="btn pri big" id="tee">Tee off</button>
+    <div class="setup-foot"><button class="btn pri big" id="tee">Tee off</button><button class="btn ghost big" id="later">Save for later</button>
       <div class="row"><button class="btn ghost" id="dl" style="flex:1">Save offline</button>${c.id[0]==='x'?'':`<button class="btn ghost" id="rl" style="flex:1">Reload course</button>`}</div></div>
   </section>`;
   $('#back').onclick=()=>playStep('find');
   document.querySelectorAll('[data-nh]').forEach(b=>b.onclick=()=>{nh=b.dataset.nh;document.querySelectorAll('[data-nh]').forEach(x=>x.setAttribute('aria-checked',x===b))});
-  $('#tee').onclick=()=>{
-    c.rating=parseFloat($('#cr').value)||null;c.slope=parseInt($('#sl').value)||null;c.lastHoles=nh;
-    const twice=nh==='9x2',range=nh==='9f'?[0,9]:nh==='9b'?[9,18]:[0,18];
-    const r={id:'r'+Date.now(),courseId:c.id,course:c.name,date:new Date().toLocaleDateString('en-CA'),rating:c.rating,slope:c.slope,holes:[],hole:range[0],start:range[0],done:false,...(twice?{twice:true}:{})};
-    const v=courseOf(r)||c;
-    for(let i=range[0];i<range[1];i++){const h=v.holes[i];r.holes.push({n:i+1,par:h?.par||4,hcp:h?.hcp||null,shots:[],putts:0,pen:0,fw:null})}
-    c.last=Date.now();S.rounds.push(r);S.cur=r.id;save();pstep='welcome';preview=false;previewWhy=null;forceLive=false;previewPos=null;renderPlay();keepAwake();
-  };
+  $('#tee').onclick=()=>{c.rating=parseFloat($('#cr').value)||null;c.slope=parseInt($('#sl').value)||null;startRound(c,nh)};
+  // Save for later: keep this setup and tee it off from the welcome screen in one tap
+  $('#later').onclick=()=>{c.rating=parseFloat($('#cr').value)||null;c.slope=parseInt($('#sl').value)||null;c.lastHoles=nh;S.ready={id:c.id,nh};save();playStep('welcome');toast('Saved. Tee off from the Play screen')};
   $('#dl').onclick=()=>cacheTiles(c);
   $('#rl')&&($('#rl').onclick=async()=>{const b=$('#rl');b.textContent='Reloading…';b.disabled=true;try{const full=await loadCourse(c);Object.assign(c,full,{rating:c.rating,slope:c.slope,custom:c.custom,lastHoles:c.lastHoles});save();if(pstep==='setup'&&tab==='play')renderSetup();toast(`Reloaded: ${mappedN(c)} holes mapped`)}catch(e){if($('#rl')){b.textContent='Reload failed';b.disabled=false}}});
 }
@@ -2394,7 +2411,7 @@ function renderSettings(){
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
     <div class="sec"><h2>About</h2><p class="small muted">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p></div>
-    <p class="note">Carry v1.31.1</p>
+    <p class="note">Carry v1.32.0</p>
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
