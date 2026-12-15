@@ -234,7 +234,7 @@ function distToLine(pt,line){
 function side(player,green,pt){const g=xy(green,player),p=xy(pt,player);const c=g[0]*p[1]-g[1]*p[0];return Math.abs(c)/(Math.hypot(g[0],g[1])||1)<12?'C':(c>0?'L':'R')}
 
 /* ================= OpenStreetMap / Overpass ================= */
-const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://ovp.dresel.systems/api/interpreter','https://maps.vk.com/osm/tools/overpass/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://ovp.dresel.systems/api/interpreter','https://maps.vk.com/osm/tools/overpass/api/interpreter'];
 /* Ask the main server first; if it hasn't answered within a few seconds (it is often
    overloaded), ask the next mirror too and take whichever answers first. */
 function overpass(q,{hedge=3000,limit=40000,signal}={}){
@@ -286,8 +286,10 @@ async function getJSON(url,signal,ms=20000){
 async function nominatimCourses(center,name,signal){
   const d=name?1.2:.3,dn=d/Math.cos(center[0]*RAD);
   const vb=[center[1]-dn,center[0]+d,center[1]+dn,center[0]-d].map(v=>v.toFixed(4)).join(',');
-  const q=name?name:'golf course';
-  const j=await getJSON(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=40&q=${encodeURIComponent(q)}&viewbox=${vb}&bounded=${name?0:1}`,signal,15000);
+  const ask=async q=>(await getJSON(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=40&q=${encodeURIComponent(q)}&viewbox=${vb}&bounded=${name?0:1}`,signal,15000)).filter(e=>e.type==='golf_course'||e.category==='leisure'&&/golf/i.test(e.display_name||''));
+  let j=await ask(name||'golf course');
+  if(!j.length&&name&&!/golf/i.test(name))j=await ask(name+' golf course');
+  if(!j.length)throw new Error('no courses found');
   return j.filter(e=>e.type==='golf_course'||e.category==='leisure'&&/golf/i.test(e.display_name||'')).filter(e=>['way','relation','node'].includes(e.osm_type)).map(e=>{
     const b=e.boundingbox?.map(Number),pos=[+e.lat,+e.lon];
     return{id:e.osm_type[0]+e.osm_id,name:e.name||(e.display_name||'').split(',')[0]||'Unnamed course',pos,bb:b?[b[0],b[2],b[1],b[3]]:null,d:hav(center,pos)};
@@ -323,7 +325,8 @@ async function findCourses(center,name,opts){
   const fromOverpass=async signal=>{const j=await overpass(`[out:json][timeout:25];nwr["leisure"="golf_course"]${nf}(around:${rad},${center[0]},${center[1]});out tags bb;`,{signal});return mapFound(j,center)};
   const mine=BUNDLED.filter(b=>b.holes>0).map(b=>({id:b.id,name:b.name,pos:b.pos,bb:b.bb,d:hav(center,b.pos)})).filter(b=>name?new RegExp(name.replace(/[\\^$.*+?()[\]{}|]/g,'.'),'i').test(b.name):b.d<rad);
   let list;
-  try{list=await firstOf([[0,fromOverpass],[6000,signal=>nominatimCourses(center,name,signal)]],opts)}
+  // name search: Nominatim first (Overpass name searches routinely time out); near me: Overpass first
+  try{list=await firstOf(name?[[0,signal=>nominatimCourses(center,name,signal)],[4000,fromOverpass]]:[[0,fromOverpass],[3000,signal=>nominatimCourses(center,name,signal)]],opts)}
   catch(e){if(mine.length&&e.name!=='AbortError')return mine;throw e}
   return[...mine,...list.filter(c=>!mine.some(m=>m.id===c.id))];
 }
@@ -351,7 +354,7 @@ async function loadCourse(c,opts){
   const bb=courseBox(c).join(','),self=c.id[0]==='w'?`way(${c.id.slice(1)})`:c.id[0]==='r'?`rel(${c.id.slice(1)})`:null;
   const fromOverpass=async signal=>(await overpass(`[out:json][timeout:25];${self?`${self};out geom;`:''}(way["golf"](${bb});way["natural"="water"](${bb});rel["natural"="water"](${bb}););out geom(${bb});`,{signal})).elements;
   const fromOsm=async signal=>osmToOverpass(await osmApiElements(courseBox(c),signal));
-  const els=await firstOf([[0,fromOverpass],[8000,fromOsm]],opts);
+  const els=await firstOf([[0,fromOverpass],[5000,fromOsm]],opts);
   return buildCourse(c,els);
 }
 function buildCourse(c,els){
@@ -507,7 +510,7 @@ async function search(name){
   S.lastCenter=center;save();
   const ctrl=new AbortController();setBusy(ctrl,'Searching OpenStreetMap…');
   try{found=await findCourses(center,name,{signal:ctrl.signal});setBusy(null);st.textContent=found.length?`${found.length} course${found.length>1?'s':''} found`:'No courses found. Try another name, or play without a course map below.';$('#res').innerHTML=found.map(courseItem).join('');bindCourseList()}
-  catch(e){setBusy(null);if($('#st'))$('#st').textContent=e.name==='AbortError'?'':'Search failed: '+e.message}
+  catch(e){setBusy(null);if($('#st'))$('#st').textContent=e.name==='AbortError'?'':e.message==='no courses found'?'No courses found. Try another name, or play without a course map below.':'Search failed: '+e.message}
 }
 async function pickCourse(c){
   if(busy)return;
