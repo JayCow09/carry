@@ -47,7 +47,12 @@ for(const w of wanted){
   let found;
   try{found=await overpass(`[out:json][timeout:60];nwr["leisure"="golf_course"]["name"~"${re}",i](around:20000,${w.near[0]},${w.near[1]});out tags bb;`)}
   catch(e){console.log('Overpass search failed, using Nominatim');found={elements:await nominatim(w)}}
-  if(!found.elements.length){console.log('NOT FOUND:',w.name);continue}
+  if(!found.elements.length){
+    console.log('NOT FOUND by name:',w.name);
+    try{const j=await getJSON(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=10&q=${encodeURIComponent(w.query||w.name)}`);console.log('Nominatim says:',JSON.stringify(j.map(e=>[e.osm_type+e.osm_id,e.category,e.type,e.display_name])))}catch(e){console.log('Nominatim failed',e.message)}
+    try{const n=await overpass(`[out:json][timeout:60];(nwr["leisure"~"golf_course|miniature_golf"](around:4000,${w.near[0]},${w.near[1]});nwr["golf"](around:1500,${w.near[0]},${w.near[1]}););out tags center;`);console.log('Golf features nearby:',JSON.stringify(n.elements.map(e=>[e.type+e.id,e.tags])))}catch(e){console.log('nearby lookup failed',e.message)}
+    continue;
+  }
   const e=found.elements.map(e=>{const b=e.bounds;const pos=b?[(b.minlat+b.maxlat)/2,(b.minlon+b.maxlon)/2]:[e.lat,e.lon];return{e,pos,d:hav(w.near,pos)}}).sort((a,b)=>a.d-b.d)[0];
   const id=e.e.type[0]+e.e.id,b=e.e.bounds,name=e.e.tags?.name||w.name;
   const pad=.003,bb=b?[b.minlat-pad,b.minlon-pad,b.maxlat+pad,b.maxlon+pad]:[e.pos[0]-.015,e.pos[1]-.02,e.pos[0]+.015,e.pos[1]+.02];
