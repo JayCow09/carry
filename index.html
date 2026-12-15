@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.18">
+<html lang="en" data-version="v1.19.0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -15,9 +15,6 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="leaflet.css">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#121011);--ink:light-dark(#161314,#f3eeee);--mute:light-dark(#6d6466,#a99fa1);--line:light-dark(#e6e0e0,#2c2627);--panel:light-dark(#f5f1ee,#1d191a);--acc:#7a1f2b;--acc2:light-dark(#7a1f2b,#d9737f);--good:#2f6b3c;--warn:#b5651d;--safe-b:env(safe-area-inset-bottom);--safe-t:env(safe-area-inset-top)}
@@ -48,7 +45,7 @@ input,select{font-size:16px;padding:10px 12px;border:1px solid var(--line);borde
 <body>
 
 <style>
-#app{display:grid;grid-template-rows:minmax(0,1fr) auto;height:100vh;height:100dvh}
+#app{display:grid;grid-template-rows:minmax(0,1fr) auto;position:fixed;top:0;left:0;right:0;height:100vh;height:var(--app-h,100dvh)}
 #main{grid-row:1}nav.tabs,#rbar{grid-row:2}
 /* during a round: no tab bar. The round screen has a menu; other screens get a bar back to the round */
 body.inround nav.tabs{display:none}
@@ -57,7 +54,7 @@ body.inround:not(.onplay) #rbar{display:flex}
 #main{min-height:0;overflow:hidden}
 .view{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(16px + var(--safe-t)) 16px 24px}
 .view.play{padding:0;overflow:hidden;display:grid;grid-template-rows:auto 1fr auto}
-nav.tabs{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);background:var(--bg);padding-bottom:var(--safe-b)}
+nav.tabs{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);background:var(--bg);padding-bottom:var(--safe-b)}
 nav.tabs button{min-height:54px;font-size:13px;font-weight:700;color:var(--mute);display:grid;place-items:center;gap:2px;padding-top:6px}
 nav.tabs button[aria-current=true]{color:var(--acc2)}
 nav.tabs svg{width:22px;height:22px}
@@ -66,7 +63,6 @@ nav.tabs svg{width:22px;height:22px}
   <main id="main"></main>
   <nav class="tabs" id="tabs">
     <button data-tab="play"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 21V3l11 5-11 5"/></svg>Play</button>
-    <button data-tab="card"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg>Card</button>
     <button data-tab="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Stats</button>
     <button data-tab="bag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v5M12 2v6M16 4v4"/><rect x="6" y="8" width="12" height="13" rx="3"/><path d="M6 13h12"/></svg>Bag</button>
     <button data-tab="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Settings</button>
@@ -160,7 +156,7 @@ body.focus nav.tabs{display:none}
 
 <style>
 /* hole view */
-.hbar{display:grid;grid-template-columns:44px 44px 1fr 44px 44px;align-items:center;padding:calc(6px + var(--safe-t)) 8px 6px;background:var(--acc);color:#fff}
+.hbar{display:grid;grid-template-columns:44px 44px 1fr 44px 44px;align-items:center;padding:calc(10px + var(--safe-t)) 8px 8px;background:var(--acc);color:#fff}
 .hbar button{height:44px;width:44px;border-radius:10px;color:#fff;font-size:24px;font-weight:700}
 .hbar .t{text-align:center}
 .hbar .t h2{font-size:24px}
@@ -172,21 +168,23 @@ body.focus nav.tabs{display:none}
 .rmenu .item small{font-weight:600;color:var(--mute)}
 .mapwrap{position:relative;min-height:0}
 #map{position:absolute;inset:0;background:#2a3a2a}
-.yd{position:absolute;top:10px;left:10px;z-index:500;background:color-mix(in srgb,var(--bg) 94%,transparent);border-radius:16px;padding:10px 14px;box-shadow:0 2px 12px rgba(0,0,0,.25);min-width:132px}
+.yd{position:absolute;top:10px;left:10px;z-index:500;background:color-mix(in srgb,var(--bg) 94%,transparent);border-radius:14px;padding:8px 12px;box-shadow:0 2px 12px rgba(0,0,0,.25);min-width:120px}
 .yd .r{display:flex;justify-content:space-between;gap:12px;font-weight:700;font-size:18px;font-variant-numeric:tabular-nums}
 .yd .r span{color:var(--mute);font-weight:600;font-size:13px;align-self:center}
-.yd .mid{font-family:"Public Sans",system-ui,sans-serif;font-weight:800;font-size:64px;line-height:1;letter-spacing:-2px;font-variant-numeric:tabular-nums;margin:2px 0}
+.yd .mid{font-family:"Public Sans",system-ui,sans-serif;font-weight:800;font-size:54px;line-height:1;letter-spacing:-2px;font-variant-numeric:tabular-nums;margin:2px 0}
 .yd .rec{font-size:13px;color:var(--acc2);font-weight:700}
-.gps{position:absolute;top:10px;right:10px;z-index:500;display:grid;gap:6px;justify-items:end}
+.gps{position:absolute;top:10px;right:10px;z-index:500;display:grid;gap:6px;justify-items:end;max-width:calc(100% - 164px)}
+.gps .chip{text-align:right}
 .chip{background:color-mix(in srgb,var(--bg) 94%,transparent);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;box-shadow:0 1px 6px rgba(0,0,0,.2)}
 .chip.warn{color:var(--warn)}
-.haz{position:absolute;left:0;right:0;bottom:8px;z-index:500;display:flex;gap:6px;overflow-x:auto;padding:0 10px;scrollbar-width:none}
+.haz{position:absolute;left:0;right:0;bottom:10px;z-index:500;display:flex;gap:6px;overflow-x:auto;padding:0 10px;scrollbar-width:none}
+.haz .chip{font-size:12px;padding:4px 9px}
 .haz .chip{flex:none;font-variant-numeric:tabular-nums}
 .haz .chip i{font-style:normal;color:var(--mute);font-weight:600}
-.lastshot{position:absolute;left:10px;bottom:48px;z-index:500}
+.lastshot{position:absolute;left:10px;bottom:44px;z-index:500}
 .tgt{background:none;border:0}
 .tgt div{background:var(--bg);color:var(--ink);font:800 14px "Public Sans",system-ui,sans-serif;padding:3px 7px;border-radius:8px;white-space:nowrap;box-shadow:0 1px 6px rgba(0,0,0,.35);transform:translate(-50%,-130%);display:inline-block}
-.ctrl{padding:8px 10px;display:grid;gap:8px;background:var(--bg);border-top:1px solid var(--line)}
+.ctrl{padding:8px 10px calc(8px + var(--safe-b));display:grid;gap:8px;background:var(--bg);border-top:1px solid var(--line)}
 .ctrl .top{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center}
 .score{font-family:Newsreader;font-size:34px;font-weight:600;min-width:48px;text-align:center;line-height:1}
 .score small{display:block;font:600 11px "Public Sans",system-ui,sans-serif;color:var(--mute)}
@@ -255,6 +253,80 @@ textarea{width:100%;min-height:120px;font:13px ui-monospace,monospace;padding:10
 .toast{position:fixed;left:50%;bottom:calc(80px + var(--safe-b));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:700;z-index:3000;font-size:14px}
 .leaflet-container{font-family:"Public Sans",sans-serif}
 .leaflet-control-attribution{font-size:9px!important}
+</style>
+<style>
+/* ================= Liquid Glass (v1.20) =================
+   Apple-style look: system font, grouped light/dark backgrounds, translucent blurred
+   floating bars and controls, rounded capsules. Oxblood stays the accent.
+   Sun theme stays solid and high contrast (glass is hard to read in bright sun). */
+:root{
+  --bg:light-dark(#f2f2f7,#000);--panel:light-dark(#fff,#1c1c1e);--line:light-dark(#dedee3,#2c2c2e);
+  --ink:light-dark(#111,#f5f5f7);--mute:light-dark(#6e6e73,#98989f);
+  --glass:light-dark(rgba(255,255,255,.62),rgba(36,36,40,.55));
+  --glass-hi:light-dark(rgba(255,255,255,.85),rgba(255,255,255,.16));
+  --glass-tint:color-mix(in srgb,var(--acc) 62%,transparent);
+  --blur:blur(24px) saturate(180%);
+  --gshadow:0 8px 30px rgba(0,0,0,.18),0 1px 2px rgba(0,0,0,.08);
+  --sys:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;
+  --sysd:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",system-ui,sans-serif;
+}
+:root[data-theme=sun]{--bg:#fff;--panel:#ececec;--glass:#fff;--glass-hi:#000;--glass-tint:#5e111c;--blur:none;--gshadow:0 2px 8px rgba(0,0,0,.3)}
+body{font-family:var(--sys);letter-spacing:-.01em}
+h1,h2,h3{font-family:var(--sysd);font-weight:700;letter-spacing:-.025em}
+.lbl,.yd .mid,.tgt div,.score small,.leaflet-container{font-family:var(--sys)}
+.score,.kpi b{font-family:var(--sysd);font-weight:700}
+.glass,.chip,.yd,nav.tabs,.ctrl,.sheet>div,#rbar{-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+
+/* buttons and cards: rounder, softer */
+.btn{border-radius:14px;background:var(--panel)}
+.btn.big{border-radius:18px}
+.btn.ghost{background:var(--glass);border:1px solid var(--line)}
+.item,.kpi,.seg button{border-radius:18px}
+.item{background:var(--panel)}
+input,select,textarea{border-radius:12px;background:var(--panel)}
+
+/* floating capsule tab bar over the content */
+#main{grid-row:1/-1;grid-column:1}
+nav.tabs,#rbar{grid-column:1;z-index:1000}
+nav.tabs{margin:0 14px calc(6px + var(--safe-b));padding:5px;border:1px solid var(--glass-hi);border-radius:32px;background:var(--glass);box-shadow:var(--gshadow);gap:2px}
+nav.tabs button{min-height:54px;border-radius:26px;padding-top:4px;font-size:11px;font-weight:600;color:var(--ink);transition:background .2s}
+nav.tabs button[aria-current=true]{background:light-dark(rgba(0,0,0,.07),rgba(255,255,255,.12));color:var(--acc2)}
+#rbar{margin:0 14px calc(6px + var(--safe-b));width:auto;min-height:56px;padding:0 18px;border-radius:30px;background:var(--glass-tint);border:1px solid rgba(255,255,255,.25);box-shadow:var(--gshadow)}
+body:not(.inround):not(.focus) .view:not(.play),body.inround:not(.onplay) .view{padding-bottom:calc(100px + var(--safe-b))}
+body:not(.inround):not(.focus) .welcome{padding-bottom:calc(96px + var(--safe-b))}
+.view{padding-top:calc(20px + var(--safe-t))}
+
+/* sheets float like iOS 26 */
+.sheet{background:rgba(0,0,0,.25);padding:0 8px calc(8px + var(--safe-b))}
+.sheet>div{background:var(--glass);border:1px solid var(--glass-hi);border-radius:32px;box-shadow:var(--gshadow);padding:20px 16px 18px}
+:root:not([data-theme=sun]) .sheet .item,:root:not([data-theme=sun]) .sheet .clubs button{background:light-dark(rgba(255,255,255,.7),rgba(255,255,255,.08))}
+
+/* round screen: satellite map full screen, glass header and controls float over it */
+.view.play{position:relative}
+.view.play>.mapwrap{grid-row:1/-1;grid-column:1;position:relative}
+.view.play>.hbar,.view.play>.ovl,.view.play>.ctrl{grid-column:1;z-index:600}
+.view.play>.hbar{grid-row:1}.view.play>.ctrl{grid-row:3}
+.view.play::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(var(--safe-t) + 24px);z-index:550;pointer-events:none;background:linear-gradient(rgba(0,0,0,.45),transparent)}
+.ovl{grid-row:2;position:relative;pointer-events:none}
+.ovl>*{pointer-events:auto}
+.ovl .lastshot{pointer-events:none}
+.hbar{margin:calc(4px + var(--safe-t)) 10px 0;padding:6px;border-radius:26px;background:var(--glass-tint);border:1px solid rgba(255,255,255,.22);box-shadow:var(--gshadow);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+.hbar button{border-radius:22px}
+.hbar #topar{background:rgba(255,255,255,.2);border-radius:22px}
+.hbar .t h2{font-size:21px}
+.ctrl{margin:0 10px calc(6px + var(--safe-b));padding:10px;border-radius:30px;background:var(--glass);border:1px solid var(--glass-hi);border-top:1px solid var(--glass-hi);box-shadow:var(--gshadow)}
+.ctrl .step,.ctrl .btn:not(.pri),.fw button{background:light-dark(rgba(255,255,255,.7),rgba(255,255,255,.1))}
+.ctrl .btn{border-radius:20px;min-height:50px}
+.step{border-radius:16px}
+.yd{background:var(--glass);border:1px solid var(--glass-hi);border-radius:22px;box-shadow:var(--gshadow)}
+.chip{background:var(--glass);border:1px solid var(--glass-hi);box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.chip.warn{color:var(--warn)}
+.tgt div{border-radius:10px}
+.toast{border-radius:20px;bottom:calc(96px + var(--safe-b));background:color-mix(in srgb,var(--ink) 86%,transparent);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+body.inround .toast{bottom:calc(190px + var(--safe-b))}
+:root[data-theme=sun] .hbar,:root[data-theme=sun] #rbar{border:2px solid #000}
+:root[data-theme=sun] .ctrl,:root[data-theme=sun] nav.tabs,:root[data-theme=sun] .sheet>div{border:2px solid #000}
+:root[data-theme=sun] .ctrl .step,:root[data-theme=sun] .ctrl .btn:not(.pri),:root[data-theme=sun] .fw button{background:var(--panel)}
 </style>
 
 <script src="leaflet.js"></script>
@@ -566,13 +638,16 @@ function renderPlay(){
 function playStep(s){pstep=s;if(tab==='play')renderPlay()}
 const FLAG=`<svg class="wl-art" viewBox="0 0 220 160" fill="none" aria-hidden="true"><path d="M18 150c40-6 62-30 86-62s50-48 92-52" stroke="currentColor" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round" opacity=".55"/><ellipse cx="172" cy="140" rx="40" ry="9" fill="currentColor" opacity=".16"/><path d="M172 140V52" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M174 54l34 13-34 13z" fill="currentColor"/><circle cx="18" cy="150" r="7" fill="currentColor"/></svg>`;
 function renderWelcome(){
-  const saving=S.queue.filter(q=>!q.refresh).length;
+  const saving=S.queue.filter(q=>!q.refresh).length,hr=new Date().getHours();
+  const hi=hr<5?'Late round?':hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
+  const lr=[...S.rounds].reverse().find(r=>r.done);
+  const lt=lr?lr.holes.reduce((s,h)=>s+holeScore(h),0):0;
   $('#main').innerHTML=`<section class="view pflow welcome">
     <div class="wl-hero">${FLAG}
-      <p class="eyebrow">Golf GPS · Scorecard · Stats</p>
-      <h1>Welcome to Carry</h1>
-      <p class="lede">Yardages that follow you around the course, and a scorecard that keeps itself.</p></div>
-    <div class="wl-foot"><button class="btn big wl-go" id="start">Start Your Round</button>
+      <p class="eyebrow">${hi}</p>
+      <h1>Let’s play</h1>
+      <p class="lede">${lr?`Last round: ${esc(lr.course)}${lt?`, ${lt}`:''}.`:'Pick a course and Carry handles the yardages and the card.'}</p></div>
+    <div class="wl-foot"><button class="btn big wl-go" id="start">Start a round</button>
       ${saving?`<p class="wl-note">Saving ${saving} course${saving>1?'s':''} for offline in the background.</p>`:''}</div>
   </section>`;
   $('#start').onclick=()=>playStep('find');
@@ -846,10 +921,11 @@ function renderHole(){
   const hi=r.hole,rh=r.holes.find(h=>h.n===hi+1),ch=c.holes[hi]||{};
   const par=rh.par;
   $('#main').innerHTML=`<section class="view play">
+    <div class="mapwrap"><div id="map"></div></div>
     <header class="hbar"><button id="menu" aria-label="Round menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button id="prev" aria-label="Previous hole">‹</button>
       <div class="t"><h2>Hole ${hi+1}</h2><span>Par <b id="par">${par}</b>${rh.hcp?` · Hcp ${rh.hcp}`:''}${ch.line?` · ${Math.round(yd(ch.tee,ch.center))} yd`:''}</span></div>
       <button id="next" aria-label="Next hole">›</button><button id="topar" aria-label="Score to par, open scorecard">${toParText(r)}</button></header>
-    <div class="mapwrap"><div id="map"></div>
+    <div class="ovl">
       <div class="yd" id="yd"></div>
       <div class="gps" id="gps"></div>
       <div class="lastshot hide" id="ls"><span class="chip" id="lsv"></span></div>
@@ -926,7 +1002,7 @@ $('#rbar').onclick=()=>go('play');
 function buildMap(){
   destroyMap();
   const r=cur(),c=courseOf(r),h=c.holes[r.hole];
-  map=L.map('map',{zoomControl:false,attributionControl:true,maxZoom:20,tap:true});
+  map=L.map('map',{zoomControl:false,attributionControl:false,maxZoom:20,tap:true});
   L.tileLayer(TILE,{maxZoom:20,maxNativeZoom:19,attribution:'Imagery © Esri · Course © OpenStreetMap'}).addTo(map);
   const g=greenOf(r.hole);
   if(h?.line||g.center)fitHole();
@@ -946,7 +1022,7 @@ function buildMap(){
   });
   drawShots();
 }
-let setGreenMode=false;
+let setGreenMode=false,PVHINT=0;
 function greenOf(i){
   const r=cur(),c=courseOf(r),h=c.holes[i],cu=c.custom?.[i];
   if(cu)return{center:cu,poly:null};
@@ -984,10 +1060,12 @@ function update(err){
   const putt=PV.on&&!PV.off,dst=(a,b)=>putt?Math.round(hav(a,b)*3.281)+' ft':Math.round(yd(a,b));
   // gps chip
   const gp=[];
-  if(preview)gp.push(`<span class="chip warn">${previewWhy==='denied'?'Location blocked':`You're ${(away/1609).toFixed(1)} mi away`} · preview, drag the grey dot</span>`);
-  else if(!me)gp.push(`<span class="chip warn">${err?'GPS off — allow location':'Waiting for GPS…'}</span>`);
-  else gp.push(`<span class="chip">GPS ±${Math.round((acc||0)*YD)} yd</span>`);
-  if(me&&preview)gp.push(`<button class="chip" id="live">Use live GPS</button>`);
+  // only show GPS status when something needs attention: preview, no fix yet, or a poor fix
+  if(preview){gp.push(`<span class="chip warn">${previewWhy==='denied'?'Location blocked':`Preview · ${(away/1609).toFixed(1)} mi away`}</span>`);
+    if(!PVHINT){PVHINT=1;toast('Preview: drag the grey dot to try distances')}}
+  else if(!me)gp.push(`<span class="chip warn">${err?'GPS off · allow location':'Waiting for GPS…'}</span>`);
+  else if((acc||0)*YD>12)gp.push(`<span class="chip warn">Weak GPS ±${Math.round(acc*YD)} yd</span>`);
+  if(me&&preview)gp.push(`<button class="chip" id="live">Use GPS</button>`);
   else if(me&&forceLive&&away>3000)gp.push(`<button class="chip" id="pvon">Preview mode</button>`);
   if(!g.center||setGreenMode)gp.push(`<button class="chip warn" id="sg">${setGreenMode?'Tap the green centre…':'Set green'}</button>`);
   else if(!g.poly)gp.push(`<button class="chip" id="sg">Move green</button>`);
@@ -1026,8 +1104,8 @@ function update(err){
   // hazards
   if(P&&h?.haz?.length&&g.center){
     const gd=yd(P,g.center);
-    const list=h.haz.map(z=>{const[f,cy]=frontCarry(P,z.p);return{k:z.k,f,c:cy,s:side(P,g.center,centroid(z.p))}}).filter(z=>z.c>15&&z.f<gd+10).sort((a,b)=>a.f-b.f).slice(0,8);
-    $('#haz').innerHTML=list.map(z=>`<span class="chip">${z.k==='water'?'Water':'Bunker'} ${z.s==='C'?'':z.s} <i>${Math.max(0,Math.round(z.f))}</i> / ${Math.round(z.c)}</span>`).join('');
+    const list=h.haz.map(z=>{const[f,cy]=frontCarry(P,z.p);return{k:z.k,f,c:cy,s:side(P,g.center,centroid(z.p))}}).filter(z=>z.c>15&&z.f<gd+10).sort((a,b)=>a.f-b.f).slice(0,4);
+    $('#haz').innerHTML=list.map(z=>`<span class="chip">${z.k==='water'?'Water':'Bunker'}${z.s==='C'?'':' '+z.s} <i>${Math.max(0,Math.round(z.f))}</i>/${Math.round(z.c)}</span>`).join('');
   }else $('#haz').innerHTML='';
   // last shot distance
   const last=[...rh.shots].reverse().find(s=>s.pos);
@@ -1102,9 +1180,11 @@ function autoNote(msg,undo){
 }
 function fitHole(){
   if(!map)return;const r=cur(),c=courseOf(r),h=c.holes[r.hole],g=greenOf(r.hole);
-  const o={animate:false};                                     // no zoom animation: a hole switch can remove the map mid-animation
-  if(PV.on&&!PV.off){if(g.poly)map.fitBounds(L.latLngBounds(g.poly).pad(.35),{maxZoom:20,...o});else map.setView(g.center,20,o);return}
-  if(h?.line)map.fitBounds(L.latLngBounds([...h.line,...(g.poly||[])]).pad(.12),o);else if(g.center)map.setView(g.center,18,o);
+  // keep the hole clear of the floating header and controls; no zoom animation (a hole switch can remove the map mid-animation)
+  const hb=$('.hbar')?.getBoundingClientRect(),ct=$('.ctrl')?.getBoundingClientRect(),H=map.getContainer().clientHeight;
+  const o={animate:false,paddingTopLeft:[8,(hb?hb.bottom:0)+8],paddingBottomRight:[8,(ct?H-ct.top:0)+8]};
+  if(PV.on&&!PV.off){if(g.poly)map.fitBounds(L.latLngBounds(g.poly).pad(.35),{maxZoom:20,...o});else map.setView(g.center,20,{animate:false});return}
+  if(h?.line)map.fitBounds(L.latLngBounds([...h.line,...(g.poly||[])]).pad(.12),o);else if(g.center)map.setView(g.center,18,{animate:false});
 }
 // putting view on/off; returns true when it changed
 function puttView(P,g){
@@ -1272,7 +1352,8 @@ function renderSettings(){
       <div class="row"><button class="btn" id="exp" style="flex:1">Copy backup</button><button class="btn" id="dlb" style="flex:1">Download backup</button></div>
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
-    <p class="note">Carry v1.18 · Course maps from OpenStreetMap contributors · Imagery © Esri</p>
+    <div class="sec"><h2>About</h2><p class="small muted">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p></div>
+    <p class="note">Carry v1.19.0</p>
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
@@ -1285,6 +1366,15 @@ function renderSettings(){
 }
 
 /* ================= boot ================= */
+// Home-screen app on iPhone: some iOS versions report a viewport shorter than the screen, which
+// leaves a gap at the bottom and makes everything look shifted up. Size the app to the screen.
+function fitApp(){
+  const sa=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+  const portrait=innerHeight>innerWidth,full=portrait?Math.max(screen.height,screen.width):Math.min(screen.height,screen.width);
+  const gap=full-innerHeight;
+  document.documentElement.style.setProperty('--app-h',sa&&gap>0&&gap<=140?full+'px':'100dvh');
+}
+fitApp();addEventListener('resize',fitApp);addEventListener('orientationchange',()=>setTimeout(fitApp,300));addEventListener('pageshow',fitApp);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 // Update check: an installed app often resumes instead of reloading, so compare the live version on open and when brought back
 let updShown=false;
