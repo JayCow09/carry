@@ -1225,7 +1225,7 @@ function drawShots(){
   L_.shots.clearLayers();
   const r=cur(),rh=r.holes.find(h=>h.n===r.hole+1);
   const pts=rh.shots.filter(s=>s.pos).map(s=>s.pos);
-  if(pts.length>1)L.polyline(pts,{color:'#ffd166',weight:2,opacity:.9}).addTo(L_.shots);
+  if(pts.length>1)L.polyline(pts,{color:'#8fd3ff',weight:2.5,opacity:.95}).addTo(L_.shots);
   rh.shots.forEach((s,i)=>{if(s.pos)L.marker(s.pos,{icon:L.divIcon({className:'tgt',html:`<div>${i+1}${s.club?' · '+esc(s.club):''}</div>`,iconSize:[0,0]})}).addTo(L_.shots).on('click',ev=>L.DomEvent.stop(ev))});
 }
 // clubs in the bag, shortest first, each at its average from marked shots (3+) or its Bag distance
