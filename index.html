@@ -182,6 +182,10 @@ body.focus nav.tabs{display:none}
 #map{position:absolute;inset:0;background:#2a3a2a}
 #map.rot{inset:auto;transform:rotate(var(--rot));transform-origin:50% 50%}
 #map.rot .tgt div{transform-origin:0 0;transform:rotate(var(--unrot)) translate(-50%,-130%)}
+.arcl div{transform:translate(6px,-50%);font-size:12px;font-weight:700;padding:2px 7px;opacity:.88}
+.arcl div i{font-style:normal;color:var(--mute);font-weight:600}
+.arcl.on div{font-size:13px;font-weight:800;opacity:1}
+#map.rot .arcl div{transform:rotate(var(--unrot)) translate(6px,-50%)}
 .yd{position:absolute;top:10px;left:10px;z-index:500;background:color-mix(in srgb,var(--bg) 94%,transparent);border-radius:14px;padding:8px 12px;box-shadow:0 2px 12px rgba(0,0,0,.25);min-width:120px}
 .yd .r{display:flex;justify-content:space-between;gap:12px;font-weight:700;font-size:18px;font-variant-numeric:tabular-nums}
 .yd .r span{color:var(--mute);font-weight:600;font-size:13px;align-self:center}
@@ -1156,11 +1160,36 @@ function drawShots(){
   if(pts.length>1)L.polyline(pts,{color:'#d9737f',weight:2}).addTo(L_.shots);
   rh.shots.forEach((s,i)=>{if(s.pos)L.marker(s.pos,{icon:L.divIcon({className:'tgt',html:`<div>${i+1}${s.club?' · '+esc(s.club):''}</div>`,iconSize:[0,0]})}).addTo(L_.shots).on('click',ev=>L.DomEvent.stop(ev))});
 }
-function recClub(dist){
+// clubs in the bag, shortest first, each at its average from marked shots (3+) or its Bag distance
+function bagByDist(){
   const avgs=clubAverages();
-  const bag=S.bag.filter(b=>b.on&&b.d>0).map(b=>({n:b.n,d:avgs[b.n]?.n>=3?avgs[b.n].avg:b.d})).sort((a,b)=>a.d-b.d);
+  return S.bag.filter(b=>b.on&&b.d>0).map(b=>({n:b.n,d:avgs[b.n]?.n>=3?avgs[b.n].avg:b.d})).sort((a,b)=>a.d-b.d);
+}
+function recClub(dist){
+  const bag=bagByDist();
   if(!bag.length||dist==null)return null;
   return(bag.find(b=>b.d>=dist-4)||bag[bag.length-1]).n;
+}
+/* Club arcs: partial rings around you at the recommended club's distance and the clubs either
+   side of it (two above or two below at the ends of the bag), facing the green. */
+function clubArcs(P,aim,dist){
+  if(L_.arcs)L_.arcs.clearLayers();else{L_.arcs=L.layerGroup().addTo(map);map.on('zoomend',()=>L_.arcArgs&&clubArcs(...L_.arcArgs))}
+  L_.arcArgs=[P,aim,dist];
+  const bag=bagByDist(),rec=recClub(dist);if(!P||!aim||!rec||bag.length<2)return;
+  const i=bag.findIndex(b=>b.n===rec),lo=Math.max(0,Math.min(i-1,bag.length-3)),show=bag.slice(lo,lo+3);
+  const la=P[0]*Math.PI/180,M=111320,bear=Math.atan2((aim[1]-P[1])*Math.cos(la),aim[0]-P[0]);
+  const at=(m,b)=>[P[0]+m*Math.cos(b)/M,P[1]+m*Math.sin(b)/(M*Math.cos(la))];
+  const placed=[];
+  show.sort((a,b)=>(b.n===rec)-(a.n===rec)).forEach(b=>{
+    const m=b.d/YD,mine=b.n===rec,span=Math.min(.45,22/Math.max(m,1)*1.1+.12),pts=[];   // ~±15-25°, wider for short clubs
+    for(let k=-12;k<=12;k++)pts.push(at(m,bear+span*k/12));
+    L.polyline(pts,{color:'#000',weight:mine?6:4.5,opacity:.28,interactive:false}).addTo(L_.arcs);
+    L.polyline(pts,{color:'#fff',weight:mine?3:2,opacity:mine?.95:.7,dashArray:mine?null:'2 6',lineCap:'round',interactive:false}).addTo(L_.arcs);
+    // arcs close together on screen (zoomed out) would stack their labels: keep the recommended one
+    const end=at(m,bear+span),px=map.latLngToContainerPoint(end);
+    if(placed.some(q=>q.distanceTo(px)<19))return;placed.push(px);
+    L.marker(end,{icon:L.divIcon({className:'tgt arcl'+(mine?' on':''),html:`<div>${esc(b.n)} <i>${Math.round(b.d)}</i></div>`,iconSize:[0,0]}),interactive:false}).addTo(L_.arcs);
+  });
 }
 function onGPS(err){if(tab==='play'&&map)update(err)}
 function update(err){
@@ -1210,7 +1239,8 @@ function update(err){
     if(putt)$('#yd').innerHTML=`<div class="mid">${Math.round(hav(P,g.center)*3.281)}<small style="font-size:22px;letter-spacing:0"> ft</small></div><div class="rec">On the green · to centre${g.poly?'':' (set point)'}</div><div class="small muted">Tap the pin for an exact distance</div>`;
     else $('#yd').innerHTML=`<div class="r"><span>Back</span>${r0(y.b)}</div><div class="mid">${r0(y.m)}</div><div class="r"><span>Front</span>${r0(y.f)}</div><div class="rec">${y.m<600?'≈ '+esc(recClub(y.m)||''):''}</div>`;
     L_.line.setLatLngs(target?[]:[P,g.center]);
-  }else $('#yd').innerHTML=`<div class="mid">–</div><div class="small muted">${g.center?'No position':'Green not mapped'}</div>`;
+    clubArcs(!putt&&y.m<600&&y.m>=30?P:null,g.center,y.m);
+  }else{if(L_.arcs)L_.arcs.clearLayers();$('#yd').innerHTML=`<div class="mid">–</div><div class="small muted">${g.center?'No position':'Green not mapped'}</div>`;}
   // target
   if(L_.t){L_.t.remove();L_.t=null}
   if(target&&P){
