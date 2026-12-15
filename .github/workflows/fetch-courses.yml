@@ -1,9 +1,11 @@
-# Saves OpenStreetMap data for the courses listed in courses/wanted.json into courses/,
-# so the app loads them instantly even when the public map servers are busy.
+# Developer tool: fetches OpenStreetMap data for the courses in courses/wanted.json and logs
+# what OSM has (hole numbers, outlines). The app has no built-in courses and doesn't read courses/;
+# this only runs on work branches, never on main.
 name: Fetch course maps
 on:
   workflow_dispatch:
   push:
+    branches-ignore: [main]
     paths: ['courses/wanted.json', 'tools/fetch-courses.mjs', '.github/workflows/fetch-courses.yml']
 permissions:
   contents: write
