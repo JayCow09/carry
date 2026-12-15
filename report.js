@@ -33,6 +33,9 @@
   window.addEventListener('error',function(ev){
     // failed loads of the app's own files (not fonts or map tiles, which fail offline)
     if(!ev.message&&ev.target&&ev.target!==window){var src=ev.target.src||ev.target.href||'';if(src&&src.indexOf(location.origin)===0)record('load','Failed to load '+tidy(src),'');return}
+    // "Script error." with no file or line comes from a script on another origin (a Safari extension or
+    // content blocker): the browser hides the details, so there is nothing to fix. Every app script is same-origin.
+    if(/^Script error\.?$/.test(ev.message||'')&&!ev.filename&&!ev.lineno)return;
     var st=ev.error&&ev.error.stack||((ev.filename||'')+':'+ev.lineno+':'+ev.colno);
     record('error',ev.message,st);
   },true);
