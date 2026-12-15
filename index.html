@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.24.0">
+<html lang="en" data-version="v1.24.1">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -289,7 +289,7 @@ textarea{width:100%;min-height:120px;font:13px ui-monospace,monospace;padding:10
   --bg:light-dark(#f2f2f7,#000);--panel:light-dark(#fff,#1c1c1e);--line:light-dark(#dedee3,#2c2c2e);
   --ink:light-dark(#111,#f5f5f7);--mute:light-dark(#6e6e73,#98989f);
   --glass:light-dark(rgba(255,255,255,.88),rgba(36,36,40,.55));
-  --glass-hi:light-dark(rgba(255,255,255,.95),rgba(255,255,255,.16));
+  --glass-hi:light-dark(transparent,rgba(255,255,255,.16));  /* light: no rims, like dark (Jason) */
   --glass-tint:color-mix(in srgb,var(--acc) 62%,transparent);
   --blur:blur(22px) saturate(130%);
   --gshadow:0 8px 30px rgba(0,0,0,.18),0 1px 2px rgba(0,0,0,.08);
@@ -307,6 +307,9 @@ h1,h2,h3{font-family:var(--sysd);font-weight:700;letter-spacing:-.025em}
 .btn{border-radius:14px;background:var(--panel)}
 .btn.big{border-radius:18px}
 .btn.ghost{background:var(--glass);border:1px solid var(--line)}
+:root:not([data-theme=sun]) .btn.ghost,:root:not([data-theme=sun]) input:not([type=checkbox]):not([type=radio]),:root:not([data-theme=sun]) select,:root:not([data-theme=sun]) textarea{border-color:light-dark(transparent,var(--line))}
+:root:not([data-theme=sun]) input:not([type=checkbox]):not([type=radio]),:root:not([data-theme=sun]) select,:root:not([data-theme=sun]) textarea{background:light-dark(#fff,var(--bg))}
+:root:not([data-theme=sun]) .btn.ghost,:root:not([data-theme=sun]) input:not([type=checkbox]):not([type=radio]),:root:not([data-theme=sun]) select{box-shadow:light-dark(0 1px 3px rgba(0,0,0,.08),none)}
 .item,.kpi,.seg button{border-radius:18px}
 .item{background:var(--panel)}
 input,select,textarea{border-radius:12px;background:var(--panel)}
@@ -1662,7 +1665,7 @@ function renderSettings(){
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
     <div class="sec"><h2>About</h2><p class="small muted">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p></div>
-    <p class="note">Carry v1.24.0</p>
+    <p class="note">Carry v1.24.1</p>
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
