@@ -57,6 +57,9 @@ for(const w of wanted){
   try{data=await overpass(`[out:json][timeout:90];${self}(way["golf"](${box});way["natural"="water"](${box});rel["natural"="water"](${box}););out geom(${box});`)}
   catch(err){console.log('Overpass map failed, using the OSM API');data={elements:osmToOverpass(await osmMap(bb))}}
   const holes=data.elements.filter(x=>x.tags?.golf==='hole').length;
+  console.log('Hole refs in box:',JSON.stringify(data.elements.filter(x=>x.tags?.golf==='hole').map(x=>[x.tags.ref,x.tags.par])));
+  console.log('Course outlines in box:',JSON.stringify(data.elements.filter(x=>x.tags?.leisure==='golf_course').map(x=>[x.type+x.id,x.tags.name])));
+  if(w.diag){try{const n=await overpass(`[out:json][timeout:60];(nwr["leisure"="golf_course"](around:3000,${e.pos[0]},${e.pos[1]});way["golf"="hole"](around:2500,${e.pos[0]},${e.pos[1]}););out tags bb;`);console.log('Within 3 km:',JSON.stringify(n.elements.map(x=>[x.type+x.id,x.tags.leisure||'hole',x.tags.name||x.tags.ref,x.bounds&&[x.bounds.minlat,x.bounds.minlon,x.bounds.maxlat,x.bounds.maxlon].map(v=>+v.toFixed(4))])))}catch(err){console.log('diag failed',err.message)}}
   console.log(`${name} (${id}): ${data.elements.length} features, ${holes} hole lines`);
   const prev=index.find(x=>x.id===id);
   if(prev&&prev.holes>holes){console.log(`Keeping the saved copy (${prev.holes} holes): this reply has fewer, likely a bad server answer`);continue}
