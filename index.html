@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.6">
+<html lang="en" data-version="v1.7">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -234,7 +234,7 @@ function distToLine(pt,line){
 function side(player,green,pt){const g=xy(green,player),p=xy(pt,player);const c=g[0]*p[1]-g[1]*p[0];return Math.abs(c)/(Math.hypot(g[0],g[1])||1)<12?'C':(c>0?'L':'R')}
 
 /* ================= OpenStreetMap / Overpass ================= */
-const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://ovp.dresel.systems/api/interpreter','https://maps.vk.com/osm/tools/overpass/api/interpreter'];
+const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.vk.com/osm/tools/overpass/api/interpreter'];
 /* Ask the main server first; if it hasn't answered within a few seconds (it is often
    overloaded), ask the next mirror too and take whichever answers first. */
 function overpass(q,{hedge=3000,limit=40000,signal}={}){
@@ -268,7 +268,7 @@ function firstOf(srcs,{signal}={}){
       if(done||i!==started)return;started++;
       const c=new AbortController();ctrls.push(c);
       Promise.resolve().then(()=>srcs[i][1](c.signal)).then(v=>finish(resolve,v)).catch(e=>{
-        if(e.name!=='AbortError'||!done)err=e.name==='AbortError'?err:e;failed++;
+        if(e.name!=='AbortError'&&err?.message!=='no courses found')err=e;failed++;
         if(done)return;if(started<srcs.length)run(started);else if(failed>=srcs.length)finish(reject,err||new Error('no connection'));
       });
       if(i+1<srcs.length)timers.push(setTimeout(()=>run(i+1),srcs[i+1][0]-srcs[i][0]));
@@ -286,14 +286,19 @@ async function getJSON(url,signal,ms=20000){
 async function nominatimCourses(center,name,signal){
   const d=name?1.2:.3,dn=d/Math.cos(center[0]*RAD);
   const vb=[center[1]-dn,center[0]+d,center[1]+dn,center[0]-d].map(v=>v.toFixed(4)).join(',');
-  const ask=async q=>(await getJSON(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=40&q=${encodeURIComponent(q)}&viewbox=${vb}&bounded=${name?0:1}`,signal,15000)).filter(e=>e.type==='golf_course'||e.category==='leisure'&&/golf/i.test(e.display_name||''));
+  const url=q=>`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=40&q=${encodeURIComponent(q)}&viewbox=${vb}&bounded=${name?0:1}`;
+  const get=async q=>{try{return await getJSON(url(q),signal,15000)}catch(e){if(e.name==='AbortError')throw e;await new Promise(z=>setTimeout(z,1500));return getJSON(url(q),signal,15000)}};
+  // golf courses, plus anything named like one: some courses are only mapped as a park or grassland
+  const golfish=e=>e.type==='golf_course'||/golf/i.test(e.name||'')&&!/miniature|mini golf|disc golf|driving range/i.test(e.name||'')&&e.type!=='miniature_golf';
+  const ask=async q=>(await get(q)).filter(golfish);
   let j=await ask(name||'golf course');
   if(!j.length&&name&&!/golf/i.test(name))j=await ask(name+' golf course');
   if(!j.length)throw new Error('no courses found');
-  return j.filter(e=>e.type==='golf_course'||e.category==='leisure'&&/golf/i.test(e.display_name||'')).filter(e=>['way','relation','node'].includes(e.osm_type)).map(e=>{
+  const seen=new Set();
+  return j.filter(e=>['way','relation','node'].includes(e.osm_type)).map(e=>{
     const b=e.boundingbox?.map(Number),pos=[+e.lat,+e.lon];
-    return{id:e.osm_type[0]+e.osm_id,name:e.name||(e.display_name||'').split(',')[0]||'Unnamed course',pos,bb:b?[b[0],b[2],b[1],b[3]]:null,d:hav(center,pos)};
-  }).sort((a,b)=>a.d-b.d);
+    return{id:e.osm_type[0]+e.osm_id,name:e.name||(e.display_name||'').split(',')[0]||'Unnamed course',pos,bb:b?[b[0],b[2],b[1],b[3]]:null,d:hav(center,pos),nohole:e.type!=='golf_course'};
+  }).filter(c=>!seen.has(c.id)&&seen.add(c.id)).sort((a,b)=>a.d-b.d);
 }
 /* OSM's main API: every map feature in a box, converted to the Overpass shape buildCourse reads.
    Splits the box in four when the API says it holds too many points. */
@@ -319,15 +324,17 @@ function osmToOverpass(els){
   });
   return out;
 }
+const nonEmpty=a=>{if(!a.length)throw new Error('map server sent nothing');return a};
 async function findCourses(center,name,opts){
   const rad=name?120000:30000;
   const nf=name?`["name"~"${name.replace(/[\\"^$.*+?()[\]{}|]/g,'.')}",i]`:'';
-  const fromOverpass=async signal=>{const j=await overpass(`[out:json][timeout:25];nwr["leisure"="golf_course"]${nf}(around:${rad},${center[0]},${center[1]});out tags bb;`,{signal});return mapFound(j,center)};
+  const fromOverpass=async signal=>{const j=await overpass(`[out:json][timeout:25];nwr["leisure"="golf_course"]${nf}(around:${rad},${center[0]},${center[1]});out tags bb;`,{signal});const l=mapFound(j,center);if(!l.length)throw new Error('no courses found');return l};
   const mine=BUNDLED.filter(b=>b.holes>0).map(b=>({id:b.id,name:b.name,pos:b.pos,bb:b.bb,d:hav(center,b.pos)})).filter(b=>name?new RegExp(name.replace(/[\\^$.*+?()[\]{}|]/g,'.'),'i').test(b.name):b.d<rad);
   let list;
-  // name search: Nominatim first (Overpass name searches routinely time out); near me: Overpass first
-  try{list=await firstOf(name?[[0,signal=>nominatimCourses(center,name,signal)],[4000,fromOverpass]]:[[0,fromOverpass],[3000,signal=>nominatimCourses(center,name,signal)]],opts)}
-  catch(e){if(mine.length&&e.name!=='AbortError')return mine;throw e}
+  // name search: Nominatim only (Overpass name searches time out on every public server);
+  // near me: Overpass and Nominatim, an empty list from one doesn't stop the other
+  try{list=await firstOf(name?[[0,signal=>nominatimCourses(center,name,signal)]]:[[0,fromOverpass],[2500,signal=>nominatimCourses(center,name,signal)]],opts)}
+  catch(e){if(mine.length&&e.name!=='AbortError')return mine;if(e.message==='no courses found')return[];throw e}
   return[...mine,...list.filter(c=>!mine.some(m=>m.id===c.id))];
 }
 function mapFound(j,center){
@@ -352,7 +359,7 @@ async function loadCourse(c,opts){
     try{const j=await getJSON('courses/'+c.id+'.json',opts?.signal,15000);const full=buildCourse({...c,bb:c.bb||j.bb,pos:c.pos||j.pos},j.elements);if(full.holes.length)return full}catch(e){if(e.name==='AbortError')throw e}
   }
   const bb=courseBox(c).join(','),self=c.id[0]==='w'?`way(${c.id.slice(1)})`:c.id[0]==='r'?`rel(${c.id.slice(1)})`:null;
-  const fromOverpass=async signal=>(await overpass(`[out:json][timeout:25];${self?`${self};out geom;`:''}(way["golf"](${bb});way["natural"="water"](${bb});rel["natural"="water"](${bb}););out geom(${bb});`,{signal})).elements;
+  const fromOverpass=async signal=>nonEmpty((await overpass(`[out:json][timeout:25];${self?`${self};out geom;`:''}(way["golf"](${bb});way["natural"="water"](${bb});rel["natural"="water"](${bb}););out geom(${bb});`,{signal})).elements);
   const fromOsm=async signal=>osmToOverpass(await osmApiElements(courseBox(c),signal));
   const els=await firstOf([[0,fromOverpass],[5000,fromOsm]],opts);
   return buildCourse(c,els);
@@ -401,10 +408,13 @@ function holeScore(h){return h.shots.length+h.putts+h.pen}
 function played(h){return h.shots.length+h.putts+h.pen>0}
 
 /* ================= GPS ================= */
-let me=null,acc=null,watchId=null,preview=false,previewPos=null,wake=null;
+/* preview = "pretend I'm here" mode: the blue dot becomes a grey dot you can drag.
+   It turns on by itself only when you're more than 3 km from the hole (looking at a course from home)
+   or location is blocked, and turns off by itself once you're at the course. */
+let me=null,acc=null,watchId=null,preview=false,previewWhy=null,forceLive=false,previewPos=null,wake=null;
 function startGPS(){
   if(watchId!=null||!navigator.geolocation)return;
-  watchId=navigator.geolocation.watchPosition(p=>{me=[p.coords.latitude,p.coords.longitude];acc=p.coords.accuracy;onGPS()},e=>{acc=null;if(e&&e.code===1)preview=true;onGPS(e)},{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
+  watchId=navigator.geolocation.watchPosition(p=>{me=[p.coords.latitude,p.coords.longitude];acc=p.coords.accuracy;onGPS()},e=>{acc=null;if(e&&e.code===1&&!me){preview=true;previewWhy='denied'}onGPS(e)},{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
 }
 function getOnce(){return new Promise((res,rej)=>{if(me)return res(me);if(!navigator.geolocation)return rej(new Error('No GPS'));navigator.geolocation.getCurrentPosition(p=>{me=[p.coords.latitude,p.coords.longitude];acc=p.coords.accuracy;res(me)},rej,{enableHighAccuracy:true,timeout:15000})})}
 async function keepAwake(){if(!S.settings.wake||!('wakeLock' in navigator))return;try{if(!wake||wake.released)wake=await navigator.wakeLock.request('screen')}catch(e){}}
@@ -452,7 +462,7 @@ function renderPlay(){
 }
 function courseItem(c){
   const have=S.courses[c.id]?.holes?.length,q=S.queue.find(x=>x.id===c.id);
-  return`<div class="item2"><button class="item" data-cid="${esc(c.id)}"><span><b>${esc(c.name)}</b><span class="muted small">${(c.d/1609).toFixed(1)} mi away${have?` · saved, ${have} holes`:''}</span></span><span>›</span></button>${have?'':`<button class="pre" data-pre="${esc(c.id)}" ${q?'disabled':''}>${q?'Saving…':'Save for<br>offline'}</button>`}</div>`}
+  return`<div class="item2"><button class="item" data-cid="${esc(c.id)}"><span><b>${esc(c.name)}</b><span class="muted small">${(c.d/1609).toFixed(1)} mi away${have?` · saved, ${have} holes`:c.nohole?' · no hole map in OpenStreetMap, play with GPS':''}</span></span><span>›</span></button>${have?'':`<button class="pre" data-pre="${esc(c.id)}" ${q?'disabled':''}>${q?'Saving…':'Save for<br>offline'}</button>`}</div>`}
 function bindCourseList(){
   document.querySelectorAll('[data-cid]').forEach(b=>b.onclick=()=>pickCourse(found.find(c=>c.id===b.dataset.cid)));
   document.querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>{preload(found.find(c=>c.id===b.dataset.pre));b.disabled=true;b.textContent='Saving…'});
@@ -509,7 +519,7 @@ async function search(name){
   try{center=await getOnce()}catch(e){center=S.lastCenter||[41.68,-71.27];if(!name){st.textContent='Location is off. Allow location for this site, or search by name.';return}}
   S.lastCenter=center;save();
   const ctrl=new AbortController();setBusy(ctrl,'Searching OpenStreetMap…');
-  try{found=await findCourses(center,name,{signal:ctrl.signal});setBusy(null);st.textContent=found.length?`${found.length} course${found.length>1?'s':''} found`:'No courses found. Try another name, or play without a course map below.';$('#res').innerHTML=found.map(courseItem).join('');bindCourseList()}
+  try{found=await findCourses(center,name,{signal:ctrl.signal});setBusy(null);st.textContent=found.length?`${found.length} course${found.length>1?'s':''} found`:name?'OpenStreetMap has no golf course by that name. Try a shorter name, or play without a course map below.':'No golf courses found near you. Try searching by name.';$('#res').innerHTML=found.map(courseItem).join('');bindCourseList()}
   catch(e){setBusy(null);if($('#st'))$('#st').textContent=e.name==='AbortError'?'':e.message==='no courses found'?'No courses found. Try another name, or play without a course map below.':'Search failed: '+e.message}
 }
 async function pickCourse(c){
@@ -564,7 +574,7 @@ function startRoundSheet(c){
                 const range=nh==='9f'?[0,9]:nh==='9b'?[9,18]:[0,18];
         const holes=[];for(let i=range[0];i<range[1];i++){const h=c.holes[i];holes.push({n:i+1,par:h?.par||4,hcp:h?.hcp||null,shots:[],putts:0,pen:0,fw:null})}
         const r={id:'r'+Date.now(),courseId:c.id,course:c.name,date:new Date().toLocaleDateString('en-CA'),rating:c.rating,slope:c.slope,holes,hole:range[0],start:range[0],done:false};
-        c.last=Date.now();S.rounds.push(r);S.cur=r.id;save();el.remove();preview=false;previewPos=null;renderPlay();keepAwake();
+        c.last=Date.now();S.rounds.push(r);S.cur=r.id;save();el.remove();preview=false;previewWhy=null;forceLive=false;previewPos=null;renderPlay();keepAwake();
       };
       el.querySelector('#dl').onclick=()=>{cacheTiles(c);};
       el.querySelector('#rl')&&(el.querySelector('#rl').onclick=async()=>{el.querySelector('#rl').textContent='Reloading…';try{const full=await loadCourse(c);Object.assign(c,full,{rating:c.rating,slope:c.slope,custom:c.custom});save();el.remove();startRoundSheet(c)}catch(e){el.querySelector('#rl').textContent='Failed: '+e.message}});
@@ -690,24 +700,29 @@ function update(err){
   if(!map)return;
   const r=cur(),c=courseOf(r),h=c.holes[r.hole],rh=r.holes.find(x=>x.n===r.hole+1);
   const g=greenOf(r.hole);
-  // decide preview automatically: far from the course
-  if(!preview&&me&&g.center&&hav(me,g.center)>3000){preview=true}
+  // preview only while you're away from the course; live GPS as soon as you're there
+  const away=me&&g.center?hav(me,g.center):null;
+  if(me&&previewWhy==='denied'){preview=false;previewWhy=null;previewPos=null}
+  if(away!=null&&away>3000&&!preview&&!forceLive){preview=true;previewWhy='away'}
+  if(away!=null&&away<=3000&&preview&&previewWhy==='away'){preview=false;previewWhy=null;previewPos=null}
   const P=playerPos();
   // gps chip
   const gp=[];
-  if(preview)gp.push(`<button class="chip warn" id="pv">Preview · drag the dot</button>`);
+  if(preview)gp.push(`<span class="chip warn">${previewWhy==='denied'?'Location blocked':`You're ${(away/1609).toFixed(1)} mi away`} · preview, drag the grey dot</span>`);
   else if(!me)gp.push(`<span class="chip warn">${err?'GPS off — allow location':'Waiting for GPS…'}</span>`);
   else gp.push(`<span class="chip">GPS ±${Math.round((acc||0)*YD)} yd</span>`);
   if(me&&preview)gp.push(`<button class="chip" id="live">Use live GPS</button>`);
+  else if(me&&forceLive&&away>3000)gp.push(`<button class="chip" id="pvon">Preview mode</button>`);
   if(!g.center||setGreenMode)gp.push(`<button class="chip warn" id="sg">${setGreenMode?'Tap the green centre…':'Set green'}</button>`);
   else if(!g.poly)gp.push(`<button class="chip" id="sg">Move green</button>`);
   $('#gps').innerHTML=gp.join('');
   $('#sg')&&($('#sg').onclick=()=>{setGreenMode=!setGreenMode;update()});
-  $('#live')&&($('#live').onclick=()=>{preview=false;previewPos=null;update()});
+  $('#live')&&($('#live').onclick=()=>{preview=false;previewWhy=null;forceLive=true;previewPos=null;update()});
+  $('#pvon')&&($('#pvon').onclick=()=>{forceLive=false;update()});
   // player marker
   if(P){
     if(!L_.me){L_.me=L.circleMarker(P,{radius:9,color:'#fff',weight:3,fillColor:'#2b7cff',fillOpacity:1}).addTo(map)}
-    L_.me.setLatLng(P);
+    L_.me.setLatLng(P);L_.me.setStyle({fillColor:preview?'#8a8f98':'#2b7cff'});
     if(preview&&!L_.drag){L_.drag=L.marker(P,{draggable:true,opacity:0,icon:L.divIcon({className:'',iconSize:[44,44]})}).addTo(map);L_.drag.on('drag',e=>{previewPos=[e.latlng.lat,e.latlng.lng];update()})}
     if(!preview&&L_.drag){L_.drag.remove();L_.drag=null}
     if(L_.drag&&!previewPos)L_.drag.setLatLng(P);
@@ -862,7 +877,7 @@ function renderBag(){
       <div class="row"><button class="btn" id="exp" style="flex:1">Copy backup</button><button class="btn" id="dlb" style="flex:1">Download backup</button></div>
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
-    <p class="note">Carry v1.6 · Course maps from OpenStreetMap contributors · Imagery © Esri</p>
+    <p class="note">Carry v1.7 · Course maps from OpenStreetMap contributors · Imagery © Esri</p>
   </section>`;
   document.querySelectorAll('[data-on]').forEach(x=>x.onchange=()=>{S.bag[+x.dataset.on].on=x.checked;save()});
   document.querySelectorAll('[data-d]').forEach(x=>x.onchange=()=>{S.bag[+x.dataset.d].d=Math.max(0,+x.value||0);save()});
@@ -893,7 +908,8 @@ setTimeout(checkUpdate,1500);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 go('play');
 setTimeout(runQueue,1500);
-window.__yb={get S(){return S},buildCourse,fmb,frontCarry,handicap,clubAverages,setPreview(p){preview=true;previewPos=p;update()}};
+window.__yb={ // hooks for automated tests only; nothing in the app calls these
+  get S(){return S},buildCourse,fmb,frontCarry,handicap,clubAverages,setPreview(p){preview=true;previewPos=p;update()}};
 }
 </script>
 </body>
