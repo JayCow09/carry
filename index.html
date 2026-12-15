@@ -188,7 +188,7 @@ body.focus nav.tabs{display:none}
 .rmenu .item{font-weight:700}
 .rmenu .item small{font-weight:600;color:var(--mute)}
 .mapwrap{position:relative;min-height:0;overflow:hidden}
-#map{position:absolute;inset:0;background:light-dark(#c3c6c2,#3a3d3b)}
+#map{position:absolute;inset:0;background:light-dark(#eceeeb,#1b1d1c)}
 #map.rot{inset:auto;transform:rotate(var(--rot));transform-origin:50% 50%}
 #map.rot .tgt div{transform-origin:0 0;transform:rotate(var(--unrot)) translate(-50%,-130%)}
 .arcl div{transform:translate(6px,-50%);font-size:12px;font-weight:700;padding:2px 7px;opacity:.88}
@@ -215,7 +215,7 @@ body.focus nav.tabs{display:none}
 .mstyle{display:flex;align-items:center;gap:6px;border:0;color:var(--ink);font:700 13px "Public Sans",system-ui,sans-serif}
 .mstyle svg,.recenter svg{width:16px;height:16px}
 .recenter{display:flex;align-items:center;gap:6px;border:0;color:var(--ink);font:700 13px "Public Sans",system-ui,sans-serif}
-#map.drawn{background:light-dark(#c3c6c2,#3a3d3b)}
+#map.drawn{background:light-dark(#eceeeb,#1b1d1c)}
 .tgt{background:none;border:0}
 .tgt div{background:var(--bg);color:var(--ink);font:800 14px "Public Sans",system-ui,sans-serif;padding:3px 7px;border-radius:8px;white-space:nowrap;box-shadow:0 1px 6px rgba(0,0,0,.35);transform:translate(-50%,-130%);display:inline-block}
 .ctrl{padding:8px 10px calc(8px + var(--safe-b));display:grid;gap:8px;background:var(--bg);border-top:1px solid var(--line)}
@@ -482,6 +482,8 @@ function load(){
 }
 function save(){avgCache=null;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Storage full — export your data')}}
 let avgCache=null;
+/* dark theme in use: Dark chosen, or Auto with the phone in dark mode (Sun is always light) */
+function darkUI(){const t=S?.settings?.theme;return t==='dark'||(t!=='sun'&&matchMedia('(prefers-color-scheme: dark)').matches)}
 function applyTheme(){
   const t=S&&S.settings&&S.settings.theme,d=document.documentElement;
   if(t==='sun'||t==='dark')d.dataset.theme=t;else delete d.dataset.theme;
@@ -1324,7 +1326,7 @@ function drawFog(h,g,drawn){
   const o=h.line[0],d=.08,outer=[[o[0]-d,o[1]-d*1.4],[o[0]-d,o[1]+d*1.4],[o[0]+d,o[1]+d*1.4],[o[0]+d,o[1]-d*1.4]];
   const R=L.svg({padding:.6,pane:mapPane('fog',395)});
   map.getPane('fog').classList.add('fog');
-  L.polygon([outer,holeCorridor(h,g)],{renderer:R,interactive:false,stroke:false,fillColor:'#1d201e',fillOpacity:drawn?.34:.38}).addTo(map);
+  L.polygon([outer,holeCorridor(h,g)],{renderer:R,interactive:false,stroke:false,...(darkUI()?{fillColor:'#0c0d0c',fillOpacity:drawn?.5:.45}:{fillColor:'#f3f4f2',fillOpacity:drawn?.6:.5})}).addTo(map);
 }
 function drawCourse(c){
   const a=c.art,R=L.svg({padding:.6,pane:mapPane('art',390)}),P=(k,o)=>(a[k]||[]).forEach(p=>L.polygon(p,{renderer:R,interactive:false,...o}).addTo(map));
