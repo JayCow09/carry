@@ -64,6 +64,14 @@ nav.tabs svg{width:22px;height:22px}
 </style>
 <div id="app">
   <main id="main"></main>
+  <svg id="arts" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <pattern id="a-rough" width="18" height="18" patternUnits="userSpaceOnUse"><rect width="18" height="18" fill="#4f8236"/><g fill="#457530"><circle cx="3" cy="4" r="1.3"/><circle cx="12" cy="8" r="1.1"/><circle cx="7" cy="14" r="1.2"/><circle cx="16" cy="16" r="1"/></g></pattern>
+    <pattern id="a-fw" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="28" height="28" fill="#79b84c"/><rect width="14" height="28" fill="#84c456"/></pattern>
+    <pattern id="a-tee" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="8" height="8" fill="#8ccd5c"/><rect width="4" height="8" fill="#97d667"/></pattern>
+    <pattern id="a-green" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="#9ade6c"/><path d="M0 0h5v5H0zM5 5h5v5H5z" fill="#a3e576"/></pattern>
+    <pattern id="a-water" width="26" height="14" patternUnits="userSpaceOnUse"><rect width="26" height="14" fill="#3e88c8"/><path d="M2 8q4-4 8 0t8 0" fill="none" stroke="#6aa9de" stroke-width="1.6" stroke-linecap="round"/></pattern>
+    <pattern id="a-sand" width="9" height="9" patternUnits="userSpaceOnUse"><rect width="9" height="9" fill="#eedfb3"/><circle cx="2" cy="2" r=".9" fill="#d8c38d"/><circle cx="6.5" cy="6" r=".8" fill="#d8c38d"/></pattern>
+  </defs></svg>
   <nav class="tabs" id="tabs">
     <button data-tab="play"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 21V3l11 5-11 5"/></svg>Play</button>
     <button data-tab="card"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg>Card</button>
@@ -184,6 +192,9 @@ body.focus nav.tabs{display:none}
 .haz .chip{flex:none;font-variant-numeric:tabular-nums}
 .haz .chip i{font-style:normal;color:var(--mute);font-weight:600}
 .lastshot{position:absolute;left:10px;bottom:48px;z-index:500}
+.mstyle{position:absolute;right:10px;bottom:48px;z-index:500;display:flex;align-items:center;gap:6px;border:0;color:var(--ink);font:700 13px "Public Sans",system-ui,sans-serif}
+.mstyle svg{width:16px;height:16px}
+#map.drawn{background:#3d6631 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Cg fill='%23375d2c'%3E%3Ccircle cx='4' cy='5' r='2.2'/%3E%3Ccircle cx='15' cy='12' r='2.6'/%3E%3Ccircle cx='7' cy='17' r='1.8'/%3E%3C/g%3E%3C/svg%3E")}
 .tgt{background:none;border:0}
 .tgt div{background:var(--bg);color:var(--ink);font:800 14px "Public Sans",system-ui,sans-serif;padding:3px 7px;border-radius:8px;white-space:nowrap;box-shadow:0 1px 6px rgba(0,0,0,.35);transform:translate(-50%,-130%);display:inline-block}
 .ctrl{padding:8px 10px;display:grid;gap:8px;background:var(--bg);border-top:1px solid var(--line)}
@@ -277,9 +288,10 @@ function load(){
   delete S.hidden;
   // v1.0 stored every hazard twice (course-wide and per hole); drop the course-wide copies
   for(const c of Object.values(S.courses)){delete c.haz;delete c.greens}
-  // courses saved before v1.16 may show fairways as water or a 9-hole course as 18: refresh them quietly
+  // courses saved before v1.16 may show fairways as water or a 9-hole course as 18, and before
+  // the drawn map came (fmt 5) they lack the fairway/rough outlines the drawn map needs: refresh them quietly
   for(const c of Object.values(S.courses)){
-    if(c.fmt>=4||c.id[0]==='x'||!c.holes?.length)continue;
+    if(c.fmt>=5||c.id[0]==='x'||!c.holes?.length)continue;
     if(!S.queue.some(q=>q.id===c.id))S.queue.push({id:c.id,name:c.name,pos:c.pos,bb:c.bb||null,tries:0,next:0,refresh:true});
   }
 }
@@ -461,18 +473,28 @@ async function loadCourse(c,opts){
 }
 function buildCourse(c,els){
   const ring=g=>g.map(p=>[p.lat,p.lon]);
-  const holes=[],greens=[],tees=[],haz=[],outline=[];let tagged=0;
+  const holes=[],greens=[],tees=[],haz=[],outline=[],art={};let tagged=0;
   for(const e of els){
     const t=e.tags||{};
-    if(t.leisure==='golf_course'){if(+t.holes>0)tagged=+t.holes;if(e.type==='way'&&e.geometry)outline.push(ring(e.geometry));else(e.members||[]).forEach(m=>{if(m.role==='outer'&&m.geometry)outline.push(ring(m.geometry))});continue}
+    if(t.leisure==='golf_course'){if(+t.holes>0)tagged=+t.holes;if(e.type==='way'&&e.geometry)outline.push(ring(e.geometry));else outline.push(...joinRings((e.members||[]).filter(m=>m.role==='outer'&&m.geometry?.length>1).map(m=>ring(m.geometry.filter(Boolean)))));continue}
     // what a feature is comes from its tags; v1.4-1.10 treated every relation as water, which
     // turned multipolygon fairways (sent by the OSM API backup) into water hazards
     const kind=t.golf==='hole'?'hole':t.golf==='green'?'green':t.golf==='tee'?'tee':t.golf==='bunker'?'bunker':
-      (['water_hazard','lateral_water_hazard'].includes(t.golf)||t.natural==='water'||t.waterway==='riverbank')?'water':null;
+      (['water_hazard','lateral_water_hazard'].includes(t.golf)||t.natural==='water'||t.waterway==='riverbank')?'water':
+      t.golf==='fairway'?'fw':t.golf==='rough'?'rough':t.golf==='driving_range'?'range':t.golf==='cartpath'?'path':null;
     if(!kind)continue;
-    if(e.type==='relation'){(e.members||[]).forEach(m=>{if(m.role!=='inner'&&m.geometry?.length>2){const g=ring(m.geometry.filter(Boolean));if(kind==='green')greens.push(g);else if(kind==='bunker'||kind==='water')haz.push({k:kind,p:g})}});continue}
+    // every area also goes into the drawn map (art), which shows the whole course: each entry is
+    // [outer ring, ...holes]; cart paths are lines
+    const keep=(g,holes=[])=>{if(kind==='hole'||g.length<3)return;const a=art[kind]||(art[kind]=[]);
+      if(kind==='path')a.push(thin(g,2));else a.push([thin(g,1.5),...holes.filter(h=>inPoly(h[0],g)).map(h=>thin(h,1.5))])};
+    if(e.type==='relation'){
+      // a multipolygon's rings can be split over several ways: join them before using them
+      const rings=role=>joinRings((e.members||[]).filter(m=>(m.role==='inner')===(role==='inner')&&m.geometry?.length>1).map(m=>ring(m.geometry.filter(Boolean))));
+      const inner=rings('inner');
+      rings('outer').forEach(g=>{if(g.length<3)return;keep(g,inner);if(kind==='green')greens.push(g);else if(kind==='bunker'||kind==='water')haz.push({k:kind,p:g})});continue}
     if(!e.geometry)continue;
     const g=ring(e.geometry.filter(Boolean));if(g.length<2)continue;
+    keep(g);
     if(t.golf==='hole')holes.push({ref:t.ref,par:+t.par||null,hcp:+t.handicap||null,line:g});
     else if(t.golf==='green')greens.push(g);
     else if(t.golf==='tee')tees.push(g);
@@ -498,7 +520,8 @@ function buildCourse(c,els){
   for(let n=1;n<=max;n++)slots.push(out.find(h=>h.n===n)||{n,par:null,hcp:null,tee:null,line:null,green:null,center:null,haz:[]});
   // how many holes the course has: OSM's holes tag on the course, else the highest hole number
   const nHoles=tagged||(max>9?18:max>0?9:null);
-  return{id:c.id,name:c.name,pos:c.pos,bb:c.bb||null,holes:slots,nHoles,rating:null,slope:null,loaded:Date.now(),fmt:4};
+  if(outline.length)art.outline=outline.map(o=>thin(o,1.5));
+  return{id:c.id,name:c.name,pos:c.pos,bb:c.bb||null,holes:slots,nHoles,art,rating:null,slope:null,loaded:Date.now(),fmt:5};
 }
 const mappedN=c=>(c?.holes||[]).filter(h=>h&&h.line).length;
 /* hole number -> [main line, second route if the number is mapped twice] */
@@ -507,7 +530,21 @@ function numberHoles(hs){
   return new Map([...by.entries()].sort((a,b)=>a[0]-b[0]));
 }
 /* keep stored hazard outlines small: drop points closer than ~3 m and round to ~10 cm */
-function thin(p){const o=[];for(const q of p){if(!o.length||hav(o[o.length-1],q)>3)o.push([+q[0].toFixed(6),+q[1].toFixed(6)])}return o.length>2?o:p}
+/* join way pieces that share end points into rings (OSM multipolygons are often split up) */
+function joinRings(ws){
+  const same=(a,b)=>a[0]===b[0]&&a[1]===b[1],out=[],left=ws.map(w=>w.slice());
+  while(left.length){
+    let r=left.shift();
+    for(let grew=true;grew&&!same(r[0],r[r.length-1]);){grew=false;
+      for(let i=0;i<left.length;i++){const w=left[i],a=r[r.length-1];
+        if(same(w[0],a))r=r.concat(w.slice(1));else if(same(w[w.length-1],a))r=r.concat(w.slice().reverse().slice(1));
+        else if(same(w[w.length-1],r[0]))r=w.concat(r.slice(1));else if(same(w[0],r[0]))r=w.slice().reverse().concat(r.slice(1));
+        else continue;left.splice(i,1);grew=true;break}}
+    out.push(r);
+  }
+  return out;
+}
+function thin(p,m=3){const o=[];for(const q of p){if(!o.length||hav(o[o.length-1],q)>m)o.push([+q[0].toFixed(6),+q[1].toFixed(6)])}return o.length>2?o:p}
 
 /* ================= helpers ================= */
 const $=s=>document.querySelector(s);
@@ -854,6 +891,7 @@ function renderHole(){
       <div class="gps" id="gps"></div>
       <div class="lastshot hide" id="ls"><span class="chip" id="lsv"></span></div>
       <div class="haz" id="haz"></div>
+      <button class="chip mstyle hide" id="mstyle"></button>
     </div>
     <div class="ctrl">
       <div class="fw ${rh.par>=4&&rh.shots.length?'':'hide'}" id="fw"><span>Fairway</span>${['L','Hit','R'].map(v=>`<button data-fw="${v}" aria-pressed="${rh.fw===v}">${v==='L'?'← Left':v==='R'?'Right →':'Hit'}</button>`).join('')}</div>
@@ -927,14 +965,23 @@ function buildMap(){
   destroyMap();
   const r=cur(),c=courseOf(r),h=c.holes[r.hole];
   map=L.map('map',{zoomControl:false,attributionControl:true,maxZoom:20,tap:true});
-  L.tileLayer(TILE,{maxZoom:20,maxNativeZoom:19,attribution:'Imagery © Esri · Course © OpenStreetMap'}).addTo(map);
+  const drawn=mapStyle(c)==='drawn';
+  $('#map').classList.toggle('drawn',drawn);
+  if(drawn)drawCourse(c);
+  else L.tileLayer(TILE,{maxZoom:20,maxNativeZoom:19,attribution:'Imagery © Esri · Course © OpenStreetMap'}).addTo(map);
+  const sb=$('#mstyle');
+  if(sb){sb.classList.toggle('hide',!hasArt(c));
+    sb.innerHTML=drawn?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>Satellite':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>Drawn map';
+    sb.setAttribute('aria-label',drawn?'Switch to satellite view':'Switch to drawn map');
+    sb.onclick=()=>{S.settings.mapStyle=drawn?'sat':'drawn';save();buildMap();update()}}
   const g=greenOf(r.hole);
   if(h?.line||g.center)fitHole();
   else map.setView(me||c.pos,17);
   $('.view.play')?.classList.toggle('putt',PV.on&&!PV.off);
-  if(h?.line)L.polyline(h.line,{color:'#fff',weight:2,opacity:.55,dashArray:'4 6'}).addTo(map);
-  if(g.poly)L.polygon(g.poly,{color:'#fff',weight:2,fillOpacity:.08}).addTo(map);
-  (h?.haz||[]).forEach(z=>L.polygon(z.p,{color:z.k==='water'?'#62b6ff':'#f1dfa8',weight:1.5,fillOpacity:.1}).addTo(map));
+  if(h?.line)L.polyline(h.line,{color:'#fff',weight:2,opacity:drawn?.8:.55,dashArray:'4 6'}).addTo(map);
+  // the drawn map already shows greens and hazards; satellite needs them outlined
+  if(!drawn&&g.poly)L.polygon(g.poly,{color:'#fff',weight:2,fillOpacity:.08}).addTo(map);
+  if(!drawn)(h?.haz||[]).forEach(z=>L.polygon(z.p,{color:z.k==='water'?'#62b6ff':'#f1dfa8',weight:1.5,fillOpacity:.1}).addTo(map));
   L_.pin=g.center?L.circleMarker(g.center,{radius:6,color:'#fff',weight:2,fillColor:'#7a1f2b',fillOpacity:1}).addTo(map):null;
   L_.line=L.polyline([],{color:'#fff',weight:2.5}).addTo(map);
   L_.tline=L.polyline([],{color:'#ffd166',weight:2.5}).addTo(map);
@@ -945,6 +992,23 @@ function buildMap(){
     target=target&&hav(target,p)<6?null:p;update();
   });
   drawShots();
+}
+/* Drawn map: the course's OSM areas painted as simple textures (patterns in #arts) instead of
+   satellite photos. Works offline and reads well in sun. Satellite stays one tap away. */
+const hasArt=c=>!!(c?.art&&(c.art.fw?.length||c.art.green?.length));
+const mapStyle=c=>hasArt(c)&&S.settings.mapStyle!=='sat'?'drawn':'sat';
+function drawCourse(c){
+  const a=c.art,R=L.svg({padding:.6}),P=(k,o)=>(a[k]||[]).forEach(p=>L.polygon(p,{renderer:R,interactive:false,...o}).addTo(map));
+  map.attributionControl.addAttribution('Course © OpenStreetMap');
+  P('outline',{stroke:false,fillColor:'url(#a-rough)',fillOpacity:1});
+  P('range',{stroke:false,fillColor:'url(#a-rough)',fillOpacity:1});
+  P('rough',{stroke:false,fillColor:'url(#a-rough)',fillOpacity:1});
+  P('fw',{color:'#93cf62',weight:1.5,fillColor:'url(#a-fw)',fillOpacity:1});
+  P('tee',{color:'#e9f7dc',weight:1.2,fillColor:'url(#a-tee)',fillOpacity:1});
+  P('green',{color:'#d3f5b0',weight:2,fillColor:'url(#a-green)',fillOpacity:1});
+  P('water',{color:'#9fd0f5',weight:1.5,fillColor:'url(#a-water)',fillOpacity:1});
+  P('bunker',{color:'#c8b27a',weight:1.2,fillColor:'url(#a-sand)',fillOpacity:1});
+  (a.path||[]).forEach(p=>L.polyline(p,{renderer:R,interactive:false,color:'#c9c4b4',weight:3,opacity:.75}).addTo(map));
 }
 let setGreenMode=false;
 function greenOf(i){
