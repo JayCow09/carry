@@ -1141,7 +1141,7 @@ function renderHole(){
   $('#next').onclick=()=>moveHole(1);
   $('#par').parentElement.onclick=()=>{const v=prompt2('Par for this hole',par,[3,4,5,6],n=>{rh.par=n;save();renderHole()})};
   document.querySelectorAll('[data-fw]').forEach(b=>b.onclick=()=>{rh.fw=rh.fw===b.dataset.fw?null:b.dataset.fw;save();document.querySelectorAll('[data-fw]').forEach(x=>x.setAttribute('aria-pressed',rh.fw===x.dataset.fw))});
-  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{rh.putts=Math.max(0,rh.putts+ +b.dataset.p);save();refreshCtrl()});
+  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{rh.putts=Math.max(0,rh.putts+ +b.dataset.p);save();refreshCtrl();drawShots()});
   $('[data-pen]').onclick=()=>{rh.pen=(rh.pen+1)%4;save();refreshCtrl()};
   // Tap: mark the shot where you stand. Hold: count a stroke without a spot (replaces the old + Stroke button).
   const mk=$('#mark');let hold=null,held=false;
@@ -1309,6 +1309,8 @@ function drawShots(){
   L_.shots.clearLayers();
   const r=cur(),rh=r.holes.find(h=>h.n===r.hole+1);
   const pts=rh.shots.filter(s=>s.pos).map(s=>s.pos);
+  // once you're putting, the last shot's line runs on to the green
+  const end=pts.length&&rh.putts>0&&holeEnd(r,courseOf(r),rh);if(end)pts.push(end);
   if(pts.length>1)L.polyline(pts,{color:'#8fd3ff',weight:2.5,opacity:.95}).addTo(L_.shots);
   rh.shots.forEach((s,i)=>{if(s.pos)L.marker(s.pos,{icon:L.divIcon({className:'tgt',html:`<div>${i+1}${s.club?' · '+esc(s.club):''}</div>`,iconSize:[0,0]})}).addTo(L_.shots).on('click',ev=>L.DomEvent.stop(ev))});
 }
@@ -1528,6 +1530,15 @@ function clubSheet(rh){
 }
 
 /* ================= stats engine ================= */
+/* where the last marked shot on a hole ended: on the green once you've putted there, or in the
+   cup when you moved on without a putt (a chip-in). The green is the one you set, else the
+   mapped green, else the end of the hole line. Before v1.26.1 an unmapped green meant the
+   approach that reached it was never counted. */
+function holeEnd(r,c,h){
+  const holed=h.putts>0||r.done||r.holes.some(x=>x!==h&&played(x)&&r.holes.indexOf(x)>r.holes.indexOf(h));
+  if(!holed)return null;
+  return c?.custom?.[h.n-1]||c?.holes?.[h.n-1]?.center||null;
+}
 function shotDistances(){
   const out=[];
   for(const r of S.rounds){const c=courseOf(r);
@@ -1535,7 +1546,7 @@ function shotDistances(){
       h.shots.forEach((s,i)=>{
         if(!s.club||!s.pos)return;
         let nx=h.shots.slice(i+1).find(x=>x.pos)?.pos;
-        if(!nx&&h.putts>0){const cu=c?.custom?.[h.n-1],ch=c?.holes?.[h.n-1];nx=cu||(ch?.green?ch.center:null)}
+        if(!nx)nx=holeEnd(r,c,h);
         if(!nx)return;
         const d=yd(s.pos,nx);if(d>5&&d<380)out.push({club:s.club,d});
       });
