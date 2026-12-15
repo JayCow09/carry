@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.24.1">
+<html lang="en" data-version="v1.25.0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -401,12 +401,17 @@ body.inround .toast{bottom:calc(190px + var(--safe-b))}
 .addc input{min-width:0;border:0;background:none;font-size:17px;padding:8px 0;color:var(--ink)}
 .addc input:focus{outline:none}
 .addc .btn{min-height:40px;padding:6px 16px;border-radius:20px}
-.toast.undo{display:flex;align-items:center;gap:14px;white-space:nowrap;padding:8px 8px 8px 16px}
+.toast.undo>span{overflow:hidden;text-overflow:ellipsis}
+.toast.undo{display:flex;align-items:center;gap:14px;white-space:nowrap;max-width:calc(100vw - 32px);padding:8px 8px 8px 16px}
 .toast.undo button{color:light-dark(#a8e6bd,#1a6236);font-weight:800;padding:6px 10px;border-radius:14px;background:color-mix(in srgb,var(--bg) 14%,transparent)}
 :root[data-theme=sun] .ctile .cfront,:root[data-theme=sun] .bagsum span{border:0}
 :root[data-theme=sun] .cicon{background:#fff;border:0;color:#0f4d28}
 :root[data-theme=sun] .toast.undo button{color:#a8e6bd}
 :root[data-theme=sun] .fw button[aria-pressed=true]{background:var(--acc);color:#fff}
+.ctile.crs{border-radius:18px}
+.ctile.crs .cdel{border-radius:17px}
+.ctile .item.cfront{display:flex;grid-template-columns:none;padding:14px;border-radius:18px;gap:12px}
+.list.swl{gap:8px}
 </style>
 
 <script src="leaflet.js"></script>
@@ -807,9 +812,17 @@ function showList(msg){
 function renderSaved(){
   const el=$('#saved');if(!el)return;
   const list=Object.values(S.courses).filter(c=>c.loaded).sort((a,b)=>(b.last||0)-(a.last||0));
-  el.innerHTML=list.length?`<h2>Saved for offline</h2><div class="list">${list.map(c=>{const m=mappedN(c);return`<button class="item" data-saved="${esc(c.id)}"><span><b>${esc(c.name)}</b><span class="muted small">${m?`${m} holes mapped`:'No hole map, play with GPS'}</span></span><span>›</span></button>`}).join('')}</div><p class="note">Details and removing courses: Stats tab.</p>`:'';
+  el.innerHTML=list.length?`<h2>Saved for offline</h2><div class="list swl">${list.map(c=>{const m=mappedN(c);return`<div class="ctile crs" data-id="${esc(c.id)}"><button class="cdel" tabindex="-1" aria-label="Delete ${esc(c.name)}"><span>${DEL_ICON}Delete</span></button><button class="item cfront" data-saved="${esc(c.id)}"><span><b>${esc(c.name)}</b><span class="muted small">${m?`${m} holes mapped`:'No hole map, play with GPS'}</span></span><span>›</span></button></div>`}).join('')}</div><p class="note">Swipe a course left to delete it. Rounds you played there are kept.</p>`:'';
   el.querySelectorAll('[data-saved]').forEach(b=>b.onclick=()=>pickCourse(S.courses[b.dataset.saved]));
+  const l=el.querySelector('.swl');if(l)swipeTiles(l,t=>deleteSaved(t.dataset.id,t));
 }
+/* swipe-delete a saved course, with Undo; its map tiles are dropped only once Undo is gone */
+function deleteSaved(id,t){const c=S.courses[id];if(!c)return;
+  if(cur()?.courseId===id){toast('Finish or discard the round on this course first');renderSaved();return}
+  const q=S.queue.filter(x=>x.id===id),n=S.rounds.filter(r=>r.courseId===id).length;
+  tileOut(t,()=>{delete S.courses[id];S.queue=S.queue.filter(x=>x.id!==id);save();renderSaved();
+    toastUndo(n?`${c.name} deleted. Rounds kept.`:`${c.name} deleted`,()=>{S.courses[id]=c;S.queue.push(...q);save();renderSaved()},
+      async()=>{if(S.courses[id])return;try{const cache=await caches.open('carry-run-v1');await Promise.all(tileUrls(c).map(u=>cache.delete(u)))}catch(e){}})});}
 function searchingUI(msg){
   const res=$('#res');if(!res)return;
   $('#sub').textContent=foundQ?'Searching…':'Finding courses near you…';
@@ -1591,9 +1604,9 @@ function clubIcon(kind){
     wedge:`${shaft(31,17)}<path d="M29 16 L34 18 L35 38 C35 42 32 43 29 43 L12 43 C7 43 6 38 9 34 C15 27 21 21 29 16Z" fill="currentColor"/><g stroke="var(--panel)" stroke-width="1.3" opacity=".55" stroke-linecap="round"><path d="M14 38.5 H31"/><path d="M15.5 35 H31"/><path d="M18 31.5 H31"/><path d="M21 28 H31"/></g>`,
     putter:`<path d="M38 -2 L31 31" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" opacity=".55"/><path d="M31 30 Q31 33 28 33" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" opacity=".55"/><rect x="6" y="32" width="34" height="10" rx="3" fill="currentColor"/><path d="M20 34 V40" stroke="var(--panel)" stroke-width="1.6" opacity=".6" stroke-linecap="round"/>`};
   return`<svg viewBox="0 0 48 48" aria-hidden="true">${H[kind]||H.iron}</svg>`;}
-function toastUndo(m,undo){document.querySelectorAll('.toast.undo').forEach(t=>t.remove());
+function toastUndo(m,undo,done){document.querySelectorAll('.toast.undo').forEach(t=>{t._flush&&t._flush();t.remove()});
   const t=document.createElement('div');t.className='toast undo';t.innerHTML=`<span></span><button>Undo</button>`;t.firstChild.textContent=m;
-  const tm=setTimeout(()=>t.remove(),5000);t.lastChild.onclick=()=>{clearTimeout(tm);t.remove();undo()};document.body.appendChild(t);}
+  t._flush=()=>{t._flush=null;done&&done()};const tm=setTimeout(()=>{t._flush&&t._flush();t.remove()},5000);t.lastChild.onclick=()=>{clearTimeout(tm);t._flush=null;t.remove();undo()};document.body.appendChild(t);}
 function renderBag(){
   const ca=clubAverages(),use=b=>ca[b.n]?.n>=3?ca[b.n].avg:b.d;
   const on=S.bag.filter(b=>b.on),mx=Math.max(1,...S.bag.filter(b=>b.n!=='Pt').map(use));
@@ -1622,29 +1635,36 @@ function renderBag(){
     if(S.bag.some(b=>b.n.toLowerCase()===n.toLowerCase())){toast(`${n} is already in your bag`);return}
     const pt=S.bag.findIndex(b=>clubKind(b.n)==='putter');S.bag.splice(pt<0?S.bag.length:pt,0,{n,d:100,on:true});save();renderBag()};
   $('#add').onclick=add;$('#nc').onkeydown=e=>{if(e.key==='Enter')add()};
-  bagSwipe();
+  swipeTiles($('.bagl'),t=>bagDelete(+t.dataset.i));
 }
-function bagDelete(i){const tl=document.querySelector(`.ctile[data-i="${i}"]`),b=S.bag[i];if(!b)return;
-  const go=()=>{S.bag.splice(i,1);save();renderBag();
-    toastUndo(`${clubName(b.n)} deleted`,()=>{S.bag.splice(Math.min(i,S.bag.length),0,b);save();if(document.querySelector('.bagl'))renderBag()})};
-  if(!tl){go();return}
-  tl.style.height=tl.offsetHeight+'px';tl.querySelector('.cfront').style.transform='translateX(-110%)';
-  requestAnimationFrame(()=>{tl.classList.add('gone');tl.style.height='0px';tl.style.marginBottom='-10px'});setTimeout(go,240);}
-/* swipe a tile left to show Delete; a long swipe deletes straight away */
-function bagSwipe(){const W=96;let open=null;
+function bagDelete(i){const b=S.bag[i];if(!b)return;
+  tileOut(document.querySelector(`.ctile[data-i="${i}"]`),()=>{S.bag.splice(i,1);save();renderBag();
+    toastUndo(`${clubName(b.n)} deleted`,()=>{S.bag.splice(Math.min(i,S.bag.length),0,b);save();if(document.querySelector('.bagl'))renderBag()})});}
+/* swipe a tile left to show Delete; a long swipe deletes straight away.
+   Tiles: .ctile > .cdel (behind) + .cfront (slides). onDel(tile) does the delete. */
+function swipeTiles(root,onDel){const W=96;let open=null;
   const close=t=>{if(!t)return;t.querySelector('.cfront').style.transform='';setTimeout(()=>{if(open!==t)t.classList.remove('reveal')},260);if(open===t)open=null};
-  document.querySelectorAll('.ctile').forEach(t=>{const f=t.querySelector('.cfront');let x0,y0,dx,mode,base;
-    t.querySelector('.cdel').onclick=()=>bagDelete(+t.dataset.i);
-    f.addEventListener('pointerdown',e=>{if(e.target.closest('input,label,button'))return;if(open&&open!==t)close(open);
+  root.querySelectorAll('.ctile').forEach(t=>{const f=t.querySelector('.cfront');let x0,y0,dx,mode,base,eat=false;
+    t.querySelector('.cdel').onclick=()=>onDel(t);
+    f.addEventListener('pointerdown',e=>{const it=e.target.closest('input,label,button');if(it&&it!==f)return;
+      eat=!!open;if(open&&open!==t)close(open);
       x0=e.clientX;y0=e.clientY;dx=0;mode=null;base=open===t?-W:0});
     f.addEventListener('pointermove',e=>{if(x0==null)return;const mx=e.clientX-x0,my=e.clientY-y0;
       if(!mode){if(Math.abs(mx)<8&&Math.abs(my)<8)return;mode=Math.abs(mx)>Math.abs(my)?'x':'y';if(mode==='x'){t.classList.add('drag','reveal');f.setPointerCapture(e.pointerId)}}
       if(mode!=='x')return;dx=Math.min(0,base+mx);if(dx<-W)dx=-W+(dx+W)*.6;f.style.transform=`translateX(${dx}px)`});
-    const end=()=>{if(x0==null)return;x0=null;t.classList.remove('drag');if(mode!=='x'){if(open===t&&!mode)close(t);return}
-      if(dx<-t.offsetWidth*.55){bagDelete(+t.dataset.i);return}
+    const end=()=>{if(x0==null)return;x0=null;t.classList.remove('drag');if(mode==='x')eat=true;
+      if(mode!=='x'){if(open===t&&!mode)close(t);return}
+      if(dx<-t.offsetWidth*.55){onDel(t);return}
       if(dx<-W/2){f.style.transform=`translateX(${-W}px)`;open=t}else close(t)};
     f.addEventListener('pointerup',end);f.addEventListener('pointercancel',end);
+    /* a swipe, or a tap that just closes an open tile, is not a tap on the tile */
+    f.addEventListener('click',e=>{if(eat){eat=false;e.preventDefault();e.stopImmediatePropagation()}},true);
   });}
+/* slide a tile away and fold its space, then run go */
+function tileOut(t,go){if(!t){go();return}
+  t.style.height=t.offsetHeight+'px';t.querySelector('.cfront').style.transform='translateX(-110%)';
+  requestAnimationFrame(()=>{t.classList.add('gone');t.style.height='0px';t.style.marginBottom='-10px'});setTimeout(go,240);}
+const DEL_ICON=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>`;
 function renderSettings(){
   $('#main').innerHTML=`<section class="view">
     <div class="vhead"><h1>Settings</h1></div>
@@ -1667,7 +1687,7 @@ function renderSettings(){
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
     <div class="sec"><h2>About</h2><p class="small muted">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p></div>
-    <p class="note">Carry v1.24.1</p>
+    <p class="note">Carry v1.25.0</p>
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
