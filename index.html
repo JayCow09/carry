@@ -15,7 +15,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="leaflet.css">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#121011);--ink:light-dark(#161314,#f3eeee);--mute:light-dark(#6d6466,#a99fa1);--line:light-dark(#e6e0e0,#2c2627);--panel:light-dark(#f5f1ee,#1d191a);--acc:#7a1f2b;--acc2:light-dark(#7a1f2b,#d9737f);--good:#2f6b3c;--warn:#b5651d;--safe-b:env(safe-area-inset-bottom);--safe-t:env(safe-area-inset-top)}
@@ -177,8 +177,11 @@ function load(){
   S.rounds=S.rounds||[];
   S.cur=S.cur||null;
   S.settings=S.settings||{wake:true};
+  // v1.0 stored every hazard twice (course-wide and per hole); drop the course-wide copies
+  for(const c of Object.values(S.courses)){delete c.haz;delete c.greens}
 }
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Storage full — export your data')}}
+function save(){avgCache=null;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Storage full — export your data')}}
+let avgCache=null;
 load();
 
 /* ================= geo math ================= */
@@ -207,11 +210,9 @@ function fmb(player,poly,center){
 }
 /* nearest and farthest edge of a hazard */
 function frontCarry(player,poly){
-  let mn=1e9,mx=0;
-  for(let i=0;i<poly.length;i++){
-    const a=poly[i],b=poly[(i+1)%poly.length],n=Math.max(1,Math.ceil(hav(a,b)/5));
-    for(let k=0;k<n;k++){const p=[a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n],d=yd(player,p);if(d<mn)mn=d;if(d>mx)mx=d}
-  }
+  // nearest edge: exact distance to the ring's segments; farthest point is always a vertex
+  const mn=distToLine(player,[...poly,poly[0]])*YD;
+  let mx=0;for(const p of poly){const d=yd(player,p);if(d>mx)mx=d}
   return[mn,mx];
 }
 function distToLine(pt,line){
@@ -227,50 +228,78 @@ function distToLine(pt,line){
 function side(player,green,pt){const g=xy(green,player),p=xy(pt,player);const c=g[0]*p[1]-g[1]*p[0];return Math.abs(c)/(Math.hypot(g[0],g[1])||1)<12?'C':(c>0?'L':'R')}
 
 /* ================= OpenStreetMap / Overpass ================= */
-const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
-async function overpass(q){
-  let err;
-  for(const url of OVERPASS){
-    try{const r=await fetch(url,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});if(r.ok)return await r.json();err=new Error('Map server busy ('+r.status+')')}catch(e){err=e}
-  }
-  throw err||new Error('No connection');
+const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+/* Ask the main server first; if it hasn't answered within a few seconds (it is often
+   overloaded), ask the next mirror too and take whichever answers first. */
+function overpass(q,{hedge=4000,limit=45000,signal}={}){
+  return new Promise((resolve,reject)=>{
+    const ctrls=[];let done=false,pending=0,started=0,err=null,timer=null;
+    const finish=(fn,v)=>{if(done)return;done=true;clearTimeout(timer);clearTimeout(cap);ctrls.forEach(c=>c.abort());fn(v)};
+    const cap=setTimeout(()=>finish(reject,new Error('map servers are slow right now, try again')),limit);
+    if(signal){if(signal.aborted)return finish(reject,new DOMException('Cancelled','AbortError'));signal.addEventListener('abort',()=>finish(reject,new DOMException('Cancelled','AbortError')))}
+    const next=()=>{
+      if(done||started>=OVERPASS.length)return;
+      const url=OVERPASS[started++],c=new AbortController();ctrls.push(c);pending++;
+      clearTimeout(timer);timer=setTimeout(next,hedge);
+      fetch(url,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:c.signal})
+        .then(r=>{if(!r.ok)throw new Error('map server busy ('+r.status+')');return r.json()})
+        .then(j=>finish(resolve,j))
+        .catch(e=>{pending--;if(e.name!=='AbortError')err=e;if(done)return;if(started<OVERPASS.length)next();else if(!pending)finish(reject,err||new Error('no connection'))});
+    };
+    next();
+  });
 }
-async function findCourses(center,name){
+async function findCourses(center,name,opts){
   const rad=name?120000:30000;
   const nf=name?`["name"~"${name.replace(/[\\"^$.*+?()[\]{}|]/g,'.')}",i]`:'';
-  const j=await overpass(`[out:json][timeout:25];nwr["leisure"="golf_course"]${nf}(around:${rad},${center[0]},${center[1]});out center tags;`);
-  return j.elements.map(e=>{const c=e.center||{lat:e.lat,lon:e.lon};return{id:e.type[0]+e.id,name:e.tags?.name||'Unnamed course',pos:[c.lat,c.lon],d:hav(center,[c.lat,c.lon])}}).sort((a,b)=>a.d-b.d).slice(0,40);
+  const j=await overpass(`[out:json][timeout:25];nwr["leisure"="golf_course"]${nf}(around:${rad},${center[0]},${center[1]});out tags bb;`,opts);
+  return j.elements.map(e=>{const b=e.bounds,pos=b?[(b.minlat+b.maxlat)/2,(b.minlon+b.maxlon)/2]:[e.lat,e.lon];
+    return{id:e.type[0]+e.id,name:e.tags?.name||'Unnamed course',pos,bb:b?[b.minlat,b.minlon,b.maxlat,b.maxlon]:null,d:hav(center,pos)}}).sort((a,b)=>a.d-b.d).slice(0,40);
 }
-async function loadCourse(c){
-  const area=(c.id[0]==='w'?2400000000:3600000000)+(+c.id.slice(1));
-  const j=await overpass(`[out:json][timeout:60];area(${area})->.a;(way["golf"](area.a);way["natural"="water"](area.a);relation["natural"="water"](area.a););out geom;`);
+/* A bounding box around the course. Bbox queries are far faster on Overpass than the
+   area() lookup v1.0 used, and out geom(bbox) clips big lakes and rivers to the course. */
+function courseBox(c){
+  const pad=.003;let b=c.bb;
+  if(!b){const dl=.012,dn=dl/Math.cos(c.pos[0]*RAD);b=[c.pos[0]-dl,c.pos[1]-dn,c.pos[0]+dl,c.pos[1]+dn]}
+  return[b[0]-pad,b[1]-pad,b[2]+pad,b[3]+pad].map(v=>+v.toFixed(6));
+}
+async function loadCourse(c,opts){
+  if(c.id[0]==='x')return{...c,holes:[],loaded:Date.now()};
+  const bb=courseBox(c).join(','),self=c.id[0]==='w'?`way(${c.id.slice(1)})`:c.id[0]==='r'?`rel(${c.id.slice(1)})`:null;
+  const j=await overpass(`[out:json][timeout:25];${self?`${self};out geom;`:''}(way["golf"](${bb});way["natural"="water"](${bb});rel["natural"="water"](${bb}););out geom(${bb});`,opts);
   return buildCourse(c,j.elements);
 }
 function buildCourse(c,els){
   const ring=g=>g.map(p=>[p.lat,p.lon]);
-  const holes=[],greens=[],tees=[],haz=[];
+  const holes=[],greens=[],tees=[],haz=[],outline=[];
   for(const e of els){
     const t=e.tags||{};
-    if(e.type==='relation'){(e.members||[]).forEach(m=>{if(m.role!=='inner'&&m.geometry)haz.push({k:'water',p:ring(m.geometry)})});continue}
+    if(t.leisure==='golf_course'){if(e.type==='way'&&e.geometry)outline.push(ring(e.geometry));else(e.members||[]).forEach(m=>{if(m.role==='outer'&&m.geometry)outline.push(ring(m.geometry))});continue}
+    if(e.type==='relation'){(e.members||[]).forEach(m=>{if(m.role!=='inner'&&m.geometry?.length>2)haz.push({k:'water',p:ring(m.geometry.filter(Boolean))})});continue}
     if(!e.geometry)continue;
-    const g=ring(e.geometry);
+    const g=ring(e.geometry.filter(Boolean));if(g.length<2)continue;
     if(t.golf==='hole')holes.push({ref:t.ref,par:+t.par||null,hcp:+t.handicap||null,line:g});
     else if(t.golf==='green')greens.push(g);
     else if(t.golf==='tee')tees.push(g);
     else if(t.golf==='bunker')haz.push({k:'bunker',p:g});
     else if(['water_hazard','lateral_water_hazard'].includes(t.golf)||t.natural==='water')haz.push({k:'water',p:g});
   }
+  // the bbox can reach into a neighbouring course: keep holes that touch this course's outline
+  const inside=h=>outline.some(o=>o.length>2&&(inPoly(h.line[0],o)||inPoly(h.line[h.line.length-1],o)));
+  const own=outline.length&&holes.some(inside)?holes.filter(inside):holes;
   const byRef=new Map();
-  holes.filter(h=>h.ref&&!isNaN(parseInt(h.ref))).sort((a,b)=>parseInt(a.ref)-parseInt(b.ref)).forEach(h=>{const n=parseInt(h.ref);if(!byRef.has(n))byRef.set(n,h)});
+  own.filter(h=>h.ref&&!isNaN(parseInt(h.ref))).sort((a,b)=>parseInt(a.ref)-parseInt(b.ref)).forEach(h=>{const n=parseInt(h.ref);if(!byRef.has(n))byRef.set(n,h)});
   const out=[...byRef.entries()].map(([n,h])=>{
     const end=h.line[h.line.length-1];
     let gr=greens.find(g=>inPoly(end,g));
     if(!gr){let best=70;greens.forEach(g=>{const d=hav(end,centroid(g));if(d<best){best=d;gr=g}})}
-    const hz=haz.filter(z=>distToLine(centroid(z.p),h.line)<55).map(z=>({k:z.k,p:z.p}));
+    const hz=haz.filter(z=>distToLine(centroid(z.p),h.line)<55).map(z=>({k:z.k,p:thin(z.p)}));
     return{n,par:h.par,hcp:h.hcp,tee:h.line[0],line:h.line,green:gr||null,center:gr?centroid(gr):end,haz:hz};
   });
-  return{id:c.id,name:c.name,pos:c.pos,holes:out,greens,haz,rating:null,slope:null,loaded:Date.now()};
+  return{id:c.id,name:c.name,pos:c.pos,bb:c.bb||null,holes:out,rating:null,slope:null,loaded:Date.now()};
 }
+/* keep stored hazard outlines small: drop points closer than ~3 m and round to ~10 cm */
+function thin(p){const o=[];for(const q of p){if(!o.length||hav(o[o.length-1],q)>3)o.push([+q[0].toFixed(6),+q[1].toFixed(6)])}return o.length>2?o:p}
 
 /* ================= helpers ================= */
 const $=s=>document.querySelector(s);
@@ -301,7 +330,7 @@ function playerPos(){
 /* ================= routing ================= */
 let tab='play';
 const VIEWS={play:renderPlay,card:renderCard,stats:renderStats,bag:renderBag};
-function go(t){tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===t));if(t!=='play')destroyMap();VIEWS[t]()}
+function go(t){if(busy)busy.abort();tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===t));if(t!=='play')destroyMap();VIEWS[t]()}
 document.querySelectorAll('#tabs button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.tab)));
 
 /* ================= PLAY: course picker ================= */
@@ -315,9 +344,13 @@ function renderPlay(){
     <div class="row"><button class="btn pri" id="near" style="flex:1">Courses near me</button></div>
     <div class="row" style="margin-top:8px"><input id="q" placeholder="Search by course name" enterkeyhint="search"><button class="btn" id="go">Search</button></div>
     <div class="status" id="st"></div>
+    <button class="btn ghost hide" id="cancel" style="width:100%">Cancel</button>
     <div class="list" id="res">${found.map(courseItem).join('')}</div>
-    ${recent.length?`<div class="sec"><h2>Your courses</h2><div class="list">${recent.map(c=>`<button class="item" data-saved="${esc(c.id)}"><span><b>${esc(c.name)}</b><span class="muted small">${c.holes.length} holes mapped${c.rating?` · ${c.rating}/${c.slope}`:''}</span></span><span>›</span></button>`).join('')}</div></div>`:''}
+    ${recent.length?`<div class="sec"><h2>Your courses</h2><div class="list">${recent.map(c=>{const set=Object.keys(c.custom||{}).length;return`<button class="item" data-saved="${esc(c.id)}"><span><b>${esc(c.name)}</b><span class="muted small">${c.holes.length?`${c.holes.length} holes mapped`:set?`${set} green${set>1?'s':''} set by you`:'No map, GPS + tap to measure'}${c.rating?` · ${c.rating}/${c.slope}`:''}</span></span><span>›</span></button>`}).join('')}</div></div>`:''}
+    <div class="sec"><h2>Course not listed?</h2><p class="small muted" style="margin:0 0 8px">Play anyway: score and shots are tracked, tap the map for a distance to any spot, and set a green once to get yardages on that hole from then on.</p>
+      <button class="btn ghost" id="quick" style="width:100%">Play without a course map</button></div>
   </section>`;
+  $('#quick').onclick=quickCourse;
   $('#near').onclick=()=>search('');
   $('#go').onclick=()=>search($('#q').value.trim());
   $('#q').onkeydown=e=>{if(e.key==='Enter')search($('#q').value.trim())};
@@ -326,35 +359,69 @@ function renderPlay(){
 }
 function courseItem(c){return`<button class="item" data-cid="${esc(c.id)}"><span><b>${esc(c.name)}</b><span class="muted small">${(c.d/1609).toFixed(1)} mi away</span></span><span>›</span></button>`}
 function bindCourseList(){document.querySelectorAll('[data-cid]').forEach(b=>b.onclick=()=>pickCourse(found.find(c=>c.id===b.dataset.cid)))}
+/* one map-server request at a time: extra taps while loading used to fire duplicate
+   queries, which made the public servers throttle us and everything slower */
+let busy=null;
+function setBusy(ctrl,msg){
+  busy=ctrl;const t0=Date.now(),st=$('#st'),cb=$('#cancel');
+  document.querySelectorAll('#near,#go,#quick,[data-cid],[data-saved]').forEach(b=>b.disabled=!!ctrl);
+  clearInterval(setBusy.t);
+  if(cb){cb.classList.toggle('hide',!ctrl);cb.onclick=()=>busy&&busy.abort()}
+  if(ctrl&&st){st.textContent=msg;setBusy.t=setInterval(()=>{const n=Math.round((Date.now()-t0)/1000);if(n>=3&&busy===ctrl&&$('#st'))$('#st').textContent=`${msg} ${n}s${n>=12?' · the free map server is busy, hang on':''}`},1000)}
+}
 async function search(name){
+  if(busy)return;
   const st=$('#st');st.textContent='Finding your location…';
   let center;
   try{center=await getOnce()}catch(e){center=S.lastCenter||[41.68,-71.27];if(!name){st.textContent='Location is off. Allow location for this site, or search by name.';return}}
   S.lastCenter=center;save();
-  st.textContent='Searching OpenStreetMap…';
-  try{found=await findCourses(center,name);st.textContent=found.length?`${found.length} course${found.length>1?'s':''} found`:'No courses found. Try another name.';$('#res').innerHTML=found.map(courseItem).join('');bindCourseList()}
-  catch(e){st.textContent='Search failed: '+e.message}
+  const ctrl=new AbortController();setBusy(ctrl,'Searching OpenStreetMap…');
+  try{found=await findCourses(center,name,{signal:ctrl.signal});setBusy(null);st.textContent=found.length?`${found.length} course${found.length>1?'s':''} found`:'No courses found. Try another name, or play without a course map below.';$('#res').innerHTML=found.map(courseItem).join('');bindCourseList()}
+  catch(e){setBusy(null);if($('#st'))$('#st').textContent=e.name==='AbortError'?'':'Search failed: '+e.message}
 }
 async function pickCourse(c){
-  if(S.courses[c.id]?.holes?.length)return startRoundSheet(S.courses[c.id]);
-  const st=$('#st');st.textContent='Loading '+c.name+'…';
+  if(busy)return;
+  if(S.courses[c.id]?.loaded)return startRoundSheet(S.courses[c.id]);
+  const st=$('#st'),ctrl=new AbortController();setBusy(ctrl,'Loading '+c.name+'…');
   try{
-    const full=await loadCourse(c);
+    const full=await loadCourse(c,{signal:ctrl.signal});
     S.courses[c.id]=Object.assign(S.courses[c.id]||{},full);save();
-    st.textContent='';
+    setBusy(null);st.textContent='';
     startRoundSheet(S.courses[c.id]);
-  }catch(e){st.textContent='Could not load course: '+e.message}
+  }catch(e){
+    setBusy(null);if(!$('#st'))return;
+    if(e.name==='AbortError'){st.textContent='';return}
+    st.textContent='Could not load the course map ('+e.message+').';
+    sheet(`<h3>${esc(c.name)}</h3><p class="small muted" style="margin-top:-6px">The free map server didn't answer. You can try again, or play now without the map: GPS distances to any spot you tap still work, and you can set each green as you reach it.</p>
+      <div class="row"><button class="btn ghost" id="again" style="flex:1">Try again</button><button class="btn pri" id="nomap" style="flex:1">Play without map</button></div>`,el=>{
+        el.querySelector('#again').onclick=()=>{el.remove();pickCourse(c)};
+        el.querySelector('#nomap').onclick=()=>{el.remove();S.courses[c.id]=Object.assign(S.courses[c.id]||{},{id:c.id,name:c.name,pos:c.pos,bb:c.bb||null,holes:[],rating:null,slope:null});save();startRoundSheet(S.courses[c.id])};
+      });
+  }
+}
+/* a course with no map at all, centred on where you are now */
+async function quickCourse(){
+  if(busy)return;
+  sheet(`<h3>Play without a course map</h3><div class="field"><label>Course name</label><input id="qn" placeholder="e.g. Saturday round" enterkeyhint="done"></div>
+    <button class="btn pri" id="qgo" style="width:100%">Continue</button>`,el=>{
+      const go_=async()=>{
+        const name=el.querySelector('#qn').value.trim()||'Unmapped course';
+        let pos=S.lastCenter||[41.68,-71.27];try{pos=await getOnce()}catch(e){}
+        const id='x'+Date.now();S.courses[id]={id,name,pos,holes:[],rating:null,slope:null,loaded:Date.now()};save();el.remove();startRoundSheet(S.courses[id]);
+      };
+      el.querySelector('#qgo').onclick=go_;el.querySelector('#qn').onkeydown=e=>{if(e.key==='Enter')go_()};
+    });
 }
 function startRoundSheet(c){
   const mapped=c.holes.length;
   const s=sheet(`<h3>${esc(c.name)}</h3>
-    <p class="small muted" style="margin-top:-6px">${mapped?`${mapped} holes mapped in OpenStreetMap${c.holes.some(h=>!h.green)?' · some greens missing':''}.`:'This course has no hole data in OpenStreetMap yet. You can still play: set each green by tapping the map.'}</p>
+    <p class="small muted" style="margin-top:-6px">${mapped?`${mapped} holes mapped in OpenStreetMap${c.holes.some(h=>!h.green)?' · some greens missing':''}.`:'No hole map for this course yet. You can still play: tap the map for a distance to any spot, and tap Set green on a hole to get front/middle/back yardages there. Greens you set are saved for next time.'}</p>
     <div class="field"><label>Holes</label><select id="nh"><option value="18">18 holes</option><option value="9f">Front 9</option><option value="9b">Back 9</option></select></div>
     <div class="two"><div class="field"><label>Course rating</label><input id="cr" type="number" step="0.1" inputmode="decimal" placeholder="e.g. 69.8" value="${c.rating??''}"></div>
     <div class="field"><label>Slope</label><input id="sl" type="number" inputmode="numeric" placeholder="e.g. 121" value="${c.slope??''}"></div></div>
     <p class="small muted">Rating and slope are on the scorecard or the USGA course rating lookup. Leave blank for a rough handicap based on par.</p>
     <div class="row" style="margin-top:12px"><button class="btn ghost" id="dl">Save for offline</button><button class="btn pri" id="tee" style="flex:1">Tee off</button></div>
-    <button class="btn ghost" id="rl" style="width:100%;margin-top:8px">Reload course from OpenStreetMap</button>`,el=>{
+    ${c.id[0]==='x'?'':`<button class="btn ghost" id="rl" style="width:100%;margin-top:8px">Reload course from OpenStreetMap</button>`}`,el=>{
       el.querySelector('#tee').onclick=()=>{
         c.rating=parseFloat(el.querySelector('#cr').value)||null;c.slope=parseInt(el.querySelector('#sl').value)||null;
         const nh=el.querySelector('#nh').value;
@@ -364,7 +431,7 @@ function startRoundSheet(c){
         c.last=Date.now();S.rounds.push(r);S.cur=r.id;save();el.remove();preview=false;previewPos=null;renderPlay();keepAwake();
       };
       el.querySelector('#dl').onclick=()=>{cacheTiles(c);};
-      el.querySelector('#rl').onclick=async()=>{el.querySelector('#rl').textContent='Reloading…';try{const full=await loadCourse(c);Object.assign(c,full,{rating:c.rating,slope:c.slope,custom:c.custom});save();el.remove();startRoundSheet(c)}catch(e){el.querySelector('#rl').textContent='Failed: '+e.message}};
+      el.querySelector('#rl')&&(el.querySelector('#rl').onclick=async()=>{el.querySelector('#rl').textContent='Reloading…';try{const full=await loadCourse(c);Object.assign(c,full,{rating:c.rating,slope:c.slope,custom:c.custom});save();el.remove();startRoundSheet(c)}catch(e){el.querySelector('#rl').textContent='Failed: '+e.message}});
     });
 }
 
@@ -373,7 +440,7 @@ const TILE='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/M
 function lon2x(lon,z){return Math.floor((lon+180)/360*2**z)}
 function lat2y(lat,z){const r=lat*RAD;return Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z)}
 async function cacheTiles(c){
-  const pts=[];c.holes.forEach(h=>pts.push(...h.line));c.greens.forEach(g=>pts.push(...g));if(!pts.length)pts.push(c.pos);
+  const pts=[];c.holes.forEach(h=>{pts.push(...h.line);if(h.green)pts.push(...h.green)});Object.values(c.custom||{}).forEach(p=>pts.push(p));if(c.bb)pts.push([c.bb[0],c.bb[1]],[c.bb[2],c.bb[3]]);if(!pts.length){const d=.006;pts.push([c.pos[0]-d,c.pos[1]-d],[c.pos[0]+d,c.pos[1]+d])}
   const la=pts.map(p=>p[0]),lo=pts.map(p=>p[1]);const pad=.002;
   const urls=[];
   for(const z of [15,16,17,18]){const x0=lon2x(Math.min(...lo)-pad,z),x1=lon2x(Math.max(...lo)+pad,z),y0=lat2y(Math.max(...la)+pad,z),y1=lat2y(Math.min(...la)-pad,z);
@@ -562,9 +629,10 @@ function shotDistances(){
   return out;
 }
 function clubAverages(){
+  if(avgCache)return avgCache;
   const m={};shotDistances().forEach(({club,d})=>{(m[club]=m[club]||[]).push(d)});
   const o={};for(const k in m){const a=m[k].sort((x,y)=>x-y);const trim=a.length>=6?a.slice(1,-1):a;o[k]={avg:trim.reduce((s,v)=>s+v,0)/trim.length,max:a[a.length-1],n:a.length}}
-  return o;
+  return avgCache=o;
 }
 const HTAB={3:[1,-2],4:[1,-1],5:[1,0],6:[2,-1],7:[2,0],8:[2,0],9:[3,0],10:[3,0],11:[3,0],12:[4,0],13:[4,0],14:[4,0],15:[5,0],16:[5,0],17:[6,0],18:[6,0],19:[7,0],20:[8,0]};
 function indexFrom(diffs){const d=diffs.slice(-20),t=HTAB[d.length];if(!t)return null;const low=[...d].sort((a,b)=>a-b).slice(0,t[0]);return Math.min(54,Math.round((low.reduce((s,v)=>s+v,0)/low.length+t[1])*10)/10)}
@@ -655,7 +723,7 @@ function renderBag(){
       <div class="row"><button class="btn" id="exp" style="flex:1">Copy backup</button><button class="btn" id="dlb" style="flex:1">Download backup</button></div>
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
-    <p class="note">Carry v1.0 · Course maps from OpenStreetMap contributors · Imagery © Esri</p>
+    <p class="note">Carry v1.1 · Course maps from OpenStreetMap contributors · Imagery © Esri</p>
   </section>`;
   document.querySelectorAll('[data-on]').forEach(x=>x.onchange=()=>{S.bag[+x.dataset.on].on=x.checked;save()});
   document.querySelectorAll('[data-d]').forEach(x=>x.onchange=()=>{S.bag[+x.dataset.d].d=Math.max(0,+x.value||0);save()});

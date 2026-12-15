@@ -1,4 +1,4 @@
-const SHELL='carry-shell-v1',RUN='carry-run-v1';
+const SHELL='carry-shell-v2',RUN='carry-run-v1';
 const FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','leaflet.js','leaflet.css'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(SHELL).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>![SHELL,RUN].includes(k)).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
@@ -7,7 +7,14 @@ self.addEventListener('fetch',e=>{
   if(e.request.method!=='GET')return;
   // app files: network first so updates land, cache when offline
   if(u.origin===location.origin){
-    e.respondWith(fetch(e.request).then(r=>{const c=r.clone();caches.open(SHELL).then(x=>x.put(e.request,c));return r}).catch(()=>caches.match(e.request,{ignoreSearch:true})));
+    // network first, but on weak course signal fall back to the cached copy after 3 s
+    const net=fetch(e.request).then(r=>{if(r.ok){const c=r.clone();caches.open(SHELL).then(x=>x.put(e.request,c))}return r});
+    const cached=()=>caches.match(e.request,{ignoreSearch:true});
+    e.respondWith(new Promise(res=>{
+      let done=false;const ok=v=>{if(!done&&v){done=true;res(v)}};
+      const t=setTimeout(()=>cached().then(ok),3000);
+      net.then(r=>{clearTimeout(t);ok(r)}).catch(()=>{clearTimeout(t);cached().then(hit=>hit?ok(hit):ok(Response.error()))});
+    }));
     return;
   }
   // map tiles, fonts, Leaflet: cache first
