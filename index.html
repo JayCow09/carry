@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.22.0">
+<html lang="en" data-version="v1.23.0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -349,6 +349,52 @@ body.inround .toast{bottom:calc(190px + var(--safe-b))}
 :root[data-theme=sun] .hbar,:root[data-theme=sun] #rbar{border:2px solid #000}
 :root[data-theme=sun] .ctrl,:root[data-theme=sun] nav.tabs,:root[data-theme=sun] .sheet>div{border:2px solid #000}
 :root[data-theme=sun] .ctrl .step,:root[data-theme=sun] .ctrl .btn:not(.pri),:root[data-theme=sun] .fw button{background:var(--panel)}
+
+/* ================= Bag tiles (v1.23) ================= */
+.bagl{display:grid;gap:10px}
+.ctile{position:relative;border-radius:22px;overflow:hidden;touch-action:pan-y}
+.ctile .cdel{position:absolute;inset:1px 1px 1px 30%;border-radius:21px;background:#d1343f;justify-items:end;padding-right:20px;visibility:hidden;display:grid;place-items:center;justify-content:end;color:#fff;font-weight:700;font-size:14px;gap:2px;padding-top:4px}
+.ctile .cdel svg{width:22px;height:22px}
+.cfront{position:relative;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;display:grid;grid-template-columns:60px 1fr auto auto;gap:10px;align-items:center;padding:12px 12px 12px 12px;background:var(--panel);border-radius:22px;transition:transform .25s cubic-bezier(.2,.9,.3,1),opacity .2s;will-change:transform}
+.ctile.drag .cfront{transition:none}
+.ctile.reveal .cdel{visibility:visible}
+.ctile .cdel>span{display:grid;place-items:center;gap:2px;width:56px}
+.ctile.gone{transition:height .22s ease,margin .22s ease,opacity .22s;opacity:0}
+.cicon{width:60px;height:60px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(150deg,color-mix(in srgb,var(--acc2) 16%,var(--panel)),color-mix(in srgb,var(--acc2) 5%,var(--panel)));color:var(--acc2)}
+.cicon svg{width:46px;height:46px;overflow:visible}
+.cinfo{min-width:0}
+.cinfo b{display:block;font-size:16.5px;font-weight:650;line-height:1.2;overflow-wrap:anywhere}
+.cinfo .sub{display:block;font-size:13px;color:var(--mute);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cinfo .sub em{font-style:normal;color:var(--acc2);font-weight:650}
+.cbar{height:5px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden}
+.cbar i{display:block;height:100%;border-radius:3px;background:var(--acc2)}
+.cyd{display:flex;align-items:baseline;gap:3px}
+.cyd input{width:56px;padding:7px 5px;-moz-appearance:textfield;appearance:textfield;text-align:right;font:inherit;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;border:1px solid transparent;background:light-dark(rgba(0,0,0,.04),rgba(255,255,255,.07));border-radius:10px;color:var(--ink)}
+.cyd input::-webkit-inner-spin-button,.cyd input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.cyd input:focus{border-color:var(--acc2);outline:none}
+.cyd span{font-size:13px;color:var(--mute);font-weight:600}
+.cyd.pt{font-size:13px;color:var(--mute);font-weight:600}
+.sw{position:relative;width:51px;height:31px;flex:none}
+.sw input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer;z-index:1}
+.sw i{position:absolute;inset:0;border-radius:16px;background:light-dark(#e3e3e8,#39393d);transition:background .2s}
+.sw i::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);transition:transform .2s}
+.sw input:checked+i{background:var(--acc)}
+.sw input:checked+i::after{transform:translateX(20px)}
+.sw input:focus-visible+i{outline:3px solid var(--acc2);outline-offset:2px}
+.ctile.off .cicon,.ctile.off .cinfo,.ctile.off .cyd{opacity:.45}
+.bagsum{display:flex;gap:8px;margin:2px 0 14px}
+.bagsum span{flex:1;padding:10px 12px;border-radius:16px;background:var(--panel);font-size:12px;color:var(--mute);font-weight:600}
+.bagsum b{display:block;font-size:20px;color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+.addc{display:grid;grid-template-columns:60px 1fr auto;gap:12px;align-items:center;padding:10px 12px;border-radius:22px;border:1.5px dashed var(--line);margin-top:10px}
+.addc .cicon{background:none;border:1.5px dashed color-mix(in srgb,var(--acc2) 40%,var(--line));font-size:28px;font-weight:300}
+.addc input{min-width:0;border:0;background:none;font-size:17px;padding:8px 0;color:var(--ink)}
+.addc input:focus{outline:none}
+.addc .btn{min-height:40px;padding:6px 16px;border-radius:20px}
+.toast.undo{display:flex;align-items:center;gap:14px;white-space:nowrap;padding:8px 8px 8px 16px}
+.toast.undo button{color:light-dark(#ffb3bc,#7a1f2b);font-weight:800;padding:6px 10px;border-radius:14px;background:color-mix(in srgb,var(--bg) 14%,transparent)}
+:root[data-theme=sun] .ctile .cfront,:root[data-theme=sun] .bagsum span{border:2px solid #000}
+:root[data-theme=sun] .cicon{background:#fff;border:2px solid #000;color:#5e111c}
+:root[data-theme=sun] .toast.undo button{color:#ffb3bc}
 </style>
 
 <script src="leaflet.js"></script>
@@ -1492,19 +1538,87 @@ function renderCardFor(r){const saveCur=S.cur;S.cur=r.id;renderCard();S.cur=save
   document.querySelectorAll('tr[data-h]').forEach(t=>t.onclick=null);}
 
 /* ================= BAG / SETTINGS ================= */
+/* club type from its short name: driver / wood / hybrid / iron / wedge / putter */
+function clubKind(n){const k=String(n).trim().toLowerCase();
+  if(/^(dr|d|1w|driver)$/.test(k))return'driver';
+  if(/^(pt|p|putt|putter)$/.test(k))return'putter';
+  if(/^\d+\s*w$|wood/.test(k))return'wood';
+  if(/^\d+\s*h$|hy|rescue|ut/.test(k))return'hybrid';
+  if(/^[pgasl]w$|^\d{2}°?$|wedge/.test(k))return'wedge';
+  return'iron';}
+function clubName(n){const k=String(n).trim(),l=k.toLowerCase(),num=(k.match(/^\d+/)||[''])[0];
+  const W={pw:'Pitching wedge',gw:'Gap wedge',aw:'Approach wedge',sw:'Sand wedge',lw:'Lob wedge'};
+  if(W[l])return W[l];
+  if(/^\d{2}°?$/.test(l))return num+'° wedge';
+  switch(clubKind(k)){case'driver':return'Driver';case'putter':return'Putter';
+    case'wood':return num?num+' wood':k;case'hybrid':return num?num+' hybrid':k;
+    case'iron':return num&&/^\d+\s*i?$/.test(l)?num+' iron':k;}
+  return k;}
+/* side-on club heads, drawn in a 48 box, shaft up to the top right */
+function clubIcon(kind){
+  const shaft=(x1,y1)=>`<path d="M44 -2 L${x1} ${y1}" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" opacity=".55"/>`;
+  const H={
+    driver:`${shaft(33,18)}<path d="M33 16 C41 18 45 27 41 35 C37 43 20 46 9 42 C2 39 2 31 8 26 C15 21 25 17 33 16Z" fill="currentColor"/><path d="M9 40 C18 43 33 41 39 34" fill="none" stroke="var(--panel)" stroke-width="1.6" opacity=".5"/><ellipse cx="22" cy="27" rx="8" ry="3" fill="#fff" opacity=".22" transform="rotate(-14 22 27)"/>`,
+    wood:`${shaft(33,22)}<path d="M33 20 C39 22 42 29 39 35 C36 41 22 43 13 40 C7 38 7 32 11 28 C17 24 25 21 33 20Z" fill="currentColor"/><path d="M13 38 C21 41 32 39 37 34" fill="none" stroke="var(--panel)" stroke-width="1.5" opacity=".5"/><ellipse cx="23" cy="29" rx="6" ry="2.4" fill="#fff" opacity=".22" transform="rotate(-12 23 29)"/>`,
+    hybrid:`${shaft(32,24)}<path d="M32 22 C37 24 39 30 37 35 C35 40 24 41 16 39 C11 38 10 34 13 31 C18 27 25 23 32 22Z" fill="currentColor"/><path d="M16 37.5 C23 39.5 31 38.5 35 34.5" fill="none" stroke="var(--panel)" stroke-width="1.4" opacity=".5"/><ellipse cx="24" cy="30.5" rx="5" ry="2" fill="#fff" opacity=".22" transform="rotate(-14 24 30.5)"/>`,
+    iron:`${shaft(31,21)}<path d="M29 20 L34 22 L35 38 C35 41 33 43 30 43 L10 43 C6 43 5 39 8 36 L25 26 Z" fill="currentColor"/><g stroke="var(--panel)" stroke-width="1.3" opacity=".55" stroke-linecap="round"><path d="M14 38 H31"/><path d="M17 35 H31"/><path d="M20 32 H31"/></g>`,
+    wedge:`${shaft(31,17)}<path d="M29 16 L34 18 L35 38 C35 42 32 43 29 43 L12 43 C7 43 6 38 9 34 C15 27 21 21 29 16Z" fill="currentColor"/><g stroke="var(--panel)" stroke-width="1.3" opacity=".55" stroke-linecap="round"><path d="M14 38.5 H31"/><path d="M15.5 35 H31"/><path d="M18 31.5 H31"/><path d="M21 28 H31"/></g>`,
+    putter:`<path d="M38 -2 L31 31" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" opacity=".55"/><path d="M31 30 Q31 33 28 33" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" opacity=".55"/><rect x="6" y="32" width="34" height="10" rx="3" fill="currentColor"/><path d="M20 34 V40" stroke="var(--panel)" stroke-width="1.6" opacity=".6" stroke-linecap="round"/>`};
+  return`<svg viewBox="0 0 48 48" aria-hidden="true">${H[kind]||H.iron}</svg>`;}
+function toastUndo(m,undo){document.querySelectorAll('.toast.undo').forEach(t=>t.remove());
+  const t=document.createElement('div');t.className='toast undo';t.innerHTML=`<span></span><button>Undo</button>`;t.firstChild.textContent=m;
+  const tm=setTimeout(()=>t.remove(),5000);t.lastChild.onclick=()=>{clearTimeout(tm);t.remove();undo()};document.body.appendChild(t);}
 function renderBag(){
-  const ca=clubAverages();
+  const ca=clubAverages(),use=b=>ca[b.n]?.n>=3?ca[b.n].avg:b.d;
+  const on=S.bag.filter(b=>b.on),mx=Math.max(1,...S.bag.filter(b=>b.n!=='Pt').map(use));
+  const far=on.filter(b=>b.n!=='Pt').sort((a,b)=>use(b)-use(a))[0];
+  const tile=(b,i)=>{const k=clubKind(b.n),t=ca[b.n],nm=clubName(b.n);
+    const sub=k==='putter'?'For the green':t?`<em>Avg ${Math.round(t.avg)}</em> · ${t.n} shot${t.n>1?'s':''}`:(nm===b.n?'No shots yet':`${esc(b.n)} · no shots yet`);
+    return`<div class="ctile${b.on?'':' off'}" data-i="${i}">
+      <button class="cdel" data-x="${i}" tabindex="-1" aria-label="Delete ${esc(nm)}"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>Delete</span></button>
+      <div class="cfront">
+        <div class="cicon">${clubIcon(k)}</div>
+        <div class="cinfo"><b>${esc(nm)}</b><span class="sub">${sub}</span>${k==='putter'?'':`<div class="cbar"><i style="width:${Math.round(use(b)/mx*100)}%"></i></div>`}</div>
+        ${k==='putter'||b.n==='Pt'?'<span></span>':`<label class="cyd"><input type="number" inputmode="numeric" data-d="${i}" value="${b.d}" aria-label="${esc(nm)} carry in yards"><span>yd</span></label>`}
+        <label class="sw" title="In the bag"><input type="checkbox" data-on="${i}" ${b.on?'checked':''} aria-label="Carry the ${esc(nm)}"><i></i></label>
+      </div></div>`};
   $('#main').innerHTML=`<section class="view">
     <div class="vhead"><h1>Your bag</h1></div>
-    <p class="small muted" style="margin-top:-6px">Tick the clubs you carry and set a starting distance. Tracked averages take over after 3 shots.</p>
-    <div>${S.bag.map((b,i)=>`<div class="bagrow"><input type="checkbox" data-on="${i}" ${b.on?'checked':''} aria-label="Carry ${esc(b.n)}"><span><b>${esc(b.n)}</b>${ca[b.n]?` <span class="muted small">tracked ${Math.round(ca[b.n].avg)} yd (${ca[b.n].n})</span>`:''}</span>${b.n==='Pt'?'<span></span>':`<input type="number" inputmode="numeric" data-d="${i}" value="${b.d}" aria-label="${esc(b.n)} yards">`}</div>`).join('')}</div>
-    <div class="row" style="margin-top:10px"><input id="nc" placeholder="Add club (e.g. 3H)"><button class="btn" id="add">Add</button></div>
-    <p class="note">App settings, feature requests and backups are on the Settings tab.</p>
+    <div class="bagsum"><span><b>${on.length}</b>clubs in the bag</span><span><b>${far?Math.round(use(far))+' yd':'–'}</b>longest${far?' · '+esc(clubName(far.n)):''}</span></div>
+    <div class="bagl">${S.bag.map(tile).join('')}</div>
+    <div class="addc"><div class="cicon">+</div><input id="nc" placeholder="Add a club (e.g. 3H)" maxlength="5" enterkeyhint="done"><button class="btn pri" id="add">Add</button></div>
+    <p class="note">Swipe a club left to delete it. The switch keeps it out of your round without deleting it. Your set distance is used until a club has 3 tracked shots, then the average takes over.</p>
   </section>`;
-  document.querySelectorAll('[data-on]').forEach(x=>x.onchange=()=>{S.bag[+x.dataset.on].on=x.checked;save()});
-  document.querySelectorAll('[data-d]').forEach(x=>x.onchange=()=>{S.bag[+x.dataset.d].d=Math.max(0,+x.value||0);save()});
-  $('#add').onclick=()=>{const n=$('#nc').value.trim().slice(0,5);if(!n)return;S.bag.splice(S.bag.length-1,0,{n,d:100,on:true});save();renderBag()};
+  document.querySelectorAll('[data-on]').forEach(x=>x.onchange=()=>{S.bag[+x.dataset.on].on=x.checked;save();x.closest('.ctile').classList.toggle('off',!x.checked);
+    const n=S.bag.filter(b=>b.on).length;$('.bagsum b').textContent=n});
+  document.querySelectorAll('[data-d]').forEach(x=>x.onchange=()=>{S.bag[+x.dataset.d].d=Math.max(0,Math.min(400,Math.round(+x.value)||0));save();renderBag()});
+  const add=()=>{const n=$('#nc').value.trim().slice(0,5);if(!n)return;
+    if(S.bag.some(b=>b.n.toLowerCase()===n.toLowerCase())){toast(`${n} is already in your bag`);return}
+    const pt=S.bag.findIndex(b=>clubKind(b.n)==='putter');S.bag.splice(pt<0?S.bag.length:pt,0,{n,d:100,on:true});save();renderBag()};
+  $('#add').onclick=add;$('#nc').onkeydown=e=>{if(e.key==='Enter')add()};
+  bagSwipe();
 }
+function bagDelete(i){const tl=document.querySelector(`.ctile[data-i="${i}"]`),b=S.bag[i];if(!b)return;
+  const go=()=>{S.bag.splice(i,1);save();renderBag();
+    toastUndo(`${clubName(b.n)} deleted`,()=>{S.bag.splice(Math.min(i,S.bag.length),0,b);save();if(document.querySelector('.bagl'))renderBag()})};
+  if(!tl){go();return}
+  tl.style.height=tl.offsetHeight+'px';tl.querySelector('.cfront').style.transform='translateX(-110%)';
+  requestAnimationFrame(()=>{tl.classList.add('gone');tl.style.height='0px';tl.style.marginBottom='-10px'});setTimeout(go,240);}
+/* swipe a tile left to show Delete; a long swipe deletes straight away */
+function bagSwipe(){const W=96;let open=null;
+  const close=t=>{if(!t)return;t.querySelector('.cfront').style.transform='';setTimeout(()=>{if(open!==t)t.classList.remove('reveal')},260);if(open===t)open=null};
+  document.querySelectorAll('.ctile').forEach(t=>{const f=t.querySelector('.cfront');let x0,y0,dx,mode,base;
+    t.querySelector('.cdel').onclick=()=>bagDelete(+t.dataset.i);
+    f.addEventListener('pointerdown',e=>{if(e.target.closest('input,label,button'))return;if(open&&open!==t)close(open);
+      x0=e.clientX;y0=e.clientY;dx=0;mode=null;base=open===t?-W:0});
+    f.addEventListener('pointermove',e=>{if(x0==null)return;const mx=e.clientX-x0,my=e.clientY-y0;
+      if(!mode){if(Math.abs(mx)<8&&Math.abs(my)<8)return;mode=Math.abs(mx)>Math.abs(my)?'x':'y';if(mode==='x'){t.classList.add('drag','reveal');f.setPointerCapture(e.pointerId)}}
+      if(mode!=='x')return;dx=Math.min(0,base+mx);if(dx<-W)dx=-W+(dx+W)*.6;f.style.transform=`translateX(${dx}px)`});
+    const end=()=>{if(x0==null)return;x0=null;t.classList.remove('drag');if(mode!=='x'){if(open===t&&!mode)close(t);return}
+      if(dx<-t.offsetWidth*.55){bagDelete(+t.dataset.i);return}
+      if(dx<-W/2){f.style.transform=`translateX(${-W}px)`;open=t}else close(t)};
+    f.addEventListener('pointerup',end);f.addEventListener('pointercancel',end);
+  });}
 function renderSettings(){
   $('#main').innerHTML=`<section class="view">
     <div class="vhead"><h1>Settings</h1></div>
@@ -1527,7 +1641,7 @@ function renderSettings(){
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
     <div class="sec"><h2>About</h2><p class="small muted">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p></div>
-    <p class="note">Carry v1.22.0</p>
+    <p class="note">Carry v1.23.0</p>
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
