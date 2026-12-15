@@ -267,9 +267,7 @@ table.sc{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;f
 .sc td:first-child,.sc th:first-child{text-align:left}
 .sc tr.tot td{font-weight:800;border-bottom:2px solid var(--ink)}
 .sc tr[data-h]{cursor:pointer}
-.leaflet-pane.fog{filter:blur(9px)}
-:root:not([data-theme=dark]) .leaflet-pane.fog{filter:blur(9px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme]) .leaflet-pane.fog{filter:blur(9px)}}
+/* fog of war: crisp edge (no blur), the corridor itself is smoothed into soft curves */
 .hdots{font-style:normal;color:var(--acc2);font-size:18px;line-height:0;margin-left:3px;letter-spacing:-2px;vertical-align:-1px}
 .netl{display:grid;gap:2px;margin:4px 0 12px;padding:12px 14px;border-radius:14px;background:var(--panel)}
 .netl b{font-size:20px}.netl0{margin:0 0 10px}
@@ -1322,7 +1320,7 @@ function holeCorridor(h,g){
   P.forEach((p,i)=>{L.push([p[0]+N[i][0]*w(i),p[1]+N[i][1]*w(i)]);Rr.push([p[0]-N[i][0]*w(i),p[1]-N[i][1]*w(i)])});
   const cap=(c,nv,rad,dir)=>{const a0=Math.atan2(nv[1],nv[0]),out=[];for(let k=1;k<12;k++){const a=a0+dir*Math.PI*k/12;out.push([c[0]+Math.cos(a)*rad,c[1]+Math.sin(a)*rad])}return out};
   const ring=[...L,...cap(P[n-1],N[n-1],Re,-1),...Rr.reverse(),...cap(P[0],[-N[0][0],-N[0][1]],W,-1)];
-  return ring.map(ll);
+  return smooth(ring,true,4).map(ll); // soft, flowing curve
 }
 function drawFog(h,g,drawn){
   if(!h?.line||h.line.length<2)return;
