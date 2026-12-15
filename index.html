@@ -68,6 +68,14 @@ nav.tabs svg{width:22px;height:22px}
 <div id="app">
   <main id="main"></main>
   <svg id="arts" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <!-- the clear hole casts a soft shadow onto the fog around it, like the glass panels (drawFog sets offset and strength) -->
+    <filter id="fogShadow" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+      <feComponentTransfer in="SourceAlpha" result="hole"><feFuncA type="table" tableValues="1 0"/></feComponentTransfer>
+      <feGaussianBlur in="hole" stdDeviation="12" result="b"/><feOffset in="b" id="fsOff" dx="0" dy="8" result="o"/>
+      <feFlood id="fsCol" flood-color="#000" flood-opacity=".2"/><feComposite in2="o" operator="in" result="sh"/>
+      <feComposite in="sh" in2="SourceAlpha" operator="in" result="shOnFog"/>
+      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="shOnFog"/></feMerge>
+    </filter>
     <pattern id="a-rough" width="18" height="18" patternUnits="userSpaceOnUse"><rect width="18" height="18" fill="#4f8236"/><g fill="#457530"><circle cx="3" cy="4" r="1.3"/><circle cx="12" cy="8" r="1.1"/><circle cx="7" cy="14" r="1.2"/><circle cx="16" cy="16" r="1"/></g></pattern>
     <pattern id="a-fw" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="28" height="28" fill="#79b84c"/><rect width="14" height="28" fill="#84c456"/></pattern>
     <pattern id="a-tee" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="8" height="8" fill="#8ccd5c"/><rect width="4" height="8" fill="#97d667"/></pattern>
@@ -1327,7 +1335,12 @@ function drawFog(h,g,drawn){
   const o=h.line[0],d=.08,outer=[[o[0]-d,o[1]-d*1.4],[o[0]-d,o[1]+d*1.4],[o[0]+d,o[1]+d*1.4],[o[0]+d,o[1]-d*1.4]];
   const R=L.svg({padding:.6,pane:mapPane('fog',395)});
   map.getPane('fog').classList.add('fog');
-  L.polygon([outer,holeCorridor(h,g)],{renderer:R,interactive:false,stroke:false,fillColor:darkUI()?'#1b1d1c':'#eceeeb',fillOpacity:1}).addTo(map);
+  const f=L.polygon([outer,holeCorridor(h,g)],{renderer:R,interactive:false,stroke:false,fillColor:darkUI()?'#1b1d1c':'#eceeeb',fillOpacity:1}).addTo(map);
+  // shadow falls down the screen whichever way the map is turned
+  const t=-(ROT.a||0)*Math.PI/180,fo=document.getElementById('fsOff'),c=document.getElementById('fsCol');
+  if(fo){fo.setAttribute('dx',(-8*Math.sin(t)).toFixed(2));fo.setAttribute('dy',(8*Math.cos(t)).toFixed(2))}
+  if(c)c.setAttribute('flood-opacity',darkUI()?'.55':'.22');
+  f._path&&f._path.setAttribute('filter','url(#fogShadow)');
 }
 /* Chaikin corner cutting: rounds the drawn shapes' jagged OSM corners (drawing only; distances
    use the real outlines). Two passes; a closed ring wraps, an open line keeps its ends. */
