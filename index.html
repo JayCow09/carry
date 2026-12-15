@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.30.0">
+<html lang="en" data-version="v1.30.1">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -496,7 +496,13 @@ body.inround .toast{bottom:calc(190px + var(--safe-b))}
 .view.m-u{animation:m-u .36s var(--ease-out) both}
 .view.m-f{animation:m-fade .3s ease both}
 .m-st{animation:m-rise .46s var(--ease-out) both;animation-delay:calc(var(--i,0) * 40ms + 50ms)}
-.welcome.m-on .wl-bg{animation:m-fade 1s ease both}
+/* welcome background: a slow drift across the course (zoomed in a little so the edges never show),
+   and every ~20 s a different view of the course fades in over it with its own drift */
+@keyframes wl-a{from{scale:1.14;translate:-5% 2%}to{scale:1.2;translate:5% -2%}}
+@keyframes wl-b{from{scale:1.2;translate:5% -2%}to{scale:1.14;translate:-5% 2%}}
+@keyframes wl-c{from{scale:1.15;translate:-2% 6%}to{scale:1.2;translate:2% -6%}}
+@keyframes wl-d{from{scale:1.2;translate:2% -6%}to{scale:1.15;translate:-2% 6%}}
+.welcome .wl-bg.wl-pan{filter:blur(2px) saturate(1.15) brightness(1.04);will-change:transform,opacity;animation:var(--pan) 26s linear both,m-fade 2.8s ease both}
 /* round screen: a new hole slides its title in from the side you went, the map fades up, the score pops */
 .view.play.h-next .hbar .t{animation:m-r .36s var(--ease-out) both}
 .view.play.h-prev .hbar .t{animation:m-l .36s var(--ease-out) both}
@@ -987,9 +993,10 @@ const WL_STYLE={outline:'fill="url(#a-rough)"',range:'fill="url(#a-rough)"',roug
   path:'fill="none" stroke="#c9c4b4" stroke-width="3" opacity=".75"',tee:'fill="url(#a-tee)" stroke="#e9f7dc" stroke-width="1.2"',green:'fill="url(#a-green)" stroke="#d3f5b0" stroke-width="2"',
   water:'fill="url(#a-water)" stroke="#9fd0f5" stroke-width="1.5"',bunker:'fill="url(#a-sand)" stroke="#c8b27a" stroke-width="1.2"'};
 let wlPick=Math.floor(Math.random()*WL_ART.length);
+const WL_PANS=['wl-a','wl-c','wl-b','wl-d'];let wlStep=0,wlTimer=null;
 function welcomeArt(){
   const a=WL_ART[wlPick];
-  return`<svg class="wl-bg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect x="-400" y="-400" width="1190" height="1644" fill="url(#a-rough)"/>${
+  return`<svg class="wl-bg${RM()?'':' wl-pan'}" style="--pan:${WL_PANS[wlStep++%WL_PANS.length]}" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect x="-400" y="-400" width="1190" height="1644" fill="url(#a-rough)"/>${
     Object.keys(WL_STYLE).map(k=>(a[k]||[]).map(d=>`<path fill-rule="evenodd" d="${d}" ${WL_STYLE[k]}/>`).join('')).join('')}</svg>`;
 }
 function renderWelcome(){
@@ -1007,6 +1014,21 @@ function renderWelcome(){
       ${saving?`<p class="wl-note">Saving ${saving} course${saving>1?'s':''} for offline in the background.</p>`:''}</div>
   </section>`;
   $('#start').onclick=()=>playStep('find');
+  wlCycle();
+}
+/* every 21 s the next course view fades in over the current one (the pan runs 26 s, so it's still
+   moving underneath while the new one fades up); stops by itself once the welcome screen is gone */
+function wlCycle(){
+  clearTimeout(wlTimer);if(RM()||WL_ART.length<2)return;
+  wlTimer=setTimeout(()=>{
+    const w=$('.welcome');if(!w)return;
+    if(document.hidden)return wlCycle();      // phone locked or app in background: try again later
+    wlPick=(wlPick+1)%WL_ART.length;
+    const t=document.createElement('template');t.innerHTML=welcomeArt();
+    const olds=w.querySelectorAll('.wl-bg');olds[olds.length-1].after(t.content.firstChild);
+    setTimeout(()=>olds.forEach(o=>o.remove()),3000);
+    wlCycle();
+  },21000);
 }
 function renderFind(){
   $('#main').innerHTML=`<section class="view pflow find">
@@ -2272,7 +2294,7 @@ function renderSettings(){
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
     <div class="sec"><h2>About</h2><p class="small muted">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p></div>
-    <p class="note">Carry v1.30.0</p>
+    <p class="note">Carry v1.30.1</p>
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
