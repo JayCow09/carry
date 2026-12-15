@@ -1,6 +1,6 @@
-const SHELL='carry-shell-v2',RUN='carry-run-v1';
+const SHELL='carry-shell-v3',RUN='carry-run-v1';
 const FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','leaflet.js','leaflet.css'];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(SHELL).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
+self.addEventListener('install',e=>{e.waitUntil(caches.open(SHELL).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>![SHELL,RUN].includes(k)).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
   const u=new URL(e.request.url);
@@ -8,7 +8,8 @@ self.addEventListener('fetch',e=>{
   // app files: network first so updates land, cache when offline
   if(u.origin===location.origin){
     // network first, but on weak course signal fall back to the cached copy after 3 s
-    const net=fetch(e.request).then(r=>{if(r.ok){const c=r.clone();caches.open(SHELL).then(x=>x.put(e.request,c))}return r});
+    // cache:'no-cache' skips the browser's 10-minute HTTP cache (cheap ETag check), so a new build shows up on the next open
+    const net=fetch(e.request,{cache:'no-cache'}).then(r=>{if(r.ok){const c=r.clone();caches.open(SHELL).then(x=>x.put(e.request,c))}return r});
     const cached=()=>caches.match(e.request,{ignoreSearch:true});
     e.respondWith(new Promise(res=>{
       let done=false;const ok=v=>{if(!done&&v){done=true;res(v)}};
