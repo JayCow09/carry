@@ -200,7 +200,10 @@ body.focus nav.tabs{display:none}
 .yd .r span{color:var(--mute);font-weight:600;font-size:13px;align-self:center}
 .yd .mid{font-family:"Public Sans",system-ui,sans-serif;font-weight:800;font-size:54px;line-height:1;letter-spacing:-2px;font-variant-numeric:tabular-nums;margin:2px 0}
 .yd .rec{font-size:13px;color:var(--acc2);font-weight:700}
-.gps{position:absolute;top:10px;right:10px;z-index:500;display:grid;gap:6px;justify-items:end;max-width:calc(100% - 164px)}
+.rcol{position:absolute;top:10px;right:10px;z-index:500;display:grid;gap:6px;justify-items:end;max-width:calc(100% - 164px);pointer-events:none!important}
+.rcol>*{pointer-events:auto}
+.gps{display:grid;gap:6px;justify-items:end}
+.gps:empty{display:none}
 .gps .chip{text-align:right}
 .chip{background:color-mix(in srgb,var(--bg) 94%,transparent);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;box-shadow:0 1px 6px rgba(0,0,0,.2)}
 .chip.warn{color:var(--warn)}
@@ -209,7 +212,7 @@ body.focus nav.tabs{display:none}
 .haz .chip{flex:none;font-variant-numeric:tabular-nums}
 .haz .chip i{font-style:normal;color:var(--mute);font-weight:600}
 .lastshot{position:absolute;left:10px;bottom:44px;z-index:500}
-.mstyle{position:absolute;right:10px;bottom:44px;z-index:500;display:flex;align-items:center;gap:6px;border:0;color:var(--ink);font:700 13px "Public Sans",system-ui,sans-serif}
+.mstyle{display:flex;align-items:center;gap:6px;border:0;color:var(--ink);font:700 13px "Public Sans",system-ui,sans-serif}
 .mstyle svg{width:16px;height:16px}
 #map.drawn{background:#3d6631 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Cg fill='%23375d2c'%3E%3Ccircle cx='4' cy='5' r='2.2'/%3E%3Ccircle cx='15' cy='12' r='2.6'/%3E%3Ccircle cx='7' cy='17' r='1.8'/%3E%3C/g%3E%3C/svg%3E")}
 .tgt{background:none;border:0}
@@ -1117,10 +1120,9 @@ function renderHole(){
       <button id="next" aria-label="Next hole">›</button><button id="topar" aria-label="Score to par, open scorecard">${toParText(r)}</button></header>
     <div class="ovl">
       <div class="yd" id="yd"></div>
-      <div class="gps" id="gps"></div>
+      <div class="rcol"><div class="gps" id="gps"></div><button class="chip mstyle hide" id="mstyle"></button></div>
       <div class="lastshot hide" id="ls"><span class="chip" id="lsv"></span></div>
       <div class="haz" id="haz"></div>
-      <button class="chip mstyle hide" id="mstyle"></button>
     </div>
     <div class="ctrl">
       <div class="fw ${rh.par>=4&&rh.shots.length?'':'hide'}" id="fw"><span>Fairway</span>${['L','Hit','R'].map(v=>`<button data-fw="${v}" aria-pressed="${rh.fw===v}">${v==='L'?'← Left':v==='R'?'Right →':'Hit'}</button>`).join('')}</div>
