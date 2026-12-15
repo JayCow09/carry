@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.26.1">
+<html lang="en" data-version="v1.26.2">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -1146,9 +1146,9 @@ function renderHole(){
   // Tap: mark the shot where you stand. Hold: count a stroke without a spot (replaces the old + Stroke button).
   const mk=$('#mark');let hold=null,held=false;
   const endHold=()=>{clearTimeout(hold);hold=null;mk.classList.remove('holding')};
-  /* standing on the green (live GPS, not preview): any new stroke is a putt. The first putt's
+  /* on the green (GPS, or the preview dot): any new stroke is a putt. The first putt's
      spot is where the approach ended. The Putts − + stays for corrections. */
-  const puttHere=h=>{const P=puttMode()&&me;if(!P)return false;
+  const puttHere=h=>{const P=puttMode()&&playerPos();if(!P)return false;
     if(!h.putts&&!h.on)h.on=[+P[0].toFixed(6),+P[1].toFixed(6)];
     h.putts++;save();refreshCtrl();drawShots();toast(`Putt ${h.putts}`);return true};
   mk.addEventListener('pointerdown',()=>{held=false;mk.classList.add('holding');hold=setTimeout(()=>{held=true;endHold();navigator.vibrate&&navigator.vibrate(30);if(puttHere(rh))return;rh.shots.push({club:null,pos:null});save();refreshCtrl();toast('Stroke added')},500)});
@@ -1514,8 +1514,8 @@ function screenPt(ll){
   const cp=map.latLngToContainerPoint(ll);if(!ROT.a)return cp;
   const w=ROT.el.parentElement,D=ROT.el.offsetWidth;return turn(cp.x-D/2,cp.y-D/2).add([w.clientWidth/2,w.clientHeight/2]);
 }
-// on the green with live GPS: Mark shot counts putts (the putting view is on)
-const puttMode=()=>!preview&&!!me&&PV.on;
+// you (GPS, or the preview dot) are on the green: Mark shot counts putts (the putting view is on)
+const puttMode=()=>!!playerPos()&&PV.on;
 // putting view on/off; returns true when it changed
 function puttView(P,g){
   const on=onGreenNow(P,g,PV.on);
@@ -1531,10 +1531,13 @@ function clubSheet(rh){
   const dist=P&&g.center?yd(P,g.center):null,rec=recClub(dist);
   const avgs=clubAverages();
   sheet(`<h3>Shot ${rh.shots.length+1} · which club?</h3>
-    <div class="clubs">${S.bag.filter(b=>b.on&&b.n!=='Pt').map(b=>`<button data-c="${esc(b.n)}" class="${b.n===rec?'rec':''}">${esc(b.n)}<small>${Math.round(clubYd(b,avgs))}</small></button>`).join('')}</div>
-    <p class="small muted" style="margin-top:10px">${P?'Marks this spot as where the shot was hit from. Mark the next shot where the ball lands to measure it.':'No position yet, so the shot is counted without a location.'}</p>`,el=>el.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{
+    <div class="clubs">${S.bag.filter(b=>b.on&&b.n!=='Pt').map(b=>`<button data-c="${esc(b.n)}" class="${b.n===rec?'rec':''}">${esc(b.n)}<small>${Math.round(clubYd(b,avgs))}</small></button>`).join('')}<button data-putt="1">Putt<small>+1</small></button></div>
+    <p class="small muted" style="margin-top:10px">${P?'Marks this spot as where the shot was hit from. Mark the next shot where the ball lands to measure it.':'No position yet, so the shot is counted without a location.'}</p>`,el=>{el.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{
       rh.shots.push({club:b.dataset.c,pos:P?[+P[0].toFixed(6),+P[1].toFixed(6)]:null,t:Date.now()});save();el.remove();refreshCtrl();drawShots();update();
-    }));
+    });
+    el.querySelector('[data-putt]').onclick=()=>{ // a putt from off the green (fringe), or when the green isn't found
+      if(!rh.putts&&!rh.on&&P)rh.on=[+P[0].toFixed(6),+P[1].toFixed(6)];
+      rh.putts++;save();el.remove();refreshCtrl();drawShots();update();toast(`Putt ${rh.putts}`)}});
 }
 
 /* ================= stats engine ================= */
@@ -1819,7 +1822,7 @@ function renderSettings(){
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
     <div class="sec"><h2>About</h2><p class="small muted">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p></div>
-    <p class="note">Carry v1.26.1</p>
+    <p class="note">Carry v1.26.2</p>
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
