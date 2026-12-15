@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.27.1">
+<html lang="en" data-version="v1.28.0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -68,6 +68,14 @@ nav.tabs svg{width:22px;height:22px}
 <div id="app">
   <main id="main"></main>
   <svg id="arts" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <!-- the clear hole casts a soft shadow onto the fog around it, like the glass panels (drawFog sets offset and strength) -->
+    <filter id="fogShadow" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+      <feComponentTransfer in="SourceAlpha" result="hole"><feFuncA type="table" tableValues="1 0"/></feComponentTransfer>
+      <feGaussianBlur in="hole" stdDeviation="12" result="b"/><feOffset in="b" id="fsOff" dx="0" dy="8" result="o"/>
+      <feFlood id="fsCol" flood-color="#000" flood-opacity=".2"/><feComposite in2="o" operator="in" result="sh"/>
+      <feComposite in="sh" in2="SourceAlpha" operator="in" result="shOnFog"/>
+      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="shOnFog"/></feMerge>
+    </filter>
     <pattern id="a-rough" width="18" height="18" patternUnits="userSpaceOnUse"><rect width="18" height="18" fill="#4f8236"/><g fill="#457530"><circle cx="3" cy="4" r="1.3"/><circle cx="12" cy="8" r="1.1"/><circle cx="7" cy="14" r="1.2"/><circle cx="16" cy="16" r="1"/></g></pattern>
     <pattern id="a-fw" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="28" height="28" fill="#79b84c"/><rect width="14" height="28" fill="#84c456"/></pattern>
     <pattern id="a-tee" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="8" height="8" fill="#8ccd5c"/><rect width="4" height="8" fill="#97d667"/></pattern>
@@ -215,7 +223,8 @@ body.focus nav.tabs{display:none}
 .mstyle{display:flex;align-items:center;gap:6px;border:0;color:var(--ink);font:700 13px "Public Sans",system-ui,sans-serif}
 .mstyle svg,.recenter svg{width:16px;height:16px}
 .recenter{display:flex;align-items:center;gap:6px;border:0;color:var(--ink);font:700 13px "Public Sans",system-ui,sans-serif}
-#map.drawn{background:light-dark(#eceeeb,#1b1d1c)}
+/* drawn map: rough everywhere (same as the a-rough pattern), so edge holes never show bare background; the fog covers the rest */
+#map.drawn{background:#4f8236 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cg fill='%23457530'%3E%3Ccircle cx='3' cy='4' r='1.3'/%3E%3Ccircle cx='12' cy='8' r='1.1'/%3E%3Ccircle cx='7' cy='14' r='1.2'/%3E%3Ccircle cx='16' cy='16' r='1'/%3E%3C/g%3E%3C/svg%3E")}
 .tgt{background:none;border:0}
 .tgt div{background:var(--bg);color:var(--ink);font:800 14px "Public Sans",system-ui,sans-serif;padding:3px 7px;border-radius:8px;white-space:nowrap;box-shadow:0 1px 6px rgba(0,0,0,.35);transform:translate(-50%,-130%);display:inline-block}
 .ctrl{padding:8px 10px calc(8px + var(--safe-b));display:grid;gap:8px;background:var(--bg);border-top:1px solid var(--line)}
@@ -266,9 +275,12 @@ table.sc{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;f
 .sc td:first-child,.sc th:first-child{text-align:left}
 .sc tr.tot td{font-weight:800;border-bottom:2px solid var(--ink)}
 .sc tr[data-h]{cursor:pointer}
-.leaflet-pane.fog{filter:blur(9px)}
-:root:not([data-theme=dark]) .leaflet-pane.fog{filter:blur(6px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme]) .leaflet-pane.fog{filter:blur(9px)}}
+/* fog of war: crisp edge (no blur), the corridor itself is smoothed into soft curves */
+.cmh{grid-template-columns:44px 1fr 44px}
+.hnum{display:grid;place-items:center}.hnum b{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#fff;color:#14301f;font:800 14px/1 var(--sysd,system-ui);box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.hnum.on b{background:var(--acc);color:#fff;transform:scale(1.15)}
+.chouse span{display:inline-flex;align-items:center;gap:5px;transform:translate(-50%,-50%);white-space:nowrap;padding:5px 10px;border-radius:14px;background:#fff;color:#14301f;font:700 12px system-ui;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.chouse svg{width:15px;height:15px}
 .hdots{font-style:normal;color:var(--acc2);font-size:18px;line-height:0;margin-left:3px;letter-spacing:-2px;vertical-align:-1px}
 .netl{display:grid;gap:2px;margin:4px 0 12px;padding:12px 14px;border-radius:14px;background:var(--panel)}
 .netl b{font-size:20px}.netl0{margin:0 0 10px}
@@ -478,7 +490,7 @@ function load(){
   // the drawn map came (fmt 5) they lack the fairway/rough outlines the drawn map needs; before fmt 6,
   // water cut at the map box edge was closed with a straight line into giant false lakes: refresh them quietly
   for(const c of Object.values(S.courses)){
-    if(c.fmt>=6||c.id[0]==='x'||!c.holes?.length)continue;
+    if(c.fmt>=7||c.id[0]==='x'||!c.holes?.length)continue;
     if(!S.queue.some(q=>q.id===c.id))S.queue.push({id:c.id,name:c.name,pos:c.pos,bb:c.bb||null,tries:0,next:0,refresh:true});
   }
 }
@@ -619,10 +631,11 @@ function osmToOverpass(els){
   const nodes=new Map(),ways=new Map(),seen=new Set(),out=[];
   els.forEach(e=>{if(e.type==='node')nodes.set(e.id,e);else if(e.type==='way')ways.set(e.id,e)});
   const geom=w=>w.nodes.map(id=>nodes.get(id)).map(n=>n?{lat:n.lat,lon:n.lon}:null);
-  const want=t=>t&&(t.golf||t.natural==='water'||t.waterway==='riverbank'||t.leisure==='golf_course');
+  const want=t=>t&&(t.golf||t.natural==='water'||t.waterway==='riverbank'||t.leisure==='golf_course'||t.building==='clubhouse'||t.amenity==='clubhouse');
   els.forEach(e=>{
     const k=e.type+e.id;if(seen.has(k)||!want(e.tags))return;seen.add(k);
     if(e.type==='way'){const g=geom(e);if(g.filter(Boolean).length>1)out.push({type:'way',id:e.id,tags:e.tags,geometry:g})}
+    else if(e.type==='node')out.push({type:'node',id:e.id,tags:e.tags,lat:e.lat,lon:e.lon});
     else if(e.type==='relation')out.push({type:'relation',id:e.id,tags:e.tags,members:(e.members||[]).filter(m=>m.type==='way'&&ways.has(m.ref)).map(m=>({type:'way',ref:m.ref,role:m.role,geometry:geom(ways.get(m.ref))}))});
   });
   return out;
@@ -677,16 +690,19 @@ function courseBox(c){
 async function loadCourse(c,opts){
   if(c.id[0]==='x')return{...c,holes:[],loaded:Date.now()};
   const bb=courseBox(c).join(','),self=c.id[0]==='w'?`way(${c.id.slice(1)})`:c.id[0]==='r'?`rel(${c.id.slice(1)})`:null;
-  const fromOverpass=async signal=>nonEmpty((await overpass(`[out:json][timeout:25];${self?`${self};out geom;`:''}(way["golf"](${bb});way["natural"="water"](${bb});rel["natural"="water"](${bb}););out geom(${bb});`,{signal})).elements);
+  const fromOverpass=async signal=>nonEmpty((await overpass(`[out:json][timeout:25];${self?`${self};out geom;`:''}(way["golf"](${bb});node["golf"="clubhouse"](${bb});way["building"="clubhouse"](${bb});way["natural"="water"](${bb});rel["natural"="water"](${bb}););out geom(${bb});`,{signal})).elements);
   const fromOsm=async signal=>osmToOverpass(await osmApiElements(courseBox(c),signal));
   const els=await firstOf([[0,fromOverpass],[5000,fromOsm]],opts);
   return buildCourse(c,els);
 }
 function buildCourse(c,els){
   const ring=g=>g.map(p=>[p.lat,p.lon]);
-  const holes=[],greens=[],tees=[],haz=[],outline=[],art={};let tagged=0;
+  const holes=[],greens=[],tees=[],haz=[],outline=[],art={};let tagged=0,club=null;
   for(const e of els){
     const t=e.tags||{};
+    // the clubhouse: a point for the course map (v1.27.2, fmt 7)
+    if(t.golf==='clubhouse'||t.building==='clubhouse'||t.amenity==='clubhouse'){
+      const g=e.type==='node'?[[e.lat,e.lon]]:(e.geometry||[]).filter(Boolean).map(p=>[p.lat,p.lon]);if(g.length&&!club)club=centroid(g);continue}
     if(t.leisure==='golf_course'){if(+t.holes>0)tagged=+t.holes;if(e.type==='way'&&e.geometry)outline.push(...joinRings(pieces(e.geometry)).filter(closed));else outline.push(...joinRings((e.members||[]).filter(m=>m.role==='outer'&&m.geometry?.length>1).flatMap(m=>pieces(m.geometry))).filter(closed));continue}
     // what a feature is comes from its tags; v1.4-1.10 treated every relation as water, which
     // turned multipolygon fairways (sent by the OSM API backup) into water hazards
@@ -743,7 +759,7 @@ function buildCourse(c,els){
   // how many holes the course has: OSM's holes tag on the course, else the highest hole number
   const nHoles=tagged||(max>9?18:max>0?9:null);
   if(outline.length)art.outline=outline.map(o=>thin(o,1.5));
-  return{id:c.id,name:c.name,pos:c.pos,bb:c.bb||null,holes:slots,nHoles,art,rating:null,slope:null,loaded:Date.now(),fmt:6};
+  return{id:c.id,name:c.name,pos:c.pos,bb:c.bb||null,holes:slots,nHoles,art,clubhouse:club,rating:null,slope:null,loaded:Date.now(),fmt:7};
 }
 const mappedN=c=>(c?.holes||[]).filter(h=>h&&h.line).length;
 /* hole number -> [main line, second route if the number is mapped twice] */
@@ -1247,6 +1263,7 @@ function roundMenu(){
   const tot=r.holes.reduce((s,h)=>s+holeScore(h),0),pl=r.holes.filter(played).length;
   sheet(`<h3>${esc(r.course)}</h3><p class="small muted" style="margin:-6px 0 12px">Hole ${r.hole+1} · ${pl?`${tot} through ${pl} (${toParText(r)})`:'no scores yet'}</p>
     <div class="rmenu">
+      <button class="item" id="mmap"><span>Map <small>· whole course</small></span><span>›</span></button>
       <button class="item" data-go="card"><span>Scorecard</span><span>›</span></button>
       <button class="item" data-go="stats"><span>Stats</span><span>›</span></button>
       <button class="item" data-go="bag"><span>Bag <small>· club distances</small></span><span>›</span></button>
@@ -1255,7 +1272,31 @@ function roundMenu(){
     </div>`,el=>{
       el.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{el.remove();go(b.dataset.go)});
       el.querySelector('#mfin').onclick=()=>{el.remove();askFinish(r)};
+      el.querySelector('#mmap').onclick=()=>{el.remove();renderCourseMap()};
     });
+}
+/* the whole course: every hole numbered (tap one to go there), the clubhouse if OSM has it */
+function renderCourseMap(){
+  const r=cur(),c=courseOf(r);if(!r||!c)return;
+  destroyMap();setRotation(0);
+  $('#main').innerHTML=`<section class="view play cmapv">
+    <div class="mapwrap"><div id="map"></div></div>
+    <header class="hbar cmh"><button id="cmback" aria-label="Back to the hole">‹</button><div class="t"><h2>${esc(c.name)}</h2><span>Tap a hole to go there</span></div><span></span></header>
+  </section>`;
+  map=L.map('map',{zoomControl:false,attributionControl:false,maxZoom:19,zoomSnap:.25});
+  const drawn=mapStyle(c)==='drawn';$('#map').classList.toggle('drawn',drawn);
+  if(drawn)drawCourse(c);else L.tileLayer(TILE,{maxZoom:20,maxNativeZoom:19}).addTo(map);
+  const pts=[];
+  c.holes.forEach((h,i)=>{if(!h?.line)return;pts.push(...h.line);
+    const on=i===r.hole,mid=h.line[Math.floor(h.line.length/2)]||h.tee;
+    L.polyline(h.line,{color:'#fff',weight:on?3:2,opacity:on?.95:.6,dashArray:on?null:'4 6',interactive:false}).addTo(map);
+    L.marker(h.tee,{icon:L.divIcon({className:'hnum'+(on?' on':''),html:`<b>${i+1}</b>`,iconSize:[30,30]})}).addTo(map).on('click',()=>{r.hole=i;save();renderPlay()});
+  });
+  if(c.clubhouse){pts.push(c.clubhouse);L.marker(c.clubhouse,{interactive:false,icon:L.divIcon({className:'chouse',html:`<span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9H3z"/><path d="M10 20v-5h4v5"/></svg>Clubhouse</span>`,iconSize:[0,0]})}).addTo(map)}
+  const P=playerPos();if(P&&!preview)L.circleMarker(P,{radius:8,color:'#fff',weight:3,fillColor:'#2b7cff',fillOpacity:1}).addTo(map);
+  const hb=$('.hbar').getBoundingClientRect();
+  if(pts.length)map.fitBounds(L.latLngBounds(pts).pad(.06),{paddingTopLeft:[10,hb.bottom+6],paddingBottomRight:[10,20],animate:false});else map.setView(c.pos,16);
+  $('#cmback').onclick=()=>renderPlay();
 }
 /* tab bar during a round: hidden everywhere; off the round screen a bar leads back to it */
 function syncChrome(){
@@ -1313,22 +1354,27 @@ function holeCorridor(h,g){
   const pts=[...h.line];if(g.center&&hav(pts[pts.length-1],g.center)>10)pts.push(g.center);
   const o=pts[0],kx=Math.cos(o[0]*RAD)*111320,ky=110540;
   const xy=p=>[(p[1]-o[1])*kx,(p[0]-o[0])*ky],ll=q=>[o[0]+q[1]/ky,o[1]+q[0]/kx];
-  const P=pts.map(xy),n=P.length,W=38;
-  const gr=g.poly?Math.max(...g.poly.map(q=>hav(q,g.center||pts[n-1]))):18,Re=Math.max(W,gr+14);
+  const P=pts.map(xy),n=P.length,W=55;
+  const gr=g.poly?Math.max(...g.poly.map(q=>hav(q,g.center||pts[n-1]))):18,Re=Math.max(W,gr+30);
   const nrm=(a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;return[-dy/l,dx/l]};
   const N=P.map((p,i)=>{const a=i>0?nrm(P[i-1],p):null,b=i<n-1?nrm(p,P[i+1]):null,v=a&&b?[a[0]+b[0],a[1]+b[1]]:(a||b),l=Math.hypot(...v)||1;return[v[0]/l,v[1]/l]});
   const w=i=>i===n-1?Re:W,L=[],Rr=[];
   P.forEach((p,i)=>{L.push([p[0]+N[i][0]*w(i),p[1]+N[i][1]*w(i)]);Rr.push([p[0]-N[i][0]*w(i),p[1]-N[i][1]*w(i)])});
   const cap=(c,nv,rad,dir)=>{const a0=Math.atan2(nv[1],nv[0]),out=[];for(let k=1;k<12;k++){const a=a0+dir*Math.PI*k/12;out.push([c[0]+Math.cos(a)*rad,c[1]+Math.sin(a)*rad])}return out};
   const ring=[...L,...cap(P[n-1],N[n-1],Re,-1),...Rr.reverse(),...cap(P[0],[-N[0][0],-N[0][1]],W,-1)];
-  return ring.map(ll);
+  return smooth(ring,true,4).map(ll); // soft, flowing curve
 }
 function drawFog(h,g,drawn){
   if(!h?.line||h.line.length<2)return;
   const o=h.line[0],d=.08,outer=[[o[0]-d,o[1]-d*1.4],[o[0]-d,o[1]+d*1.4],[o[0]+d,o[1]+d*1.4],[o[0]+d,o[1]-d*1.4]];
   const R=L.svg({padding:.6,pane:mapPane('fog',395)});
   map.getPane('fog').classList.add('fog');
-  L.polygon([outer,holeCorridor(h,g)],{renderer:R,interactive:false,stroke:false,...(darkUI()?{fillColor:'#0c0d0c',fillOpacity:drawn?.5:.45}:{fillColor:'#f3f4f2',fillOpacity:drawn?.32:.28})}).addTo(map);
+  const f=L.polygon([outer,holeCorridor(h,g)],{renderer:R,interactive:false,stroke:false,fillColor:darkUI()?'#1b1d1c':'#eceeeb',fillOpacity:1}).addTo(map);
+  // shadow falls down the screen whichever way the map is turned
+  const t=-(ROT.a||0)*Math.PI/180,fo=document.getElementById('fsOff'),c=document.getElementById('fsCol');
+  if(fo){fo.setAttribute('dx',(-8*Math.sin(t)).toFixed(2));fo.setAttribute('dy',(8*Math.cos(t)).toFixed(2))}
+  if(c)c.setAttribute('flood-opacity',darkUI()?'.55':'.22');
+  f._path&&f._path.setAttribute('filter','url(#fogShadow)');
 }
 /* Chaikin corner cutting: rounds the drawn shapes' jagged OSM corners (drawing only; distances
    use the real outlines). Two passes; a closed ring wraps, an open line keeps its ends. */
@@ -1450,7 +1496,7 @@ function clubArcs(P,aim,dist){
 }
 function onGPS(err){if(tab==='play'&&map)update(err)}
 function update(err){
-  if(!map)return;
+  if(!map||document.querySelector(".cmapv"))return; // not while the whole-course map is open
   const r=cur(),c=courseOf(r),h=c.holes[r.hole],rh=r.holes.find(x=>x.n===r.hole+1);
   const g=greenOf(r.hole);
   // preview only while you're away from the course; live GPS as soon as you're there
@@ -1969,7 +2015,7 @@ function renderSettings(){
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
     <div class="sec"><h2>About</h2><p class="small muted">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p></div>
-    <p class="note">Carry v1.27.1</p>
+    <p class="note">Carry v1.28.0</p>
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
