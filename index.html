@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.27.0">
+<html lang="en" data-version="v1.27.1">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -188,7 +188,7 @@ body.focus nav.tabs{display:none}
 .rmenu .item{font-weight:700}
 .rmenu .item small{font-weight:600;color:var(--mute)}
 .mapwrap{position:relative;min-height:0;overflow:hidden}
-#map{position:absolute;inset:0;background:#2a3a2a}
+#map{position:absolute;inset:0;background:light-dark(#c3c6c2,#3a3d3b)}
 #map.rot{inset:auto;transform:rotate(var(--rot));transform-origin:50% 50%}
 #map.rot .tgt div{transform-origin:0 0;transform:rotate(var(--unrot)) translate(-50%,-130%)}
 .arcl div{transform:translate(6px,-50%);font-size:12px;font-weight:700;padding:2px 7px;opacity:.88}
@@ -213,8 +213,9 @@ body.focus nav.tabs{display:none}
 .haz .chip i{font-style:normal;color:var(--mute);font-weight:600}
 .lastshot{position:absolute;left:10px;bottom:44px;z-index:500}
 .mstyle{display:flex;align-items:center;gap:6px;border:0;color:var(--ink);font:700 13px "Public Sans",system-ui,sans-serif}
-.mstyle svg{width:16px;height:16px}
-#map.drawn{background:#3d6631 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Cg fill='%23375d2c'%3E%3Ccircle cx='4' cy='5' r='2.2'/%3E%3Ccircle cx='15' cy='12' r='2.6'/%3E%3Ccircle cx='7' cy='17' r='1.8'/%3E%3C/g%3E%3C/svg%3E")}
+.mstyle svg,.recenter svg{width:16px;height:16px}
+.recenter{display:flex;align-items:center;gap:6px;border:0;color:var(--ink);font:700 13px "Public Sans",system-ui,sans-serif}
+#map.drawn{background:light-dark(#c3c6c2,#3a3d3b)}
 .tgt{background:none;border:0}
 .tgt div{background:var(--bg);color:var(--ink);font:800 14px "Public Sans",system-ui,sans-serif;padding:3px 7px;border-radius:8px;white-space:nowrap;box-shadow:0 1px 6px rgba(0,0,0,.35);transform:translate(-50%,-130%);display:inline-block}
 .ctrl{padding:8px 10px calc(8px + var(--safe-b));display:grid;gap:8px;background:var(--bg);border-top:1px solid var(--line)}
@@ -1139,7 +1140,7 @@ function renderHole(){
       <button id="next" aria-label="Next hole">›</button><button id="topar" aria-label="Score to par, open scorecard">${toParText(r)}</button></header>
     <div class="ovl">
       <div class="yd" id="yd"></div>
-      <div class="rcol"><div class="gps" id="gps"></div><button class="chip mstyle hide" id="mstyle"></button></div>
+      <div class="rcol"><div class="gps" id="gps"></div><button class="chip mstyle hide" id="mstyle"></button><button class="chip recenter hide" id="recenter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Recenter</button></div>
       <div class="lastshot hide" id="ls"><span class="chip" id="lsv"></span></div>
       <div class="haz" id="haz"></div>
     </div>
@@ -1266,6 +1267,7 @@ function buildMap(){
   setRotation(holeUp()?holeAngle(h,greenOf(r.hole)):0);
   map=L.map('map',{zoomControl:false,attributionControl:false,maxZoom:20,zoomSnap:.25,zoomDelta:.5,wheelPxPerZoomLevel:120,tap:true});
   if(ROT.a)map.mouseEventToContainerPoint=rotPoint;
+  watchRecenter();
   const drawn=mapStyle(c)==='drawn';
   $('#map').classList.toggle('drawn',drawn);
   if(drawn)drawCourse(c);
@@ -1322,7 +1324,7 @@ function drawFog(h,g,drawn){
   const o=h.line[0],d=.08,outer=[[o[0]-d,o[1]-d*1.4],[o[0]-d,o[1]+d*1.4],[o[0]+d,o[1]+d*1.4],[o[0]+d,o[1]-d*1.4]];
   const R=L.svg({padding:.6,pane:mapPane('fog',395)});
   map.getPane('fog').classList.add('fog');
-  L.polygon([outer,holeCorridor(h,g)],{renderer:R,interactive:false,stroke:false,fillColor:drawn?'#0d1f12':'#000',fillOpacity:drawn?.42:.38}).addTo(map);
+  L.polygon([outer,holeCorridor(h,g)],{renderer:R,interactive:false,stroke:false,fillColor:'#1d201e',fillOpacity:drawn?.34:.38}).addTo(map);
 }
 function drawCourse(c){
   const a=c.art,R=L.svg({padding:.6,pane:mapPane('art',390)}),P=(k,o)=>(a[k]||[]).forEach(p=>L.polygon(p,{renderer:R,interactive:false,...o}).addTo(map));
@@ -1570,6 +1572,7 @@ function autoNote(msg,undo){
 }
 function fitHole(){
   if(!map)return;const r=cur(),c=courseOf(r),h=c.holes[r.hole],g=greenOf(r.hole);
+  map.setMinZoom(0);
   // keep the hole clear of the floating header and controls; no zoom animation (a hole switch can remove the map mid-animation)
   // Safe area: below the header, above the lowest row of chips; then, if you or the flag still sit
   // under the yardage box or a chip, push that edge in and fit again.
@@ -1590,6 +1593,19 @@ function fitHole(){
         if((b.t+b.b)/2<H/2){if(b.b+M+10>top){top=b.b+M+10;moved=true}}else if(H-b.t+M+10>bot){bot=H-b.t+M+10;moved=true}}}
     if(!moved||top+bot>H-80)break;fit();
   }
+  // you can zoom out a little past the hole, not across the county; and the Recenter pill goes
+  FIT.z=map.getZoom();FIT.c=map.getCenter();map.setMinZoom(Math.max(12,FIT.z-1.5));
+  $('#recenter')?.classList.add('hide');
+}
+/* Recenter: after you drag or pinch the map away from the hole, a pill brings it back */
+const FIT={z:null,c:null};
+function watchRecenter(){
+  const el=map.getContainer();let user=false;
+  ['pointerdown','touchstart','wheel'].forEach(t=>el.addEventListener(t,()=>{user=true},{passive:true}));
+  map.on('moveend',()=>{if(!user||FIT.z==null)return;user=false;
+    const W=el.parentElement.clientWidth,off=map.latLngToContainerPoint(FIT.c).distanceTo(map.latLngToContainerPoint(map.getCenter()));
+    const away=Math.abs(map.getZoom()-FIT.z)>=.75||off>W*.25;$('#recenter')?.classList.toggle('hide',!away)});
+  const b=$('#recenter');if(b)b.onclick=()=>fitHole();
 }
 // where a map point is on screen, relative to the map's frame (turned or not)
 function screenPt(ll){
@@ -1940,7 +1956,7 @@ function renderSettings(){
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
     <div class="sec"><h2>About</h2><p class="small muted">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p></div>
-    <p class="note">Carry v1.27.0</p>
+    <p class="note">Carry v1.27.1</p>
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
