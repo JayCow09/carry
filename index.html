@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.25.0">
+<html lang="en" data-version="v1.25.1">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -220,7 +220,10 @@ body.focus nav.tabs{display:none}
 .step button{width:44px;height:44px;font-size:22px;font-weight:700}
 .step b{min-width:22px;text-align:center;font-variant-numeric:tabular-nums}
 .step label{font-size:12px;color:var(--mute);font-weight:700;padding-left:8px}
-.acts{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px}
+.acts{display:grid;grid-template-columns:3fr 1fr;gap:8px}
+#mark{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;transition:transform .5s,filter .5s}
+#mark small{font-size:11px;font-weight:500;opacity:.75;margin-top:2px}
+#mark.holding{transform:scale(.96);filter:brightness(.88)}
 .fw{display:flex;gap:6px;align-items:center}
 .fw button{flex:1;min-height:38px;border-radius:10px;background:var(--panel);font-weight:700;font-size:14px}
 .fw button[aria-pressed=true]{background:var(--acc);color:#fff}
@@ -1089,7 +1092,7 @@ function renderHole(){
         </div>
         <div class="step"><label>Pen</label><button data-pen aria-label="Add penalty">+</button><b id="pn">${rh.pen}</b></div>
       </div>
-      <div class="acts"><button class="btn pri" id="mark">Mark shot</button><button class="btn" id="stroke">+ Stroke</button><button class="btn" id="undo">Undo</button></div>
+      <div class="acts"><button class="btn pri" id="mark">Mark shot<small>Hold to add a stroke only</small></button><button class="btn" id="undo">Undo</button></div>
     </div></section>`;
   $('#menu').onclick=roundMenu;
   $('#topar').onclick=()=>go('card');
@@ -1099,8 +1102,13 @@ function renderHole(){
   document.querySelectorAll('[data-fw]').forEach(b=>b.onclick=()=>{rh.fw=rh.fw===b.dataset.fw?null:b.dataset.fw;save();document.querySelectorAll('[data-fw]').forEach(x=>x.setAttribute('aria-pressed',rh.fw===x.dataset.fw))});
   document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{rh.putts=Math.max(0,rh.putts+ +b.dataset.p);save();refreshCtrl()});
   $('[data-pen]').onclick=()=>{rh.pen=(rh.pen+1)%4;save();refreshCtrl()};
-  $('#mark').onclick=()=>{if(autoHole(playerPos(),'mark')){const r2=cur();clubSheet(r2.holes.find(h=>h.n===r2.hole+1))}else clubSheet(rh)};
-  $('#stroke').onclick=()=>{rh.shots.push({club:null,pos:null});save();refreshCtrl()};
+  // Tap: mark the shot where you stand. Hold: count a stroke without a spot (replaces the old + Stroke button).
+  const mk=$('#mark');let hold=null,held=false;
+  const endHold=()=>{clearTimeout(hold);hold=null;mk.classList.remove('holding')};
+  mk.addEventListener('pointerdown',()=>{held=false;mk.classList.add('holding');hold=setTimeout(()=>{held=true;endHold();rh.shots.push({club:null,pos:null});save();refreshCtrl();navigator.vibrate&&navigator.vibrate(30);toast('Stroke added')},500)});
+  ['pointerup','pointerleave','pointercancel'].forEach(e=>mk.addEventListener(e,endHold));
+  mk.addEventListener('contextmenu',e=>e.preventDefault());
+  mk.onclick=()=>{if(held){held=false;return}if(autoHole(playerPos(),'mark')){const r2=cur();clubSheet(r2.holes.find(h=>h.n===r2.hole+1))}else clubSheet(rh)};
   $('#undo').onclick=()=>{if(rh.putts){rh.putts--}else if(rh.shots.length){rh.shots.pop()}else if(rh.pen){rh.pen--}save();refreshCtrl();drawShots()};
   buildMap();
   startGPS();keepAwake();
@@ -1703,7 +1711,7 @@ function renderSettings(){
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
     <div class="sec"><h2>About</h2><p class="small muted">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p></div>
-    <p class="note">Carry v1.25.0</p>
+    <p class="note">Carry v1.25.1</p>
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
