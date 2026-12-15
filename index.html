@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Carry</title>
+<script src="report.js"></script>
 <meta name="description" content="Golf GPS and stats: front, middle and back yardages, hazard distances, shot tracking, scorecard, stats and a handicap estimate.">
 <meta name="theme-color" content="#7a1f2b">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -718,6 +719,9 @@ function renderBag(){
     <div class="row" style="margin-top:10px"><input id="nc" placeholder="Add club (e.g. 3H)"><button class="btn" id="add">Add</button></div>
     <div class="sec"><h2>On the course</h2>
       <label class="bagrow" style="grid-template-columns:auto 1fr"><input type="checkbox" id="wk" ${S.settings.wake?'checked':''}><span>Keep the screen on during a round</span></label></div>
+    <div class="sec"><h2>Something broke?</h2>
+      <p class="small muted">Errors are logged on this phone. Send them, with a note, as a GitHub issue so they can be fixed.</p>
+      <button class="btn" id="rep" style="width:100%">Report a problem</button></div>
     <div class="sec"><h2>Your data</h2>
       <p class="small muted">Everything is stored on this phone only. Export now and then as a backup, or to move to a new phone.</p>
       <div class="row"><button class="btn" id="exp" style="flex:1">Copy backup</button><button class="btn" id="dlb" style="flex:1">Download backup</button></div>
@@ -729,6 +733,7 @@ function renderBag(){
   document.querySelectorAll('[data-d]').forEach(x=>x.onchange=()=>{S.bag[+x.dataset.d].d=Math.max(0,+x.value||0);save()});
   $('#add').onclick=()=>{const n=$('#nc').value.trim().slice(0,5);if(!n)return;S.bag.splice(S.bag.length-1,0,{n,d:100,on:true});save();renderBag()};
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
+  $('#rep').onclick=()=>window.carryReport?window.carryReport.open():toast('Reporter not loaded. Reopen the app while online.');
   $('#exp').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S));toast('Backup copied')}catch(e){$('#imp').value=JSON.stringify(S);toast('Copy the text in the box')}};
   $('#dlb').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='carry-backup-'+new Date().toLocaleDateString('en-CA')+'.json';a.click()};
   $('#doimp').onclick=()=>{try{const d=JSON.parse($('#imp').value);if(!d.rounds||!d.bag)throw 0;confirm2('Replace everything on this phone with the backup?',()=>{S=d;save();load();toast('Restored');renderBag()})}catch(e){toast('That doesn’t look like a Carry backup')}};
