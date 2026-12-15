@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.25.1">
+<html lang="en" data-version="v1.26.0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -93,6 +93,8 @@ nav.tabs svg{width:22px;height:22px}
 .list{display:grid;gap:8px;margin-top:12px}
 .item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px;border-radius:12px;background:var(--panel);text-align:left;width:100%;min-height:56px}
 .item b{display:block}
+.item .cplace{display:block;font-size:14px;color:var(--ink);opacity:.75;margin-top:1px}
+.item .cplace[hidden]{display:none}
 .item2{display:flex;gap:6px;align-items:stretch}
 .item2 .item{flex:1}
 .item2 .pre{flex:none;width:78px;border-radius:12px;background:var(--panel);font-weight:700;font-size:13px;color:var(--acc2);line-height:1.15}
@@ -371,6 +373,14 @@ body.inround .toast{bottom:calc(190px + var(--safe-b))}
 .ctile .cdel svg{width:22px;height:22px}
 .cfront{position:relative;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;display:grid;grid-template-columns:60px 1fr auto auto;gap:10px;align-items:center;padding:12px 12px 12px 12px;background:var(--panel);border-radius:22px;transition:transform .25s cubic-bezier(.2,.9,.3,1),opacity .2s;will-change:transform}
 .ctile.drag .cfront{transition:none}
+.bagl .cfront{grid-template-columns:18px 52px 1fr auto auto;padding-left:6px;gap:9px}
+.bagl .cicon{width:52px;height:52px;border-radius:14px}
+.bagl .cicon svg{max-width:44px;max-height:44px}
+.cgrip{width:18px;height:44px;margin-right:-3px;display:grid;place-items:center;color:var(--mute);opacity:.7;touch-action:none;cursor:grab;padding:0;background:none;border:0}
+.cgrip svg{width:10px;height:16px}
+.bagl.sorting .ctile{transition:transform .2s cubic-bezier(.2,.9,.3,1)}
+.bagl.sorting .ctile.lift{transition:none;z-index:5;overflow:visible}
+.ctile.lift .cfront{box-shadow:0 10px 28px rgba(0,0,0,.18);transform:scale(1.02)}
 .ctile.reveal .cdel{visibility:visible}
 .ctile .cdel>span{display:grid;place-items:center;gap:2px;width:56px}
 .ctile.gone{transition:height .22s ease,margin .22s ease,opacity .22s;opacity:0}
@@ -557,7 +567,7 @@ async function getJSON(url,signal,ms=20000){
 async function nominatimCourses(center,name,signal){
   const d=name?1.2:.3,dn=d/Math.cos(center[0]*RAD);
   const vb=[center[1]-dn,center[0]+d,center[1]+dn,center[0]-d].map(v=>v.toFixed(4)).join(',');
-  const url=q=>`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=40&q=${encodeURIComponent(q)}&viewbox=${vb}&bounded=${name?0:1}`;
+  const url=q=>`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=40&q=${encodeURIComponent(q)}&viewbox=${vb}&bounded=${name?0:1}`;
   const get=async q=>{try{return await getJSON(url(q),signal,15000)}catch(e){if(e.name==='AbortError')throw e;await new Promise(z=>setTimeout(z,1500));return getJSON(url(q),signal,15000)}};
   // golf courses, plus anything named like one: some courses are only mapped as a park or grassland
   const golfish=e=>e.type==='golf_course'||/golf/i.test(e.name||'')&&!/miniature|mini golf|disc golf|driving range/i.test(e.name||'')&&e.type!=='miniature_golf';
@@ -568,7 +578,7 @@ async function nominatimCourses(center,name,signal){
   const seen=new Set();
   return j.filter(e=>['way','relation','node'].includes(e.osm_type)).map(e=>{
     const b=e.boundingbox?.map(Number),pos=[+e.lat,+e.lon];
-    return{id:e.osm_type[0]+e.osm_id,name:e.name||(e.display_name||'').split(',')[0]||'Unnamed course',pos,bb:b?[b[0],b[2],b[1],b[3]]:null,d:hav(center,pos),nohole:e.type!=='golf_course'};
+    return{id:e.osm_type[0]+e.osm_id,name:e.name||(e.display_name||'').split(',')[0]||'Unnamed course',pos,bb:b?[b[0],b[2],b[1],b[3]]:null,d:hav(center,pos),nohole:e.type!=='golf_course',place:placeOf(e.address)};
   }).filter(c=>!seen.has(c.id)&&seen.add(c.id)).sort((a,b)=>a.d-b.d);
 }
 /* OSM's main API: every map feature in a box, converted to the Overpass shape buildCourse reads.
@@ -601,7 +611,7 @@ async function findCourses(center,name,opts){
   const nf=name?`["name"~"${name.replace(/[\\"^$.*+?()[\]{}|]/g,'.')}",i]`:'';
   const fromOverpass=async signal=>{const j=await overpass(`[out:json][timeout:25];nwr["leisure"="golf_course"]${nf}(around:${rad},${center[0]},${center[1]});out tags bb;`,{signal});const l=mapFound(j,center);if(!l.length)throw new Error('no courses found');return l};
   // courses you saved show up too, and are what you get when there's no signal
-  const mine=Object.values(S.courses).filter(c=>c.id[0]!=='x'&&c.pos).map(c=>({id:c.id,name:c.name,pos:c.pos,bb:c.bb,d:hav(center,c.pos)})).filter(b=>name?new RegExp(name.replace(/[\\^$.*+?()[\]{}|]/g,'.'),'i').test(b.name):b.d<rad);
+  const mine=Object.values(S.courses).filter(c=>c.id[0]!=='x'&&c.pos).map(c=>({id:c.id,name:c.name,pos:c.pos,bb:c.bb,d:hav(center,c.pos),place:placeFor(c)})).filter(b=>name?new RegExp(name.replace(/[\\^$.*+?()[\]{}|]/g,'.'),'i').test(b.name):b.d<rad);
   let list;
   // name search: Nominatim only (Overpass name searches time out on every public server);
   // near me: Overpass and Nominatim, an empty list from one doesn't stop the other
@@ -609,9 +619,31 @@ async function findCourses(center,name,opts){
   catch(e){if(mine.length&&e.name!=='AbortError')return mine;if(e.message==='no courses found')return[];throw e}
   return[...mine,...list.filter(c=>!mine.some(m=>m.id===c.id))];
 }
+/* "Bristol, RI": the town and state shown under a course name. From a Nominatim address or
+   OSM addr: tags; a course that has neither gets one reverse lookup (fillPlaces), and every
+   answer is kept in S.places so each course is only looked up once */
+function placeOf(a){if(!a)return'';
+  const town=a.city||a.village||a.town||a.hamlet||a.municipality||a.suburb||a.county||'';
+  const iso=a['ISO3166-2-lvl4']||'',st=/^(US|CA)-/.test(iso)?iso.slice(3):a.state||'';
+  return[town,st].filter(Boolean).join(', ');}
+const placeFor=c=>c&&(c.place||S.places?.[c.id])||'';
+function keepPlaces(list){let n=0;S.places=S.places||{};
+  for(const c of list)if(c.place&&S.places[c.id]!==c.place){S.places[c.id]=c.place;n++}
+  if(n)save();}
+async function fillPlaces(list){
+  const todo=list.filter(c=>c.pos&&!placeFor(c)).slice(0,12);
+  if(fillPlaces.on||!todo.length)return;fillPlaces.on=true;
+  try{for(const c of todo){
+    if(tab!=='play'||pstep!=='find')break;
+    try{const j=await getJSON(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&addressdetails=1&lat=${c.pos[0].toFixed(5)}&lon=${c.pos[1].toFixed(5)}`,null,10000);
+      const pl=placeOf(j.address);if(pl){c.place=pl;keepPlaces([c]);document.querySelectorAll(`[data-pl="${CSS.escape(c.id)}"]`).forEach(x=>{x.textContent=pl;x.hidden=false})}}
+    catch(e){}
+    await new Promise(z=>setTimeout(z,1100)); // Nominatim asks for at most one request a second
+  }}finally{fillPlaces.on=false}}
 function mapFound(j,center){
   return j.elements.map(e=>{const b=e.bounds,pos=b?[(b.minlat+b.maxlat)/2,(b.minlon+b.maxlon)/2]:[e.lat,e.lon];
-    return{id:e.type[0]+e.id,name:e.tags?.name||'Unnamed course',pos,bb:b?[b.minlat,b.minlon,b.maxlat,b.maxlon]:null,d:hav(center,pos)}}).sort((a,b)=>a.d-b.d).slice(0,40);
+    const t=e.tags||{};
+    return{id:e.type[0]+e.id,name:t.name||'Unnamed course',pos,bb:b?[b.minlat,b.minlon,b.maxlat,b.maxlon]:null,d:hav(center,pos),place:placeOf({city:t['addr:city'],state:t['addr:state']})}}).sort((a,b)=>a.d-b.d).slice(0,40);
 }
 /* A bounding box around the course. Bbox queries are far faster on Overpass than the
    area() lookup v1.0 used, and out geom(bbox) clips big lakes and rivers to the course. */
@@ -831,13 +863,13 @@ function showList(msg){
   res.innerHTML=list.map(courseItem).join('')+(found.length>n?`<button class="link more" id="more">Show ${Math.min(found.length,40)-n} more nearby</button>`:'');
   if($('#more'))$('#more').onclick=()=>{showAll=true;showList()};
   if(msg!=null)$('#st').textContent=msg;
-  bindCourseList();
+  bindCourseList();fillPlaces(list);
 }
 /* courses already on this phone: open straight to round setup, no map server needed */
 function renderSaved(){
   const el=$('#saved');if(!el)return;
   const list=Object.values(S.courses).filter(c=>c.loaded).sort((a,b)=>(b.last||0)-(a.last||0));
-  el.innerHTML=list.length?`<h2>Saved for offline</h2><div class="list swl">${list.map(c=>{const m=mappedN(c);return`<div class="ctile crs" data-id="${esc(c.id)}"><button class="cdel" tabindex="-1" aria-label="Delete ${esc(c.name)}"><span>${DEL_ICON}Delete</span></button><button class="item cfront" data-saved="${esc(c.id)}"><span><b>${esc(c.name)}</b><span class="muted small">${m?`${m} holes mapped`:'No hole map, play with GPS'}</span></span><span>›</span></button></div>`}).join('')}</div><p class="note">Swipe a course left to delete it. Rounds you played there are kept.</p>`:'';
+  el.innerHTML=list.length?`<h2>Saved for offline</h2><div class="list swl">${list.map(c=>{const m=mappedN(c);return`<div class="ctile crs" data-id="${esc(c.id)}"><button class="cdel" tabindex="-1" aria-label="Delete ${esc(c.name)}"><span>${DEL_ICON}Delete</span></button><button class="item cfront" data-saved="${esc(c.id)}"><span><b>${esc(c.name)}</b>${placeFor(c)?`<span class="cplace">${esc(placeFor(c))}</span>`:''}<span class="muted small">${m?`${m} holes mapped`:'No hole map, play with GPS'}</span></span><span>›</span></button></div>`}).join('')}</div><p class="note">Swipe a course left to delete it. Rounds you played there are kept.</p>`:'';
   el.querySelectorAll('[data-saved]').forEach(b=>b.onclick=()=>pickCourse(S.courses[b.dataset.saved]));
   const l=el.querySelector('.swl');if(l)swipeTiles(l,t=>deleteSaved(t.dataset.id,t));
 }
@@ -870,7 +902,7 @@ function removeCourse(id){
 }
 function courseItem(c){
   const have=mappedN(S.courses[c.id])||(S.courses[c.id]?.loaded?-1:0),q=S.queue.find(x=>x.id===c.id);
-  return`<div class="item2"><button class="item" data-cid="${esc(c.id)}"><span><b>${esc(c.name)}</b><span class="muted small">${(c.d/1609).toFixed(1)} mi away${have?` · saved${have>0?`, ${have} holes mapped`:''}`:c.nohole?' · no hole map in OpenStreetMap, play with GPS':''}</span></span><span>›</span></button>${have?'':`<button class="pre" data-pre="${esc(c.id)}" ${q?'disabled':''}>${q?'Saving…':'Save for<br>offline'}</button>`}</div>`}
+  return`<div class="item2"><button class="item" data-cid="${esc(c.id)}"><span><b>${esc(c.name)}</b><span class="cplace" data-pl="${esc(c.id)}"${placeFor(c)?'':' hidden'}>${esc(placeFor(c))}</span><span class="muted small">${(c.d/1609).toFixed(1)} mi away${have?` · saved${have>0?`, ${have} holes mapped`:''}`:c.nohole?' · no hole map in OpenStreetMap, play with GPS':''}</span></span><span>›</span></button>${have?'':`<button class="pre" data-pre="${esc(c.id)}" ${q?'disabled':''}>${q?'Saving…':'Save for<br>offline'}</button>`}</div>`}
 function bindCourseList(){
   document.querySelectorAll('[data-cid]').forEach(b=>b.onclick=()=>pickCourse(found.find(c=>c.id===b.dataset.cid)));
   document.querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>{preload(found.find(c=>c.id===b.dataset.pre));b.disabled=true;b.textContent='Saving…'});
@@ -936,7 +968,7 @@ async function search(name){
   try{
     const list=await findCourses(center,name,{signal:ctrl.signal});
     if(busy!==ctrl)return;
-    end();found=list;foundAt=Date.now();
+    end();found=list;foundAt=Date.now();keepPlaces(list);
     if($('#res'))showList(found.length?'':name?'OpenStreetMap has no golf course by that name. Try a shorter name, or play without a course map below.':'No golf courses found near you. Try searching by name.');
   }catch(e){
     if(busy!==ctrl&&e.name==='AbortError')return;
@@ -1657,6 +1689,7 @@ function renderBag(){
     return`<div class="ctile${b.on?'':' off'}" data-i="${i}">
       <button class="cdel" data-x="${i}" tabindex="-1" aria-label="Delete ${esc(nm)}"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>Delete</span></button>
       <div class="cfront">
+        <button class="cgrip" data-g="${i}" aria-label="Move ${esc(nm)} up or down"><svg viewBox="0 0 10 16" fill="currentColor"><circle cx="2.5" cy="3" r="1.4"/><circle cx="7.5" cy="3" r="1.4"/><circle cx="2.5" cy="8" r="1.4"/><circle cx="7.5" cy="8" r="1.4"/><circle cx="2.5" cy="13" r="1.4"/><circle cx="7.5" cy="13" r="1.4"/></svg></button>
         <div class="cicon">${clubIcon(k)}</div>
         <div class="cinfo"><b>${esc(nm)}</b><span class="sub">${sub}</span>${k==='putter'?'':`<div class="cbar"><i style="width:${Math.round(use(b)/mx*100)}%"></i></div>`}</div>
         ${k==='putter'||b.n==='Pt'?'<span></span>':auto?`<button class="cavg" data-a="${i}" aria-label="${esc(nm)}: ${Math.round(t.avg)} yards tracked average. Tap to set your own"><span class="cyd"><b>${Math.round(t.avg)}</b><span>yd</span></span>${trend}</button>`
@@ -1668,7 +1701,7 @@ function renderBag(){
     <div class="bagsum"><span><b>${on.length}</b>clubs in the bag</span><span><b>${far?Math.round(use(far))+' yd':'–'}</b>longest${far?' · '+esc(clubName(far.n)):''}</span></div>
     <div class="bagl">${S.bag.map(tile).join('')}</div>
     <div class="addc"><div class="cicon">+</div><input id="nc" placeholder="Add a club (e.g. 3H)" maxlength="5" enterkeyhint="done"><button class="btn pri" id="add">Add</button></div>
-    <p class="note">Swipe a club left to delete it. The switch keeps it out of your round without deleting it. Once a club has ${TRACK_MIN} marked shots, its average replaces your number and the % shows if it's getting longer or shorter lately. Tap the average to set your own instead.</p>
+    <p class="note">Drag the dots to reorder your clubs. Swipe a club left to delete it. The switch keeps it out of your round without deleting it. Once a club has ${TRACK_MIN} marked shots, its average replaces your number and the % shows if it's getting longer or shorter lately. Tap the average to set your own instead.</p>
   </section>`;
   document.querySelectorAll('[data-on]').forEach(x=>x.onchange=()=>{S.bag[+x.dataset.on].on=x.checked;save();x.closest('.ctile').classList.toggle('off',!x.checked);
     const n=S.bag.filter(b=>b.on).length;$('.bagsum b').textContent=n});
@@ -1679,6 +1712,32 @@ function renderBag(){
   $('#add').onclick=add;$('#nc').onkeydown=e=>{if(e.key==='Enter')add()};
   document.querySelectorAll('[data-a]').forEach(x=>x.onclick=()=>clubDistSheet(+x.dataset.a));
   swipeTiles($('.bagl'),t=>bagDelete(+t.dataset.i));
+  dragSort($('.bagl'),(from,to)=>{const [b]=S.bag.splice(from,1);S.bag.splice(to,0,b);save();renderBag()});
+}
+/* hold the dots on a tile and drag it up or down; the others slide out of the way and the list
+   scrolls when you near the top or bottom. onMove(from,to) saves the new order. */
+function dragSort(root,onMove){
+  root.querySelectorAll('.cgrip').forEach(g=>{
+    g.addEventListener('click',e=>e.preventDefault());
+    g.addEventListener('pointerdown',e=>{
+      const t=g.closest('.ctile'),tiles=[...root.children],from=tiles.indexOf(t);if(from<0)return;
+      e.preventDefault();g.setPointerCapture(e.pointerId);
+      const view=root.closest('.view')||document.scrollingElement,vr=view.getBoundingClientRect();
+      const step=tiles.length>1?tiles[1].offsetTop-tiles[0].offsetTop:t.offsetHeight;
+      const y0=e.clientY,s0=view.scrollTop;let y=y0,to=from,run=true;
+      t.classList.add('lift');root.classList.add('sorting');
+      const place=()=>{const dy=y-y0+view.scrollTop-s0;t.style.transform=`translateY(${dy}px)`;
+        to=Math.max(0,Math.min(tiles.length-1,from+Math.round(dy/step)));
+        tiles.forEach((x,j)=>{if(x===t)return;x.style.transform=j>from&&j<=to?`translateY(${-step}px)`:j<from&&j>=to?`translateY(${step}px)`:''})};
+      const tick=()=>{if(!run)return;const v=y<vr.top+70?-8:y>vr.bottom-110?8:0;if(v){view.scrollTop+=v;place()}requestAnimationFrame(tick)};
+      requestAnimationFrame(tick);
+      const move=ev=>{y=ev.clientY;place()};
+      const up=()=>{run=false;g.removeEventListener('pointermove',move);g.removeEventListener('pointerup',up);g.removeEventListener('pointercancel',up);
+        root.classList.remove('sorting');t.classList.remove('lift');tiles.forEach(x=>x.style.transform='');
+        if(to!==from)onMove(from,to)};
+      g.addEventListener('pointermove',move);g.addEventListener('pointerup',up);g.addEventListener('pointercancel',up);
+    });
+  });
 }
 /* tracked average vs your own number for one club */
 function clubDistSheet(i){const b=S.bag[i],t=clubAverages()[b?.n];if(!b||!t)return;const nm=clubName(b.n),tr=t.trend;
@@ -1739,7 +1798,7 @@ function renderSettings(){
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
     <div class="sec"><h2>About</h2><p class="small muted">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p></div>
-    <p class="note">Carry v1.25.1</p>
+    <p class="note">Carry v1.26.0</p>
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
