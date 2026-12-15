@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.15">
+<html lang="en" data-version="v1.16">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -265,9 +265,9 @@ function load(){
   delete S.hidden;
   // v1.0 stored every hazard twice (course-wide and per hole); drop the course-wide copies
   for(const c of Object.values(S.courses)){delete c.haz;delete c.greens}
-  // courses saved before v1.13 may show fairways as water or miss a back nine: refresh them quietly
+  // courses saved before v1.16 may show fairways as water or a 9-hole course as 18: refresh them quietly
   for(const c of Object.values(S.courses)){
-    if(c.fmt>=3||c.id[0]==='x'||!c.holes?.length)continue;
+    if(c.fmt>=4||c.id[0]==='x'||!c.holes?.length)continue;
     if(!S.queue.some(q=>q.id===c.id))S.queue.push({id:c.id,name:c.name,pos:c.pos,bb:c.bb||null,tries:0,next:0,refresh:true});
   }
 }
@@ -449,10 +449,10 @@ async function loadCourse(c,opts){
 }
 function buildCourse(c,els){
   const ring=g=>g.map(p=>[p.lat,p.lon]);
-  const holes=[],greens=[],tees=[],haz=[],outline=[];
+  const holes=[],greens=[],tees=[],haz=[],outline=[];let tagged=0;
   for(const e of els){
     const t=e.tags||{};
-    if(t.leisure==='golf_course'){if(e.type==='way'&&e.geometry)outline.push(ring(e.geometry));else(e.members||[]).forEach(m=>{if(m.role==='outer'&&m.geometry)outline.push(ring(m.geometry))});continue}
+    if(t.leisure==='golf_course'){if(+t.holes>0)tagged=+t.holes;if(e.type==='way'&&e.geometry)outline.push(ring(e.geometry));else(e.members||[]).forEach(m=>{if(m.role==='outer'&&m.geometry)outline.push(ring(m.geometry))});continue}
     // what a feature is comes from its tags; v1.4-1.10 treated every relation as water, which
     // turned multipolygon fairways (sent by the OSM API backup) into water hazards
     const kind=t.golf==='hole'?'hole':t.golf==='green'?'green':t.golf==='tee'?'tee':t.golf==='bunker'?'bunker':
@@ -471,33 +471,28 @@ function buildCourse(c,els){
   const inside=h=>outline.some(o=>o.length>2&&(inPoly(h.line[0],o)||inPoly(h.line[h.line.length-1],o)));
   const own=outline.length&&holes.some(inside)?holes.filter(inside):holes;
   const byRef=numberHoles(own.filter(h=>h.ref&&parseInt(h.ref)>0));
-  const out=[...byRef.entries()].map(([n,h])=>{
+  const lineInfo=h=>{
     const end=h.line[h.line.length-1];
     let gr=greens.find(g=>inPoly(end,g));
     if(!gr){let best=70;greens.forEach(g=>{const d=hav(end,centroid(g));if(d<best){best=d;gr=g}})}
     const hz=haz.filter(z=>distToLine(centroid(z.p),h.line)<55).map(z=>({k:z.k,p:thin(z.p)}));
-    return{n,par:h.par,hcp:h.hcp,tee:h.line[0],line:h.line,green:gr||null,center:gr?centroid(gr):end,haz:hz};
-  });
+    return{par:h.par,hcp:h.hcp,tee:h.line[0],line:h.line,green:gr||null,center:gr?centroid(gr):end,haz:hz};
+  };
+  // a hole number mapped twice is a second route (other tees) for the same hole, used when a
+  // 9-hole course is played twice for 18
+  const out=[...byRef.entries()].map(([n,[h,alt]])=>({n,...lineInfo(h),...(alt?{alt:lineInfo(alt)}:{})}));
   // holes[i] is hole i+1: a hole OSM doesn't have becomes an empty slot (play it with GPS + Set green)
   const max=Math.max(0,...out.map(h=>h.n)),slots=[];
   for(let n=1;n<=max;n++)slots.push(out.find(h=>h.n===n)||{n,par:null,hcp:null,tee:null,line:null,green:null,center:null,haz:[]});
-  return{id:c.id,name:c.name,pos:c.pos,bb:c.bb||null,holes:slots,rating:null,slope:null,loaded:Date.now(),fmt:3};
+  // how many holes the course has: OSM's holes tag on the course, else the highest hole number
+  const nHoles=tagged||(max>9?18:max>0?9:null);
+  return{id:c.id,name:c.name,pos:c.pos,bb:c.bb||null,holes:slots,nHoles,rating:null,slope:null,loaded:Date.now(),fmt:4};
 }
 const mappedN=c=>(c?.holes||[]).filter(h=>h&&h.line).length;
-/* Some courses map the back nine as holes 1-9 again (Wampanoag in OSM). When a number shows up
-   twice, follow the round from green to next tee: the hole that continues the front nine keeps
-   its number, the other one becomes number + 9. */
+/* hole number -> [main line, second route if the number is mapped twice] */
 function numberHoles(hs){
   const by=new Map();hs.forEach(h=>{const n=parseInt(h.ref);(by.get(n)||by.set(n,[]).get(n)).push(h)});
-  const out=new Map(),dup=[...by.values()].some(a=>a.length>1)&&Math.max(...by.keys())<=9;
-  let prev=null;
-  for(const n of [...by.keys()].sort((a,b)=>a-b)){
-    let a=by.get(n);
-    if(a.length>1&&prev){const end=prev.line[prev.line.length-1];a=[...a].sort((x,y)=>hav(end,x.line[0])-hav(end,y.line[0]))}
-    out.set(n,a[0]);prev=a[0];
-    if(dup&&a[1]&&!by.has(n+9))out.set(n+9,a[1]);
-  }
-  return out;
+  return new Map([...by.entries()].sort((a,b)=>a[0]-b[0]));
 }
 /* keep stored hazard outlines small: drop points closer than ~3 m and round to ~10 cm */
 function thin(p){const o=[];for(const q of p){if(!o.length||hav(o[o.length-1],q)>3)o.push([+q[0].toFixed(6),+q[1].toFixed(6)])}return o.length>2?o:p}
@@ -509,7 +504,15 @@ const r0=v=>v==null?'–':Math.round(v);
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2200)}
 function sheet(html,onMount){const s=document.createElement('div');s.className='sheet';s.innerHTML=`<div role="dialog">${html}</div>`;s.addEventListener('click',e=>{if(e.target===s)s.remove()});document.body.appendChild(s);onMount&&onMount(s);return s}
 const cur=()=>S.rounds.find(r=>r.id===S.cur)||null;
-const courseOf=r=>r&&S.courses[r.courseId];
+/* the course as a round sees it: for a 9-hole course played twice, holes 10-18 are holes 1-9
+   again (using the second route where OSM maps one), and greens you set apply to both loops */
+const courseOf=r=>{
+  const c=r&&S.courses[r.courseId];if(!c||!r.twice)return c;
+  const nine=c.holes.slice(0,9),back=nine.map((h,i)=>h?.alt?{...h,...h.alt,n:i+10}:{...(h||{}),n:i+10});
+  const custom={};for(const k in c.custom||{}){custom[k]=c.custom[k];custom[+k+9]=c.custom[k]}
+  return Object.assign(Object.create(c),{holes:[...nine,...back],custom});
+};
+const baseHole=(r,i)=>r?.twice?i%9:i;
 function holeScore(h){return h.shots.length+h.putts+h.pen}
 function played(h){return h.shots.length+h.putts+h.pen>0}
 
@@ -644,7 +647,7 @@ async function runQueue(){
   try{
     const full=await loadCourse(job);
     const old=S.courses[job.id]||{};
-    if(job.refresh&&mappedN(full)<mappedN(old))throw new Error('fewer holes than the saved copy');
+    if(job.refresh&&!mappedN(full)&&mappedN(old))throw new Error('map server sent no holes');
     S.courses[job.id]=Object.assign(old,full,{rating:old.rating??null,slope:old.slope??null,custom:old.custom});
     S.queue=S.queue.filter(x=>x.id!==job.id);save();
     if(!job.refresh){
@@ -761,9 +764,10 @@ async function quickCourse(){
       el.querySelector('#qgo').onclick=go_;el.querySelector('#qn').onkeydown=e=>{if(e.key==='Enter')go_()};
     });
 }
+/* holeCount(c): how many holes the course has (OSM holes tag, else highest hole number), null if unknown */
+const holeCount=c=>c?.nHoles||(c?.holes?.length?(c.holes.length>9?18:9):null);
 function holeChoices(c){
-  const n=c.holes.length;
-  return n&&n<=9?[['9f',`${n} holes`]]:[['18','18 holes'],['9f','Front 9'],['9b','Back 9']];
+  return holeCount(c)===9?[['9f','9 holes'],['9x2','18 (play the 9 twice)']]:[['18','18 holes'],['9f','Front 9'],['9b','Back 9']];
 }
 function renderSetup(){
   const c=pcourse;if(!c)return playStep('find');
@@ -772,7 +776,7 @@ function renderSetup(){
   const par=c.holes.reduce((s,h)=>s+(h.par||0),0);
   $('#main').innerHTML=`<section class="view pflow setup">
     <header class="phead"><button class="back" id="back" aria-label="Back">‹</button><div><p class="eyebrow">Round setup</p><h1>${esc(c.name)}</h1></div></header>
-    <p class="cinfo">${mapped?`${mapped===slots?mapped:`${mapped} of ${slots}`} holes mapped${par&&c.holes.every(h=>h.par)?` · par ${par}`:''}${c.holes.some(h=>h.line&&!h.green)?' · some greens missing':''}${mapped<slots?'. The others play with GPS and Set green':''}`:'No hole map for this course yet. You can still play: tap the map for a distance to any spot, and tap Set green on a hole to get yardages there. Greens you set are saved for next time.'}</p>
+    <p class="cinfo">${mapped?`${holeCount(c)?holeCount(c)+'-hole course · ':''}${mapped===slots?mapped:`${mapped} of ${slots}`} holes mapped${par&&c.holes.every(h=>h.par)?` · par ${par}`:''}${c.holes.some(h=>h.line&&!h.green)?' · some greens missing':''}${mapped<slots?'. The others play with GPS and Set green':''}`:'No hole map for this course yet. You can still play: tap the map for a distance to any spot, and tap Set green on a hole to get yardages there. Greens you set are saved for next time.'}</p>
     <h2 class="lbl">Holes</h2>
     <div class="seg" role="radiogroup" aria-label="Holes">${ch.map(([v,l])=>`<button role="radio" data-nh="${v}" aria-checked="${v===nh}">${l}</button>`).join('')}</div>
     <h2 class="lbl">Course rating and slope</h2>
@@ -786,9 +790,10 @@ function renderSetup(){
   document.querySelectorAll('[data-nh]').forEach(b=>b.onclick=()=>{nh=b.dataset.nh;document.querySelectorAll('[data-nh]').forEach(x=>x.setAttribute('aria-checked',x===b))});
   $('#tee').onclick=()=>{
     c.rating=parseFloat($('#cr').value)||null;c.slope=parseInt($('#sl').value)||null;c.lastHoles=nh;
-    const range=nh==='9f'?[0,Math.min(9,slots||9)]:nh==='9b'?[9,18]:[0,18];
-    const holes=[];for(let i=range[0];i<range[1];i++){const h=c.holes[i];holes.push({n:i+1,par:h?.par||4,hcp:h?.hcp||null,shots:[],putts:0,pen:0,fw:null})}
-    const r={id:'r'+Date.now(),courseId:c.id,course:c.name,date:new Date().toLocaleDateString('en-CA'),rating:c.rating,slope:c.slope,holes,hole:range[0],start:range[0],done:false};
+    const twice=nh==='9x2',range=nh==='9f'?[0,9]:nh==='9b'?[9,18]:[0,18];
+    const r={id:'r'+Date.now(),courseId:c.id,course:c.name,date:new Date().toLocaleDateString('en-CA'),rating:c.rating,slope:c.slope,holes:[],hole:range[0],start:range[0],done:false,...(twice?{twice:true}:{})};
+    const v=courseOf(r)||c;
+    for(let i=range[0];i<range[1];i++){const h=v.holes[i];r.holes.push({n:i+1,par:h?.par||4,hcp:h?.hcp||null,shots:[],putts:0,pen:0,fw:null})}
     c.last=Date.now();S.rounds.push(r);S.cur=r.id;save();pstep='welcome';preview=false;previewWhy=null;forceLive=false;previewPos=null;renderPlay();keepAwake();
   };
   $('#dl').onclick=()=>cacheTiles(c);
@@ -903,7 +908,7 @@ function greenOf(i){
   if(h)return{center:h.green?h.center:(h.line?h.center:null),poly:h.green};
   return{center:null,poly:null};
 }
-function setGreen(p){const c=courseOf(cur());c.custom=c.custom||{};c.custom[cur().hole]=p;setGreenMode=false;save();buildMap();update();toast('Green set for this hole')}
+function setGreen(p){const r=cur(),c=S.courses[r.courseId];c.custom=c.custom||{};c.custom[baseHole(r,r.hole)]=p;setGreenMode=false;save();buildMap();update();toast('Green set for this hole')}
 function drawShots(){
   if(!L_.shots)return;
   L_.shots.clearLayers();
@@ -998,10 +1003,11 @@ function nextHoleOf(r){const ns=r.holes.map(h=>h.n-1),i=ns.indexOf(r.hole);retur
 // which mapped hole is this spot on: its green, its tee, or along its line
 function holeAt(P,c,nums){
   let g=null,t=null,f=null;
+  const ci=cur()?.hole??0,w=i=>{const d=i-ci;return(d>=0?d:9-d)*1e-3};  // same spot on both loops: next holes first
   for(const i of nums){const h=c.holes[i];if(!h?.line)continue;
-    if(h.green&&inPoly(P,h.green))g={i,how:'green',d:0};
-    const dt=hav(P,h.tee);if(dt<25&&(!t||dt<t.d))t={i,how:'tee',d:dt};
-    const dl=distToLine(P,h.line);if(dl<22&&(!f||dl<f.d))f={i,how:'fair',d:dl};
+    if(h.green&&inPoly(P,h.green)&&(!g||w(i)<w(g.i)))g={i,how:'green',d:0};
+    const dt=hav(P,h.tee)+w(i);if(dt<25&&(!t||dt<t.d))t={i,how:'tee',d:dt};
+    const dl=distToLine(P,h.line)+w(i);if(dl<22&&(!f||dl<f.d))f={i,how:'fair',d:dl};
   }
   return g||t||f;
 }
@@ -1079,7 +1085,7 @@ function clubSheet(rh){
 /* ================= stats engine ================= */
 function shotDistances(){
   const out=[];
-  for(const r of S.rounds){const c=S.courses[r.courseId];
+  for(const r of S.rounds){const c=courseOf(r);
     for(const h of r.holes){
       h.shots.forEach((s,i)=>{
         if(!s.club||!s.pos)return;
@@ -1178,7 +1184,7 @@ function coursesSection(){
     const tot=r=>r.holes.reduce((s,h)=>s+holeScore(h),0);
     const full=rs.filter(r=>r.holes.length===18&&r.holes.every(played)).map(tot);
     const set=Object.keys(c.custom||{}).length,m=mappedN(c);
-    const bits=[m?`${m} of ${c.holes.length} holes mapped`:'No hole map'];if(set)bits.push(`${set} green${set>1?'s':''} set by you`);
+    const n=holeCount(c),bits=[m?`${n?n+' holes · ':''}${m===c.holes.length?'all':m+' of '+c.holes.length} mapped`:'No hole map'];if(set)bits.push(`${set} green${set>1?'s':''} set by you`);
     if(c.rating)bits.push(`rating ${c.rating} / slope ${c.slope}`);
     bits.push(rs.length?`${rs.length} round${rs.length>1?'s':''}`+(full.length?` · best ${Math.min(...full)} · avg ${(full.reduce((a,b)=>a+b,0)/full.length).toFixed(1)}`:''):'no rounds yet');
     return`<div class="item"><span><b>${esc(c.name)}</b><span class="muted small">${bits.join(' · ')}</span></span><button class="btn ghost" data-del="${esc(c.id)}" style="min-height:36px;padding:6px 10px">Remove</button></div>`;
@@ -1212,7 +1218,7 @@ function renderBag(){
       <div class="row"><button class="btn" id="exp" style="flex:1">Copy backup</button><button class="btn" id="dlb" style="flex:1">Download backup</button></div>
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
-    <p class="note">Carry v1.15 · Course maps from OpenStreetMap contributors · Imagery © Esri</p>
+    <p class="note">Carry v1.16 · Course maps from OpenStreetMap contributors · Imagery © Esri</p>
   </section>`;
   document.querySelectorAll('[data-on]').forEach(x=>x.onchange=()=>{S.bag[+x.dataset.on].on=x.checked;save()});
   document.querySelectorAll('[data-d]').forEach(x=>x.onchange=()=>{S.bag[+x.dataset.d].d=Math.max(0,+x.value||0);save()});
