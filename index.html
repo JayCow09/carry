@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.8">
+<html lang="en" data-version="v1.9">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -169,6 +169,11 @@ table.sc{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;f
 .bagrow input[type=checkbox]{width:24px;height:24px}
 .bagrow input[type=number]{padding:8px}
 textarea{width:100%;min-height:120px;font:13px ui-monospace,monospace;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.autonote{display:flex;align-items:center;gap:12px;white-space:nowrap;bottom:auto;top:calc(84px + env(safe-area-inset-top))} /* top, so it never covers Mark shot */
+.autonote button{color:inherit;text-decoration:underline;font-weight:800;padding:4px 2px}
+.view.play.putt .step:has(#pt){outline:3px solid var(--acc2);background:color-mix(in srgb,var(--acc2) 14%,var(--panel))}
+.view.play.putt .step:has(#pt) button{width:56px;height:56px;font-size:28px}
+.view.play.putt .step:has(#pt) b{font-size:24px}
 .toast{position:fixed;left:50%;bottom:calc(80px + var(--safe-b));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:700;z-index:3000;font-size:14px}
 .leaflet-container{font-family:"Public Sans",sans-serif}
 .leaflet-control-attribution{font-size:9px!important}
@@ -644,7 +649,7 @@ function renderHole(){
   document.querySelectorAll('[data-fw]').forEach(b=>b.onclick=()=>{rh.fw=rh.fw===b.dataset.fw?null:b.dataset.fw;save();document.querySelectorAll('[data-fw]').forEach(x=>x.setAttribute('aria-pressed',rh.fw===x.dataset.fw))});
   document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{rh.putts=Math.max(0,rh.putts+ +b.dataset.p);save();refreshCtrl()});
   $('[data-pen]').onclick=()=>{rh.pen=(rh.pen+1)%4;save();refreshCtrl()};
-  $('#mark').onclick=()=>clubSheet(rh);
+  $('#mark').onclick=()=>{if(autoHole(playerPos(),'mark')){const r2=cur();clubSheet(r2.holes.find(h=>h.n===r2.hole+1))}else clubSheet(rh)};
   $('#stroke').onclick=()=>{rh.shots.push({club:null,pos:null});save();refreshCtrl()};
   $('#undo').onclick=()=>{if(rh.putts){rh.putts--}else if(rh.shots.length){rh.shots.pop()}else if(rh.pen){rh.pen--}save();refreshCtrl();drawShots()};
   buildMap();
@@ -656,7 +661,7 @@ function moveHole(d){
   const r=cur(),ns=r.holes.map(h=>h.n-1),i=ns.indexOf(r.hole)+d;
   if(i<0)return;
   if(i>=ns.length){go('card');return}
-  r.hole=ns[i];previewPos=null;target=null;save();renderHole();
+  holdAuto();r.hole=ns[i];previewPos=null;target=null;PV.on=false;PV.off=false;PV.left=false;save();renderHole();
 }
 function refreshCtrl(){
   const r=cur(),rh=r.holes.find(h=>h.n===r.hole+1);
@@ -669,9 +674,9 @@ function buildMap(){
   map=L.map('map',{zoomControl:false,attributionControl:true,maxZoom:20,tap:true});
   L.tileLayer(TILE,{maxZoom:20,maxNativeZoom:19,attribution:'Imagery © Esri · Course © OpenStreetMap'}).addTo(map);
   const g=greenOf(r.hole);
-  if(h?.line){map.fitBounds(L.latLngBounds([...h.line,...(g.poly||[])]).pad(.12))}
-  else if(g.center){map.setView(g.center,18)}
+  if(h?.line||g.center)fitHole();
   else map.setView(me||c.pos,17);
+  $('.view.play')?.classList.toggle('putt',PV.on&&!PV.off);
   if(h?.line)L.polyline(h.line,{color:'#fff',weight:2,opacity:.55,dashArray:'4 6'}).addTo(map);
   if(g.poly)L.polygon(g.poly,{color:'#fff',weight:2,fillOpacity:.08}).addTo(map);
   (h?.haz||[]).forEach(z=>L.polygon(z.p,{color:z.k==='water'?'#62b6ff':'#f1dfa8',weight:1.5,fillOpacity:.1}).addTo(map));
@@ -719,6 +724,9 @@ function update(err){
   if(away!=null&&away>3000&&!preview&&!forceLive){preview=true;previewWhy='away'}
   if(away!=null&&away<=3000&&preview&&previewWhy==='away'){preview=false;previewWhy=null;previewPos=null}
   const P=playerPos();
+  if(P&&!preview&&autoHole(P))return;                          // moved hole: renderHole() redrew everything
+  if(P)puttView(P,g);
+  const putt=PV.on&&!PV.off,dst=(a,b)=>putt?Math.round(hav(a,b)*3.281)+' ft':Math.round(yd(a,b));
   // gps chip
   const gp=[];
   if(preview)gp.push(`<span class="chip warn">${previewWhy==='denied'?'Location blocked':`You're ${(away/1609).toFixed(1)} mi away`} · preview, drag the grey dot</span>`);
@@ -728,7 +736,12 @@ function update(err){
   else if(me&&forceLive&&away>3000)gp.push(`<button class="chip" id="pvon">Preview mode</button>`);
   if(!g.center||setGreenMode)gp.push(`<button class="chip warn" id="sg">${setGreenMode?'Tap the green centre…':'Set green'}</button>`);
   else if(!g.poly)gp.push(`<button class="chip" id="sg">Move green</button>`);
+  if(PV.on)gp.push(`<button class="chip" id="pvx">${putt?'Show whole hole':'Putting view'}</button>`);
+  const nh=nextHoleOf(r);
+  if(PV.left&&nh!=null&&played(rh)&&(!c.holes[nh]?.line||S.settings.autoHole===false))gp.push(`<button class="chip warn" id="nxh">Hole ${nh+1} ›</button>`);
   $('#gps').innerHTML=gp.join('');
+  $('#pvx')&&($('#pvx').onclick=()=>{PV.off=!PV.off;$('.view.play').classList.toggle('putt',PV.on&&!PV.off);fitHole();update()});
+  $('#nxh')&&($('#nxh').onclick=()=>moveHole(1));
   $('#sg')&&($('#sg').onclick=()=>{setGreenMode=!setGreenMode;update()});
   $('#live')&&($('#live').onclick=()=>{preview=false;previewWhy=null;forceLive=true;previewPos=null;update()});
   $('#pvon')&&($('#pvon').onclick=()=>{forceLive=false;update()});
@@ -736,21 +749,22 @@ function update(err){
   if(P){
     if(!L_.me){L_.me=L.circleMarker(P,{radius:9,color:'#fff',weight:3,fillColor:'#2b7cff',fillOpacity:1}).addTo(map)}
     L_.me.setLatLng(P);L_.me.setStyle({fillColor:preview?'#8a8f98':'#2b7cff'});
-    if(preview&&!L_.drag){L_.drag=L.marker(P,{draggable:true,opacity:0,icon:L.divIcon({className:'',iconSize:[44,44]})}).addTo(map);L_.drag.on('drag',e=>{previewPos=[e.latlng.lat,e.latlng.lng];update()})}
+    if(preview&&!L_.drag){L_.drag=L.marker(P,{draggable:true,opacity:0,icon:L.divIcon({className:'',iconSize:[44,44]})}).addTo(map);L_.drag.on('drag',e=>{previewPos=[e.latlng.lat,e.latlng.lng];update()});L_.drag.on('dragend',()=>{if(!autoHole(playerPos(),'drop'))update()})}
     if(!preview&&L_.drag){L_.drag.remove();L_.drag=null}
     if(L_.drag&&!previewPos)L_.drag.setLatLng(P);
   }
   // yardages
   if(P&&g.center){
     const y=fmb(P,g.poly,g.center);
-    $('#yd').innerHTML=`<div class="r"><span>Back</span>${r0(y.b)}</div><div class="mid">${r0(y.m)}</div><div class="r"><span>Front</span>${r0(y.f)}</div><div class="rec">${y.m<600?'≈ '+esc(recClub(y.m)||''):''}</div>`;
+    if(putt)$('#yd').innerHTML=`<div class="mid">${Math.round(hav(P,g.center)*3.281)}<small style="font-size:22px;letter-spacing:0"> ft</small></div><div class="rec">On the green · to centre${g.poly?'':' (set point)'}</div><div class="small muted">Tap the pin for an exact distance</div>`;
+    else $('#yd').innerHTML=`<div class="r"><span>Back</span>${r0(y.b)}</div><div class="mid">${r0(y.m)}</div><div class="r"><span>Front</span>${r0(y.f)}</div><div class="rec">${y.m<600?'≈ '+esc(recClub(y.m)||''):''}</div>`;
     L_.line.setLatLngs(target?[]:[P,g.center]);
   }else $('#yd').innerHTML=`<div class="mid">–</div><div class="small muted">${g.center?'No position':'Green not mapped'}</div>`;
   // target
   if(L_.t){L_.t.remove();L_.t=null}
   if(target&&P){
-    const a=Math.round(yd(P,target)),b=g.center?Math.round(yd(target,g.center)):null;
-    L_.tline.setLatLngs(g.center?[P,target,g.center]:[P,target]);
+    const a=dst(P,target),b=g.center&&!putt?dst(target,g.center):null;
+    L_.tline.setLatLngs(g.center&&!putt?[P,target,g.center]:[P,target]);
     L_.t=L.layerGroup([L.circleMarker(target,{radius:7,color:'#ffd166',weight:3,fillOpacity:0}),
       L.marker(midpt(P,target),{icon:L.divIcon({className:'tgt',html:`<div>${a}</div>`,iconSize:[0,0]}),interactive:false})].concat(b!=null?[L.marker(midpt(target,g.center),{icon:L.divIcon({className:'tgt',html:`<div>${b}</div>`,iconSize:[0,0]}),interactive:false})]:[])).addTo(map);
   }else L_.tline.setLatLngs([]);
@@ -764,6 +778,86 @@ function update(err){
   const last=[...rh.shots].reverse().find(s=>s.pos);
   if(last&&P){$('#ls').classList.remove('hide');$('#lsv').textContent=`Last shot${last.club?' ('+last.club+')':''}: ${Math.round(yd(last.pos,P))} yd`}
   else $('#ls').classList.add('hide');
+}
+/* ================= automation: hole by location + putting view =================
+   Hole: each mapped hole is a geofence (its tee, its line, its green). A switch needs the
+   same answer over several GPS fixes, and stricter proof when you're still near the hole
+   you're on, so a stray fix or a neighbouring fairway doesn't flip holes. Changing hole by
+   hand pauses auto-switching for that spot. Switching only changes which hole is shown;
+   strokes stay on the hole they were entered on.
+   Putting view: inside the green outline (or near the set green point) the map zooms to the
+   green, distances show in feet and the putts counter is highlighted. */
+const AH={cand:null,how:null,since:0,n:0,hold:null,from:null,fromT:0};
+const PV={on:false,n:0,off:false,left:false};
+function nextHoleOf(r){const ns=r.holes.map(h=>h.n-1),i=ns.indexOf(r.hole);return i>=0&&i<ns.length-1?ns[i+1]:null}
+// which mapped hole is this spot on: its green, its tee, or along its line
+function holeAt(P,c,nums){
+  let g=null,t=null,f=null;
+  for(const i of nums){const h=c.holes[i];if(!h?.line)continue;
+    if(h.green&&inPoly(P,h.green))g={i,how:'green',d:0};
+    const dt=hav(P,h.tee);if(dt<25&&(!t||dt<t.d))t={i,how:'tee',d:dt};
+    const dl=distToLine(P,h.line);if(dl<22&&(!f||dl<f.d))f={i,how:'fair',d:dl};
+  }
+  return g||t||f;
+}
+function onGreenNow(P,g,was){
+  if(!P||!g.center)return false;
+  if(g.poly)return inPoly(P,g.poly)||(was&&distToLine(P,[...g.poly,g.poly[0]])<5);
+  return hav(P,g.center)<(was?20:12);
+}
+function holdAuto(){const r=cur(),c=courseOf(r),P=playerPos();const hit=P&&c?holeAt(P,c,r.holes.map(h=>h.n-1)):null;AH.hold={at:hit?hit.i:null,until:Date.now()+120000};AH.cand=null}
+// returns true when it moved to another hole
+function autoHole(P,why){
+  const r=cur(),c=courseOf(r);
+  if(S.settings.autoHole===false||!P||!c||setGreenMode||document.querySelector('.sheet'))return false;
+  if(!preview&&(acc==null||acc>30))return false;
+  const nums=r.holes.map(h=>h.n-1),hit=holeAt(P,c,nums),now=Date.now();
+  if(AH.hold){
+    if(hit&&hit.i!==AH.hold.at&&now>AH.hold.until)AH.hold=null;
+    else if(now>AH.hold.until+600000)AH.hold=null;
+    else return false;
+  }
+  const k=hit&&hit.i!==r.hole?hit.i:null;
+  if(k!==AH.cand||(hit&&hit.how!==AH.how)){AH.cand=k;AH.how=hit?.how||null;AH.since=now;AH.n=0}
+  if(k==null)return false;
+  AH.n++;
+  const h=c.holes[r.hole],g=greenOf(r.hole);
+  if(onGreenNow(P,g,PV.on))return false;                       // still on this hole's green
+  // a ball in a neighbouring fairway shouldn't move you: quick switches are for the next hole's
+  // tee, or the next hole once this one has putts; anything else needs you to stay there a while
+  const near=h?.line?distToLine(P,h.line):1e9,isNext=k===nextHoleOf(r),done=r.holes.find(x=>x.n===r.hole+1).putts>0;
+  let need;                                                    // [seconds, fixes] before switching
+  if(hit.how==='tee')need=isNext?(done?[8,2]:[45,4]):(near>22?[150,10]:null);
+  else if(hit.how==='green')need=near>22?(isNext||done?[15,3]:[60,5]):null;
+  else need=isNext&&done?[15,2]:(near>40?[150,10]:null);
+  if(!need)return false;
+  const instant=why==='drop'||(why==='mark'&&isNext&&(done||(hit.how==='tee'&&near>22)));
+  if(!instant&&(now-AH.since<need[0]*1000||AH.n<need[1]))return false;
+  const from=r.hole;
+  r.hole=k;target=null;AH.cand=null;PV.on=false;PV.off=false;PV.left=false;save();renderHole();
+  autoNote(`Hole ${k+1} · by location`,()=>{holdAuto();cur().hole=from;target=null;save();renderHole()});
+  return true;
+}
+function autoNote(msg,undo){
+  document.querySelectorAll('.autonote').forEach(x=>x.remove());
+  const t=document.createElement('div');t.className='toast autonote';t.innerHTML=`<span>${esc(msg)}</span><button>Undo</button>`;
+  t.querySelector('button').onclick=()=>{t.remove();undo()};
+  document.body.appendChild(t);setTimeout(()=>t.remove(),7000);
+}
+function fitHole(){
+  if(!map)return;const r=cur(),c=courseOf(r),h=c.holes[r.hole],g=greenOf(r.hole);
+  const o={animate:false};                                     // no zoom animation: a hole switch can remove the map mid-animation
+  if(PV.on&&!PV.off){if(g.poly)map.fitBounds(L.latLngBounds(g.poly).pad(.35),{maxZoom:20,...o});else map.setView(g.center,20,o);return}
+  if(h?.line)map.fitBounds(L.latLngBounds([...h.line,...(g.poly||[])]).pad(.12),o);else if(g.center)map.setView(g.center,18,o);
+}
+// putting view on/off; returns true when it changed
+function puttView(P,g){
+  const on=onGreenNow(P,g,PV.on);
+  if(on===PV.on){PV.n=0;return false}
+  if(!preview&&++PV.n<2)return false;                           // two fixes in a row
+  PV.n=0;PV.on=on;if(!on){PV.off=false;PV.left=true}else PV.left=false;
+  $('.view.play')?.classList.toggle('putt',PV.on&&!PV.off);fitHole();
+  return true;
 }
 const midpt=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
 function clubSheet(rh){
@@ -831,7 +925,7 @@ function renderCard(){
     `<div class="row" style="margin-top:16px"><button class="btn pri" id="fin" style="flex:1">Finish round</button><button class="btn ghost" id="del">Discard</button></div>`}
     <p class="note">Tap a hole to jump to it. GIR is worked out from strokes before putting.</p>
   </section>`;
-  document.querySelectorAll('tr[data-h]').forEach(t=>t.onclick=()=>{if(r.done)return;r.hole=+t.dataset.h;save();go('play')});
+  document.querySelectorAll('tr[data-h]').forEach(t=>t.onclick=()=>{if(r.done)return;if(r.id===S.cur)holdAuto();r.hole=+t.dataset.h;PV.on=false;PV.off=false;PV.left=false;save();go('play')});
   $('#fin')&&($('#fin').onclick=()=>{const left=r.holes.filter(h=>!played(h)).length;if(left&&!confirm2(`Finish with ${left} hole${left>1?'s':''} blank?`,()=>finish(r)))return;if(!left)finish(r)});
   $('#reopen')&&($('#reopen').onclick=()=>{r.done=false;S.cur=r.id;save();renderCard()});
   $('#del').onclick=()=>confirm2('Delete this round for good?',()=>{S.rounds=S.rounds.filter(x=>x!==r);if(S.cur===r.id)S.cur=null;save();renderCard()});
@@ -882,6 +976,7 @@ function renderBag(){
     <div class="row" style="margin-top:10px"><input id="nc" placeholder="Add club (e.g. 3H)"><button class="btn" id="add">Add</button></div>
     <div class="sec"><h2>On the course</h2>
       <label class="bagrow" style="grid-template-columns:auto 1fr"><input type="checkbox" id="wk" ${S.settings.wake?'checked':''}><span>Keep the screen on during a round</span></label>
+      <label class="bagrow" style="grid-template-columns:auto 1fr"><input type="checkbox" id="ah" ${S.settings.autoHole!==false?'checked':''}><span>Switch holes by location <span class="muted small">(mapped courses; the arrows always work)</span></span></label>
       <div class="field" style="margin-top:12px"><label>Screen colours</label>
         <div class="fw" id="thm">${[['auto','Auto'],['sun','Sun'],['dark','Dark']].map(([k,n])=>`<button data-t="${k}" aria-pressed="${(S.settings.theme||'auto')===k}">${n}</button>`).join('')}</div>
         <p class="small muted" style="margin:6px 0 0">Sun is extra bold and high contrast for bright daylight. Auto follows your phone.</p></div></div>
@@ -893,12 +988,13 @@ function renderBag(){
       <div class="row"><button class="btn" id="exp" style="flex:1">Copy backup</button><button class="btn" id="dlb" style="flex:1">Download backup</button></div>
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
-    <p class="note">Carry v1.8 · Course maps from OpenStreetMap contributors · Imagery © Esri</p>
+    <p class="note">Carry v1.9 · Course maps from OpenStreetMap contributors · Imagery © Esri</p>
   </section>`;
   document.querySelectorAll('[data-on]').forEach(x=>x.onchange=()=>{S.bag[+x.dataset.on].on=x.checked;save()});
   document.querySelectorAll('[data-d]').forEach(x=>x.onchange=()=>{S.bag[+x.dataset.d].d=Math.max(0,+x.value||0);save()});
   $('#add').onclick=()=>{const n=$('#nc').value.trim().slice(0,5);if(!n)return;S.bag.splice(S.bag.length-1,0,{n,d:100,on:true});save();renderBag()};
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
+  $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
   document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{S.settings.theme=b.dataset.t;save();applyTheme();renderBag()});
   $('#rep').onclick=()=>window.carryReport?window.carryReport.open():toast('Reporter not loaded. Reopen the app while online.');
   $('#exp').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S));toast('Backup copied')}catch(e){$('#imp').value=JSON.stringify(S);toast('Copy the text in the box')}};
@@ -926,7 +1022,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 go('play');
 setTimeout(runQueue,1500);
 window.__yb={ // hooks for automated tests only; nothing in the app calls these
-  get S(){return S},buildCourse,fmb,frontCarry,handicap,clubAverages,setPreview(p){preview=true;previewPos=p;update()}};
+  get S(){return S},buildCourse,fmb,frontCarry,handicap,clubAverages,setPreview(p){preview=true;previewPos=p;update()},holeAt,autoHole,PV,AH,setLive(p,a){me=p;acc=a??5;preview=false;previewWhy=null;forceLive=true;onGPS()}};
 }
 </script>
 </body>
