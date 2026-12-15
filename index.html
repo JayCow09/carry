@@ -265,6 +265,7 @@ table.sc{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;f
 .sc td:first-child,.sc th:first-child{text-align:left}
 .sc tr.tot td{font-weight:800;border-bottom:2px solid var(--ink)}
 .sc tr[data-h]{cursor:pointer}
+.leaflet-pane.fog{filter:blur(9px)}
 .hdots{font-style:normal;color:var(--acc2);font-size:18px;line-height:0;margin-left:3px;letter-spacing:-2px;vertical-align:-1px}
 .netl{display:grid;gap:2px;margin:4px 0 12px;padding:12px 14px;border-radius:14px;background:var(--panel)}
 .netl b{font-size:20px}.netl0{margin:0 0 10px}
@@ -1278,6 +1279,7 @@ function buildMap(){
   if(h?.line||g.center)fitHole();
   else map.setView(me||c.pos,17);
   $('.view.play')?.classList.toggle('putt',PV.on&&!PV.off);
+  drawFog(h,g,drawn);
   if(h?.line)L.polyline(h.line,{color:'#fff',weight:2,opacity:drawn?.8:.55,dashArray:'4 6'}).addTo(map);
   // the drawn map already shows greens and hazards; satellite needs them outlined
   if(!drawn&&g.poly)L.polygon(g.poly,{color:'#fff',weight:2,fillOpacity:.08}).addTo(map);
@@ -1297,8 +1299,33 @@ function buildMap(){
    satellite photos. Works offline and reads well in sun. Satellite stays one tap away. */
 const hasArt=c=>!!(c?.art&&(c.art.fw?.length||c.art.green?.length));
 const mapStyle=c=>hasArt(c)&&S.settings.mapStyle!=='sat'?'drawn':'sat';
+function mapPane(n,z){let p=map.getPane(n);if(!p){p=map.createPane(n);p.style.zIndex=z;p.style.pointerEvents='none'}return n}
+/* "fog of war": everything outside this hole's corridor (tee, fairway line, green, plus a margin)
+   sits under a soft dark veil, so the hole you're on stands out. Between the course art and
+   the overlays (lines, pin, you), so those stay bright. Blurred edge via the pane's CSS filter. */
+function holeCorridor(h,g){
+  const pts=[...h.line];if(g.center&&hav(pts[pts.length-1],g.center)>10)pts.push(g.center);
+  const o=pts[0],kx=Math.cos(o[0]*RAD)*111320,ky=110540;
+  const xy=p=>[(p[1]-o[1])*kx,(p[0]-o[0])*ky],ll=q=>[o[0]+q[1]/ky,o[1]+q[0]/kx];
+  const P=pts.map(xy),n=P.length,W=38;
+  const gr=g.poly?Math.max(...g.poly.map(q=>hav(q,g.center||pts[n-1]))):18,Re=Math.max(W,gr+14);
+  const nrm=(a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;return[-dy/l,dx/l]};
+  const N=P.map((p,i)=>{const a=i>0?nrm(P[i-1],p):null,b=i<n-1?nrm(p,P[i+1]):null,v=a&&b?[a[0]+b[0],a[1]+b[1]]:(a||b),l=Math.hypot(...v)||1;return[v[0]/l,v[1]/l]});
+  const w=i=>i===n-1?Re:W,L=[],Rr=[];
+  P.forEach((p,i)=>{L.push([p[0]+N[i][0]*w(i),p[1]+N[i][1]*w(i)]);Rr.push([p[0]-N[i][0]*w(i),p[1]-N[i][1]*w(i)])});
+  const cap=(c,nv,rad,dir)=>{const a0=Math.atan2(nv[1],nv[0]),out=[];for(let k=1;k<12;k++){const a=a0+dir*Math.PI*k/12;out.push([c[0]+Math.cos(a)*rad,c[1]+Math.sin(a)*rad])}return out};
+  const ring=[...L,...cap(P[n-1],N[n-1],Re,-1),...Rr.reverse(),...cap(P[0],[-N[0][0],-N[0][1]],W,-1)];
+  return ring.map(ll);
+}
+function drawFog(h,g,drawn){
+  if(!h?.line||h.line.length<2)return;
+  const o=h.line[0],d=.08,outer=[[o[0]-d,o[1]-d*1.4],[o[0]-d,o[1]+d*1.4],[o[0]+d,o[1]+d*1.4],[o[0]+d,o[1]-d*1.4]];
+  const R=L.svg({padding:.6,pane:mapPane('fog',395)});
+  map.getPane('fog').classList.add('fog');
+  L.polygon([outer,holeCorridor(h,g)],{renderer:R,interactive:false,stroke:false,fillColor:drawn?'#0d1f12':'#000',fillOpacity:drawn?.42:.38}).addTo(map);
+}
 function drawCourse(c){
-  const a=c.art,R=L.svg({padding:.6}),P=(k,o)=>(a[k]||[]).forEach(p=>L.polygon(p,{renderer:R,interactive:false,...o}).addTo(map));
+  const a=c.art,R=L.svg({padding:.6,pane:mapPane('art',390)}),P=(k,o)=>(a[k]||[]).forEach(p=>L.polygon(p,{renderer:R,interactive:false,...o}).addTo(map));
   P('outline',{stroke:false,fillColor:'url(#a-rough)',fillOpacity:1});
   P('range',{stroke:false,fillColor:'url(#a-rough)',fillOpacity:1});
   P('rough',{stroke:false,fillColor:'url(#a-rough)',fillOpacity:1});
