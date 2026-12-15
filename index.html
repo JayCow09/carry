@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.25.0">
+<html lang="en" data-version="v1.25.1">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -115,15 +115,15 @@ body.focus nav.tabs{display:none}
 .welcome>*{position:relative;z-index:1}
 /* a real hole in the drawn-map style, softly blurred, with a glow at the top and shade under the text */
 .welcome .wl-bg{position:absolute;inset:-12px;z-index:0;width:calc(100% + 24px);height:calc(100% + 24px);filter:blur(2.5px) saturate(1.15) brightness(1.04)}
-.welcome::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:linear-gradient(180deg,rgba(8,36,18,.6) 0%,rgba(8,36,18,0) 13%,rgba(8,36,18,0) 26%,rgba(8,36,18,.5) 40%,rgba(8,36,18,.55) 52%,rgba(8,36,18,.5) 64%,rgba(8,36,18,.12) 76%,rgba(8,36,18,.4) 100%)}
-:root[data-theme=dark] .welcome::after{background:linear-gradient(180deg,rgba(0,0,0,.6) 0%,rgba(0,0,0,.25) 16%,rgba(0,0,0,.25) 26%,rgba(0,0,0,.62) 40%,rgba(0,0,0,.66) 52%,rgba(0,0,0,.62) 64%,rgba(0,0,0,.3) 76%,rgba(0,0,0,.55) 100%)}
-@media (prefers-color-scheme:dark){:root:not([data-theme]) .welcome::after{background:linear-gradient(180deg,rgba(0,0,0,.6) 0%,rgba(0,0,0,.25) 16%,rgba(0,0,0,.25) 26%,rgba(0,0,0,.62) 40%,rgba(0,0,0,.66) 52%,rgba(0,0,0,.62) 64%,rgba(0,0,0,.3) 76%,rgba(0,0,0,.55) 100%)}}
+.welcome::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:linear-gradient(180deg,rgba(8,36,18,.5) 0%,rgba(8,36,18,.22) 18%,rgba(8,36,18,.12) 42%,rgba(8,36,18,.12) 58%,rgba(8,36,18,.3) 80%,rgba(8,36,18,.5) 100%)}
+:root[data-theme=dark] .welcome::after{background:linear-gradient(180deg,rgba(0,0,0,.6) 0%,rgba(0,0,0,.35) 18%,rgba(0,0,0,.25) 42%,rgba(0,0,0,.25) 58%,rgba(0,0,0,.42) 80%,rgba(0,0,0,.6) 100%)}
+@media (prefers-color-scheme:dark){:root:not([data-theme]) .welcome::after{background:linear-gradient(180deg,rgba(0,0,0,.6) 0%,rgba(0,0,0,.35) 18%,rgba(0,0,0,.25) 42%,rgba(0,0,0,.25) 58%,rgba(0,0,0,.42) 80%,rgba(0,0,0,.6) 100%)}}
 :root[data-theme=sun] .welcome .wl-bg{filter:blur(2px)}
-:root[data-theme=sun] .welcome::after{background:linear-gradient(180deg,rgba(0,0,0,.6) 0%,transparent 13%,transparent 24%,rgba(0,0,0,.78) 38%,rgba(0,0,0,.82) 52%,rgba(0,0,0,.78) 66%,rgba(0,0,0,.2) 78%,rgba(0,0,0,.5) 100%)}
+:root[data-theme=sun] .welcome::after{background:linear-gradient(180deg,rgba(0,0,0,.5) 0%,rgba(0,0,0,.25) 18%,rgba(0,0,0,.16) 42%,rgba(0,0,0,.16) 58%,rgba(0,0,0,.32) 80%,rgba(0,0,0,.5) 100%)}
 .wl-hero{flex:1;display:flex;flex-direction:column;justify-content:center;padding:12px 6px}
-.welcome .eyebrow{color:#d8f3df;text-shadow:0 1px 8px rgba(0,0,0,.4)}
-.welcome h1{font-size:clamp(40px,12vw,56px);letter-spacing:-.5px;margin-bottom:12px;text-shadow:0 2px 18px rgba(0,0,0,.35)}
-.welcome .lede{font-size:18px;line-height:1.4;margin:0;max-width:30ch;color:#f1faf3;text-shadow:0 1px 10px rgba(0,0,0,.4)}
+.welcome .eyebrow{color:#d8f3df;text-shadow:0 1px 3px rgba(0,0,0,.55),0 0 14px rgba(0,0,0,.45)}
+.welcome h1{font-size:clamp(40px,12vw,56px);letter-spacing:-.5px;margin-bottom:12px;text-shadow:0 2px 4px rgba(0,0,0,.35),0 0 24px rgba(0,0,0,.45)}
+.welcome .lede{font-size:18px;line-height:1.4;margin:0;max-width:30ch;color:#f1faf3;text-shadow:0 1px 3px rgba(0,0,0,.6),0 0 16px rgba(0,0,0,.5)}
 .wl-foot{padding:0 2px}
 .wl-go{background:#fff;color:#145a30;box-shadow:0 8px 24px rgba(0,0,0,.28)}
 :root[data-theme=dark] .wl-go{background:#6fd391;color:#0b2414}
@@ -220,7 +220,10 @@ body.focus nav.tabs{display:none}
 .step button{width:44px;height:44px;font-size:22px;font-weight:700}
 .step b{min-width:22px;text-align:center;font-variant-numeric:tabular-nums}
 .step label{font-size:12px;color:var(--mute);font-weight:700;padding-left:8px}
-.acts{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px}
+.acts{display:grid;grid-template-columns:3fr 1fr;gap:8px}
+#mark{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;transition:transform .5s,filter .5s}
+#mark small{font-size:11px;font-weight:500;opacity:.75;margin-top:2px}
+#mark.holding{transform:scale(.96);filter:brightness(.88)}
 .fw{display:flex;gap:6px;align-items:center}
 .fw button{flex:1;min-height:38px;border-radius:10px;background:var(--panel);font-weight:700;font-size:14px}
 .fw button[aria-pressed=true]{background:var(--acc);color:#fff}
@@ -435,9 +438,10 @@ function load(){
   // v1.0 stored every hazard twice (course-wide and per hole); drop the course-wide copies
   for(const c of Object.values(S.courses)){delete c.haz;delete c.greens}
   // courses saved before v1.16 may show fairways as water or a 9-hole course as 18, and before
-  // the drawn map came (fmt 5) they lack the fairway/rough outlines the drawn map needs: refresh them quietly
+  // the drawn map came (fmt 5) they lack the fairway/rough outlines the drawn map needs; before fmt 6,
+  // water cut at the map box edge was closed with a straight line into giant false lakes: refresh them quietly
   for(const c of Object.values(S.courses)){
-    if(c.fmt>=5||c.id[0]==='x'||!c.holes?.length)continue;
+    if(c.fmt>=6||c.id[0]==='x'||!c.holes?.length)continue;
     if(!S.queue.some(q=>q.id===c.id))S.queue.push({id:c.id,name:c.name,pos:c.pos,bb:c.bb||null,tries:0,next:0,refresh:true});
   }
 }
@@ -575,11 +579,11 @@ async function osmApiElements(bb,signal,depth=0){
 function osmToOverpass(els){
   const nodes=new Map(),ways=new Map(),seen=new Set(),out=[];
   els.forEach(e=>{if(e.type==='node')nodes.set(e.id,e);else if(e.type==='way')ways.set(e.id,e)});
-  const geom=w=>w.nodes.map(id=>nodes.get(id)).filter(Boolean).map(n=>({lat:n.lat,lon:n.lon}));
+  const geom=w=>w.nodes.map(id=>nodes.get(id)).map(n=>n?{lat:n.lat,lon:n.lon}:null);
   const want=t=>t&&(t.golf||t.natural==='water'||t.waterway==='riverbank'||t.leisure==='golf_course');
   els.forEach(e=>{
     const k=e.type+e.id;if(seen.has(k)||!want(e.tags))return;seen.add(k);
-    if(e.type==='way'){const g=geom(e);if(g.length>1)out.push({type:'way',id:e.id,tags:e.tags,geometry:g})}
+    if(e.type==='way'){const g=geom(e);if(g.filter(Boolean).length>1)out.push({type:'way',id:e.id,tags:e.tags,geometry:g})}
     else if(e.type==='relation')out.push({type:'relation',id:e.id,tags:e.tags,members:(e.members||[]).filter(m=>m.type==='way'&&ways.has(m.ref)).map(m=>({type:'way',ref:m.ref,role:m.role,geometry:geom(ways.get(m.ref))}))});
   });
   return out;
@@ -622,7 +626,7 @@ function buildCourse(c,els){
   const holes=[],greens=[],tees=[],haz=[],outline=[],art={};let tagged=0;
   for(const e of els){
     const t=e.tags||{};
-    if(t.leisure==='golf_course'){if(+t.holes>0)tagged=+t.holes;if(e.type==='way'&&e.geometry)outline.push(ring(e.geometry));else outline.push(...joinRings((e.members||[]).filter(m=>m.role==='outer'&&m.geometry?.length>1).map(m=>ring(m.geometry.filter(Boolean)))));continue}
+    if(t.leisure==='golf_course'){if(+t.holes>0)tagged=+t.holes;if(e.type==='way'&&e.geometry)outline.push(...joinRings(pieces(e.geometry)).filter(closed));else outline.push(...joinRings((e.members||[]).filter(m=>m.role==='outer'&&m.geometry?.length>1).flatMap(m=>pieces(m.geometry))).filter(closed));continue}
     // what a feature is comes from its tags; v1.4-1.10 treated every relation as water, which
     // turned multipolygon fairways (sent by the OSM API backup) into water hazards
     const kind=t.golf==='hole'?'hole':t.golf==='green'?'green':t.golf==='tee'?'tee':t.golf==='bunker'?'bunker':
@@ -633,20 +637,31 @@ function buildCourse(c,els){
     // [outer ring, ...holes]; cart paths are lines
     const keep=(g,holes=[])=>{if(kind==='hole'||g.length<3)return;const a=art[kind]||(art[kind]=[]);
       if(kind==='path')a.push(thin(g,2));else a.push([thin(g,1.5),...holes.filter(h=>inPoly(h[0],g)).map(h=>thin(h,1.5))])};
+    // An area is only drawn and used as a hazard when its outline closes. The map servers cut big
+    // features (rivers, reservoirs) at the edge of the course box, and closing a cut outline with a
+    // straight line made giant false water shapes (Fall River CC). Cut water is drawn as shoreline.
+    const area=(outer,inner)=>{
+      for(const g of outer){
+        if(g.length<3)continue;
+        if(!closed(g)){if(kind==='water')(art.shore||(art.shore=[])).push(thin(g,2));continue}
+        keep(g,inner.filter(closed));
+        if(kind==='green')greens.push(g);else if(kind==='tee')tees.push(g);else if(kind==='bunker'||kind==='water')haz.push({k:kind,p:g,inner:inner.filter(closed)});
+      }
+    };
     if(e.type==='relation'){
       // a multipolygon's rings can be split over several ways: join them before using them
-      const rings=role=>joinRings((e.members||[]).filter(m=>(m.role==='inner')===(role==='inner')&&m.geometry?.length>1).map(m=>ring(m.geometry.filter(Boolean))));
-      const inner=rings('inner');
-      rings('outer').forEach(g=>{if(g.length<3)return;keep(g,inner);if(kind==='green')greens.push(g);else if(kind==='bunker'||kind==='water')haz.push({k:kind,p:g})});continue}
+      const rings=role=>joinRings((e.members||[]).filter(m=>(m.role==='inner')===(role==='inner')&&m.geometry?.length>1).flatMap(m=>pieces(m.geometry)));
+      area(rings('outer'),rings('inner'));continue}
     if(!e.geometry)continue;
-    const g=ring(e.geometry.filter(Boolean));if(g.length<2)continue;
-    keep(g);
-    if(t.golf==='hole')holes.push({ref:t.ref,par:+t.par||null,hcp:+t.handicap||null,line:g});
-    else if(t.golf==='green')greens.push(g);
-    else if(t.golf==='tee')tees.push(g);
-    else if(t.golf==='bunker')haz.push({k:'bunker',p:g});
-    else if(['water_hazard','lateral_water_hazard'].includes(t.golf)||t.natural==='water')haz.push({k:'water',p:g});
+    if(kind==='hole'){const g=ring(e.geometry.filter(Boolean));if(g.length>1)holes.push({ref:t.ref,par:+t.par||null,hcp:+t.handicap||null,line:g});continue}
+    if(kind==='path'){pieces(e.geometry).forEach(g=>keep(g));continue}
+    area(joinRings(pieces(e.geometry)),[]);
   }
+  const onCourse=holes.flatMap(h=>[h.line[0],h.line[h.line.length-1]]);
+  const covers=(g,inner)=>onCourse.some(p=>inPoly(p,g)&&!inner.some(q=>inPoly(p,q)));
+  for(let k=haz.length-1;k>=0;k--)if(haz[k].k==='water'&&covers(haz[k].p,haz[k].inner||[]))haz.splice(k,1);
+  haz.forEach(z=>delete z.inner);
+  if(art.water)art.water=art.water.filter(([g,...inner])=>!covers(g,inner));
   // the bbox can reach into a neighbouring course: keep holes that touch this course's outline
   const inside=h=>outline.some(o=>o.length>2&&(inPoly(h.line[0],o)||inPoly(h.line[h.line.length-1],o)));
   const own=outline.length&&holes.some(inside)?holes.filter(inside):holes;
@@ -667,7 +682,7 @@ function buildCourse(c,els){
   // how many holes the course has: OSM's holes tag on the course, else the highest hole number
   const nHoles=tagged||(max>9?18:max>0?9:null);
   if(outline.length)art.outline=outline.map(o=>thin(o,1.5));
-  return{id:c.id,name:c.name,pos:c.pos,bb:c.bb||null,holes:slots,nHoles,art,rating:null,slope:null,loaded:Date.now(),fmt:5};
+  return{id:c.id,name:c.name,pos:c.pos,bb:c.bb||null,holes:slots,nHoles,art,rating:null,slope:null,loaded:Date.now(),fmt:6};
 }
 const mappedN=c=>(c?.holes||[]).filter(h=>h&&h.line).length;
 /* hole number -> [main line, second route if the number is mapped twice] */
@@ -676,6 +691,9 @@ function numberHoles(hs){
   return new Map([...by.entries()].sort((a,b)=>a[0]-b[0]));
 }
 /* keep stored hazard outlines small: drop points closer than ~3 m and round to ~10 cm */
+// a way's points split where the map server left gaps (nodes outside the box): each run is a piece
+function pieces(geom){const out=[];let cur=[];for(const p of geom){if(p)cur.push([p.lat,p.lon]);else{if(cur.length>1)out.push(cur);cur=[]}}if(cur.length>1)out.push(cur);return out}
+const closed=g=>g.length>3&&g[0][0]===g[g.length-1][0]&&g[0][1]===g[g.length-1][1];
 /* join way pieces that share end points into rings (OSM multipolygons are often split up) */
 function joinRings(ws){
   const same=(a,b)=>a[0]===b[0]&&a[1]===b[1],out=[],left=ws.map(w=>w.slice());
@@ -1074,7 +1092,7 @@ function renderHole(){
         </div>
         <div class="step"><label>Pen</label><button data-pen aria-label="Add penalty">+</button><b id="pn">${rh.pen}</b></div>
       </div>
-      <div class="acts"><button class="btn pri" id="mark">Mark shot</button><button class="btn" id="stroke">+ Stroke</button><button class="btn" id="undo">Undo</button></div>
+      <div class="acts"><button class="btn pri" id="mark">Mark shot<small>Hold to add a stroke only</small></button><button class="btn" id="undo">Undo</button></div>
     </div></section>`;
   $('#menu').onclick=roundMenu;
   $('#topar').onclick=()=>go('card');
@@ -1084,8 +1102,13 @@ function renderHole(){
   document.querySelectorAll('[data-fw]').forEach(b=>b.onclick=()=>{rh.fw=rh.fw===b.dataset.fw?null:b.dataset.fw;save();document.querySelectorAll('[data-fw]').forEach(x=>x.setAttribute('aria-pressed',rh.fw===x.dataset.fw))});
   document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{rh.putts=Math.max(0,rh.putts+ +b.dataset.p);save();refreshCtrl()});
   $('[data-pen]').onclick=()=>{rh.pen=(rh.pen+1)%4;save();refreshCtrl()};
-  $('#mark').onclick=()=>{if(autoHole(playerPos(),'mark')){const r2=cur();clubSheet(r2.holes.find(h=>h.n===r2.hole+1))}else clubSheet(rh)};
-  $('#stroke').onclick=()=>{rh.shots.push({club:null,pos:null});save();refreshCtrl()};
+  // Tap: mark the shot where you stand. Hold: count a stroke without a spot (replaces the old + Stroke button).
+  const mk=$('#mark');let hold=null,held=false;
+  const endHold=()=>{clearTimeout(hold);hold=null;mk.classList.remove('holding')};
+  mk.addEventListener('pointerdown',()=>{held=false;mk.classList.add('holding');hold=setTimeout(()=>{held=true;endHold();rh.shots.push({club:null,pos:null});save();refreshCtrl();navigator.vibrate&&navigator.vibrate(30);toast('Stroke added')},500)});
+  ['pointerup','pointerleave','pointercancel'].forEach(e=>mk.addEventListener(e,endHold));
+  mk.addEventListener('contextmenu',e=>e.preventDefault());
+  mk.onclick=()=>{if(held){held=false;return}if(autoHole(playerPos(),'mark')){const r2=cur();clubSheet(r2.holes.find(h=>h.n===r2.hole+1))}else clubSheet(rh)};
   $('#undo').onclick=()=>{if(rh.putts){rh.putts--}else if(rh.shots.length){rh.shots.pop()}else if(rh.pen){rh.pen--}save();refreshCtrl();drawShots()};
   buildMap();
   startGPS();keepAwake();
@@ -1183,6 +1206,7 @@ function drawCourse(c){
   P('water',{color:'#9fd0f5',weight:1.5,fillColor:'url(#a-water)',fillOpacity:1});
   P('bunker',{color:'#c8b27a',weight:1.2,fillColor:'url(#a-sand)',fillOpacity:1});
   (a.path||[]).forEach(p=>L.polyline(p,{renderer:R,interactive:false,color:'#c9c4b4',weight:3,opacity:.75}).addTo(map));
+  (a.shore||[]).forEach(p=>L.polyline(p,{renderer:R,interactive:false,color:'#62b6ff',weight:3,opacity:.85}).addTo(map));
 }
 /* Hole up: the map turns so the tee is at the bottom and the green at the top. Leaflet can't
    rotate, so #map is made a square big enough to cover the screen at any angle and turned with
@@ -1687,7 +1711,7 @@ function renderSettings(){
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
     <div class="sec"><h2>About</h2><p class="small muted">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p></div>
-    <p class="note">Carry v1.25.0</p>
+    <p class="note">Carry v1.25.1</p>
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
