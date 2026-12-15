@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.26.5">
+<html lang="en" data-version="v1.27.0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -265,6 +265,9 @@ table.sc{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;f
 .sc td:first-child,.sc th:first-child{text-align:left}
 .sc tr.tot td{font-weight:800;border-bottom:2px solid var(--ink)}
 .sc tr[data-h]{cursor:pointer}
+.hdots{font-style:normal;color:var(--acc2);font-size:18px;line-height:0;margin-left:3px;letter-spacing:-2px;vertical-align:-1px}
+.netl{display:grid;gap:2px;margin:4px 0 12px;padding:12px 14px;border-radius:14px;background:var(--panel)}
+.netl b{font-size:20px}.netl0{margin:0 0 10px}
 .sc .s{display:inline-grid;place-items:center;width:30px;height:30px;font-weight:800}
 .s.bi{border-radius:50%;border:2px solid var(--acc2)}
 .s.ea{border-radius:50%;border:2px solid var(--acc2);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--acc2)}
@@ -1641,18 +1644,38 @@ function handicap(){
 }
 
 /* ================= CARD ================= */
+/* Net score: your course handicap for this round (from your handicap index and the round's
+   rating and slope, WHS style; a 9-hole round gets half) spread over the holes by difficulty,
+   hardest first. A finished round keeps the course handicap it had when you finished (r.ch). */
+function courseHcp(r,idx){
+  if(idx==null)return null;const n=r.holes.length,par=r.holes.reduce((s,h)=>s+h.par,0);
+  const sl=r.slope||113,adj=r.rating&&Math.abs(r.rating-par)<10?r.rating-par:0;
+  return Math.round(idx*(n/18)*sl/113+adj);
+}
+function netOf(r){
+  const ch=r.ch??courseHcp(r,handicap().idx);if(ch==null)return null;
+  const order=[...r.holes].sort((a,b)=>(a.hcp||a.n)-(b.hcp||b.n)||a.n-b.n),n=order.length,st={};
+  order.forEach((h,i)=>{st[h.n]=ch>=0?Math.floor(ch/n)+(i<ch%n?1:0):(i>=n+ch?-1:0)});
+  const pl=r.holes.filter(played),gross=pl.reduce((s,h)=>s+holeScore(h),0),net=gross-pl.reduce((s,h)=>s+st[h.n],0);
+  return{ch,st,net,toPar:net-pl.reduce((s,h)=>s+h.par,0),rough:!r.rating||!r.slope};
+}
+const dots=k=>k>0?'•'.repeat(k):k<0?'+':'';
 function renderCard(){
   const r=cur()||[...S.rounds].reverse()[0];
   if(!r){$('#main').innerHTML=`<section class="view"><div class="vhead"><h1>Scorecard</h1></div><p class="muted">No rounds yet. Start one from Play.</p></section>`;return}
+  const nt=netOf(r);
   const rows=(hs,label)=>{const p=hs.reduce((s,h)=>s+h.par,0),sc=hs.reduce((s,h)=>s+holeScore(h),0),pu=hs.reduce((s,h)=>s+h.putts,0);
     return hs.map(h=>{const s=holeScore(h),d=s-h.par,cl=!played(h)?'':d<=-2?'ea':d===-1?'bi':d===1?'bo':d>=2?'db':'';
-      return`<tr data-h="${h.n-1}"><td>${h.n}</td><td>${h.par}</td><td><span class="s ${cl}">${played(h)?s:'·'}</span></td><td>${played(h)?h.putts:'·'}</td><td>${h.par>=4&&h.fw?(h.fw==='Hit'?'✓':h.fw):''}</td><td>${played(h)&&h.shots.length+h.pen<=h.par-2?'✓':''}</td></tr>`}).join('')+
+      return`<tr data-h="${h.n-1}"><td>${h.n}${nt?.st[h.n]?`<i class="hdots" title="Handicap strokes">${dots(nt.st[h.n])}</i>`:''}</td><td>${h.par}</td><td><span class="s ${cl}">${played(h)?s:'·'}</span></td><td>${played(h)?h.putts:'·'}</td><td>${h.par>=4&&h.fw?(h.fw==='Hit'?'✓':h.fw):''}</td><td>${played(h)&&h.shots.length+h.pen<=h.par-2?'✓':''}</td></tr>`}).join('')+
       `<tr class="tot"><td>${label}</td><td>${p}</td><td>${sc||'·'}</td><td>${pu||'·'}</td><td></td><td></td></tr>`};
   const f=r.holes.filter(h=>h.n<=9),b=r.holes.filter(h=>h.n>9);
+  const tp=v=>v>0?'+'+v:v===0?'E':''+v;
   const tot=r.holes.reduce((s,h)=>s+holeScore(h),0),par=r.holes.filter(played).reduce((s,h)=>s+h.par,0),toPar=tot-par;
   $('#main').innerHTML=`<section class="view">
     <div class="vhead"><div><h1>${esc(r.course)}</h1><span class="muted small">${esc(r.date)}${r.done?' · finished':' · in progress'}</span></div>
     <div class="score">${tot||'–'}<small>${tot?(toPar>0?'+':'')+(toPar||'E')+' to par':''}</small></div></div>
+    ${tot?nt?`<div class="netl"><span>Net <b>${nt.net}</b> · ${tp(nt.toPar)} net to par</span><span class="muted small">Course handicap ${nt.ch}${nt.rough?' · no rating/slope, so rough':''} · dots mark your strokes</span></div>`
+      :`<p class="small muted netl0">Net score shows once you have a handicap (3 finished 18-hole rounds).</p>`:''}
     <table class="sc"><thead><tr><th>Hole</th><th>Par</th><th>Score</th><th>Putts</th><th>FW</th><th>GIR</th></tr></thead><tbody>
     ${f.length?rows(f,'Out'):''}${b.length?rows(b,'In'):''}</tbody></table>
     ${r.done?`<div class="row" style="margin-top:16px"><button class="btn ghost" id="reopen">Reopen round</button><button class="btn ghost" id="del">Delete</button></div>`:
@@ -1665,7 +1688,8 @@ function renderCard(){
   // after discarding or deleting, go somewhere useful: the opening page for a discarded round in progress, Stats for a finished one
   $('#del').onclick=()=>confirm2(r.done?'Delete this round for good?':'Discard this round? Its scores will be lost.',()=>{const live=!r.done;S.rounds=S.rounds.filter(x=>x!==r);if(S.cur===r.id)S.cur=null;save();toast(live?'Round discarded':'Round deleted');if(live){pstep='welcome';go('play')}else go('stats')});
 }
-function finish(r){r.done=true;S.cur=null;save();try{wake&&wake.release()}catch(e){}toast('Round saved');go('stats')}
+function finish(r){const ch=courseHcp(r,handicap().idx);if(ch!=null)r.ch=ch;const nt=netOf(r);
+  r.done=true;S.cur=null;save();try{wake&&wake.release()}catch(e){}toast(nt?`Round saved · net ${nt.net}`:'Round saved');go('stats')}
 function confirm2(msg,yes){sheet(`<h3>${esc(msg)}</h3><div class="row"><button class="btn ghost" id="no" style="flex:1">Cancel</button><button class="btn pri" id="yes" style="flex:1">Yes</button></div>`,el=>{el.querySelector('#no').onclick=()=>el.remove();el.querySelector('#yes').onclick=()=>{el.remove();yes()}});return false}
 
 /* ================= STATS ================= */
@@ -1885,7 +1909,7 @@ function renderSettings(){
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
     <div class="sec"><h2>About</h2><p class="small muted">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p></div>
-    <p class="note">Carry v1.26.5</p>
+    <p class="note">Carry v1.27.0</p>
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
