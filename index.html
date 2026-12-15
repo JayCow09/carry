@@ -1268,7 +1268,8 @@ function renderCard(){
   document.querySelectorAll('tr[data-h]').forEach(t=>t.onclick=()=>{if(r.done)return;if(r.id===S.cur)holdAuto();r.hole=+t.dataset.h;PV.on=false;PV.off=false;PV.left=false;save();go('play')});
   $('#fin')&&($('#fin').onclick=()=>askFinish(r));
   $('#reopen')&&($('#reopen').onclick=()=>{r.done=false;S.cur=r.id;save();syncChrome();renderCard()});
-  $('#del').onclick=()=>confirm2('Delete this round for good?',()=>{S.rounds=S.rounds.filter(x=>x!==r);if(S.cur===r.id)S.cur=null;save();syncChrome();renderCard()});
+  // after discarding or deleting, go somewhere useful: the opening page for a discarded round in progress, Stats for a finished one
+  $('#del').onclick=()=>confirm2(r.done?'Delete this round for good?':'Discard this round? Its scores will be lost.',()=>{const live=!r.done;S.rounds=S.rounds.filter(x=>x!==r);if(S.cur===r.id)S.cur=null;save();toast(live?'Round discarded':'Round deleted');if(live){pstep='welcome';go('play')}else go('stats')});
 }
 function finish(r){r.done=true;S.cur=null;save();try{wake&&wake.release()}catch(e){}toast('Round saved');go('stats')}
 function confirm2(msg,yes){sheet(`<h3>${esc(msg)}</h3><div class="row"><button class="btn ghost" id="no" style="flex:1">Cancel</button><button class="btn pri" id="yes" style="flex:1">Yes</button></div>`,el=>{el.querySelector('#no').onclick=()=>el.remove();el.querySelector('#yes').onclick=()=>{el.remove();yes()}});return false}
