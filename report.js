@@ -8,7 +8,7 @@
   var REPO='JayCow09/carry';
   var KEY='carry.errors.v1';
   var MAX_ERRORS=20, MAX_NET=10, MAX_STACK=600;
-  var VERSION=(document.documentElement.getAttribute('data-version')||'v1.0');
+  var VERSION=(document.documentElement.getAttribute('data-version')||'unknown');
 
   function load(){try{var d=JSON.parse(localStorage.getItem(KEY));if(d&&d.errors&&d.net)return d}catch(e){}return{errors:[],net:[]}}
   var L=load();
