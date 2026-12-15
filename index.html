@@ -229,10 +229,10 @@ function distToLine(pt,line){
 function side(player,green,pt){const g=xy(green,player),p=xy(pt,player);const c=g[0]*p[1]-g[1]*p[0];return Math.abs(c)/(Math.hypot(g[0],g[1])||1)<12?'C':(c>0?'L':'R')}
 
 /* ================= OpenStreetMap / Overpass ================= */
-const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://ovp.dresel.systems/api/interpreter','https://maps.vk.com/osm/tools/overpass/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
 /* Ask the main server first; if it hasn't answered within a few seconds (it is often
    overloaded), ask the next mirror too and take whichever answers first. */
-function overpass(q,{hedge=4000,limit=45000,signal}={}){
+function overpass(q,{hedge=3000,limit=40000,signal}={}){
   return new Promise((resolve,reject)=>{
     const ctrls=[];let done=false,pending=0,started=0,err=null,timer=null;
     const finish=(fn,v)=>{if(done)return;done=true;clearTimeout(timer);clearTimeout(cap);ctrls.forEach(c=>c.abort());fn(v)};
@@ -244,16 +244,82 @@ function overpass(q,{hedge=4000,limit=45000,signal}={}){
       clearTimeout(timer);timer=setTimeout(next,hedge);
       fetch(url,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:c.signal})
         .then(r=>{if(!r.ok)throw new Error('map server busy ('+r.status+')');return r.json()})
+        .then(j=>{if(!j||!Array.isArray(j.elements)||/runtime error|timed out/i.test(j.remark||''))throw new Error('map server busy');return j})
         .then(j=>finish(resolve,j))
         .catch(e=>{pending--;if(e.name!=='AbortError')err=e;if(done)return;if(started<OVERPASS.length)next();else if(!pending)finish(reject,err||new Error('no connection'))});
     };
     next();
   });
 }
+/* Run several sources, starting each one after its delay (or at once when an earlier one
+   fails), and take the first that succeeds. Used to fall back from Overpass to OSM's own
+   API and Nominatim, which don't depend on the overloaded Overpass servers. */
+function firstOf(srcs,{signal}={}){
+  return new Promise((resolve,reject)=>{
+    const ctrls=[];let done=false,started=0,failed=0,err=null;const timers=[];
+    const finish=(fn,v)=>{if(done)return;done=true;timers.forEach(clearTimeout);ctrls.forEach(c=>c.abort());fn(v)};
+    if(signal){if(signal.aborted)return finish(reject,new DOMException('Cancelled','AbortError'));signal.addEventListener('abort',()=>finish(reject,new DOMException('Cancelled','AbortError')))}
+    const run=i=>{
+      if(done||i!==started)return;started++;
+      const c=new AbortController();ctrls.push(c);
+      Promise.resolve().then(()=>srcs[i][1](c.signal)).then(v=>finish(resolve,v)).catch(e=>{
+        if(e.name!=='AbortError'||!done)err=e.name==='AbortError'?err:e;failed++;
+        if(done)return;if(started<srcs.length)run(started);else if(failed>=srcs.length)finish(reject,err||new Error('no connection'));
+      });
+      if(i+1<srcs.length)timers.push(setTimeout(()=>run(i+1),srcs[i+1][0]-srcs[i][0]));
+    };
+    run(0);
+  });
+}
+async function getJSON(url,signal,ms=20000){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);signal&&signal.addEventListener('abort',()=>c.abort());
+  try{const r=await fetch(url,{signal:c.signal});if(!r.ok){const e=new Error('server error ('+r.status+')');e.status=r.status;throw e}return await r.json()}
+  catch(e){if(e.name==='AbortError'&&!signal?.aborted)throw new Error('timed out');throw e}
+  finally{clearTimeout(t)}
+}
+/* Nominatim: OSM's search service, a backup for finding courses */
+async function nominatimCourses(center,name,signal){
+  const d=name?1.2:.3,dn=d/Math.cos(center[0]*RAD);
+  const vb=[center[1]-dn,center[0]+d,center[1]+dn,center[0]-d].map(v=>v.toFixed(4)).join(',');
+  const q=name?name:'golf course';
+  const j=await getJSON(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=40&q=${encodeURIComponent(q)}&viewbox=${vb}&bounded=${name?0:1}`,signal,15000);
+  return j.filter(e=>e.type==='golf_course'||e.category==='leisure'&&/golf/i.test(e.display_name||'')).filter(e=>['way','relation','node'].includes(e.osm_type)).map(e=>{
+    const b=e.boundingbox?.map(Number),pos=[+e.lat,+e.lon];
+    return{id:e.osm_type[0]+e.osm_id,name:e.name||(e.display_name||'').split(',')[0]||'Unnamed course',pos,bb:b?[b[0],b[2],b[1],b[3]]:null,d:hav(center,pos)};
+  }).sort((a,b)=>a.d-b.d);
+}
+/* OSM's main API: every map feature in a box, converted to the Overpass shape buildCourse reads.
+   Splits the box in four when the API says it holds too many points. */
+async function osmApiElements(bb,signal,depth=0){
+  let j;
+  try{j=await getJSON(`https://api.openstreetmap.org/api/0.6/map.json?bbox=${[bb[1],bb[0],bb[3],bb[2]].map(v=>v.toFixed(6)).join(',')}`,signal,25000)}
+  catch(e){
+    if(e.status===400&&depth<2){const mla=(bb[0]+bb[2])/2,mlo=(bb[1]+bb[3])/2,parts=[[bb[0],bb[1],mla,mlo],[bb[0],mlo,mla,bb[3]],[mla,bb[1],bb[2],mlo],[mla,mlo,bb[2],bb[3]]];
+      const all=[];for(const q of parts)all.push(...await osmApiElements(q,signal,depth+1));return all}
+    throw e;
+  }
+  return j.elements;
+}
+function osmToOverpass(els){
+  const nodes=new Map(),ways=new Map(),seen=new Set(),out=[];
+  els.forEach(e=>{if(e.type==='node')nodes.set(e.id,e);else if(e.type==='way')ways.set(e.id,e)});
+  const geom=w=>w.nodes.map(id=>nodes.get(id)).filter(Boolean).map(n=>({lat:n.lat,lon:n.lon}));
+  const want=t=>t&&(t.golf||t.natural==='water'||t.leisure==='golf_course');
+  els.forEach(e=>{
+    const k=e.type+e.id;if(seen.has(k)||!want(e.tags))return;seen.add(k);
+    if(e.type==='way'){const g=geom(e);if(g.length>1)out.push({type:'way',id:e.id,tags:e.tags,geometry:g})}
+    else if(e.type==='relation')out.push({type:'relation',id:e.id,tags:e.tags,members:(e.members||[]).filter(m=>m.type==='way'&&ways.has(m.ref)).map(m=>({type:'way',ref:m.ref,role:m.role,geometry:geom(ways.get(m.ref))}))});
+  });
+  return out;
+}
 async function findCourses(center,name,opts){
   const rad=name?120000:30000;
   const nf=name?`["name"~"${name.replace(/[\\"^$.*+?()[\]{}|]/g,'.')}",i]`:'';
-  const j=await overpass(`[out:json][timeout:25];nwr["leisure"="golf_course"]${nf}(around:${rad},${center[0]},${center[1]});out tags bb;`,opts);
+  const fromOverpass=async signal=>{const j=await overpass(`[out:json][timeout:25];nwr["leisure"="golf_course"]${nf}(around:${rad},${center[0]},${center[1]});out tags bb;`,{signal});return mapFound(j,center)};
+  const list=await firstOf([[0,fromOverpass],[6000,signal=>nominatimCourses(center,name,signal)]],opts);
+  return list;
+}
+function mapFound(j,center){
   return j.elements.map(e=>{const b=e.bounds,pos=b?[(b.minlat+b.maxlat)/2,(b.minlon+b.maxlon)/2]:[e.lat,e.lon];
     return{id:e.type[0]+e.id,name:e.tags?.name||'Unnamed course',pos,bb:b?[b.minlat,b.minlon,b.maxlat,b.maxlon]:null,d:hav(center,pos)}}).sort((a,b)=>a.d-b.d).slice(0,40);
 }
@@ -267,8 +333,10 @@ function courseBox(c){
 async function loadCourse(c,opts){
   if(c.id[0]==='x')return{...c,holes:[],loaded:Date.now()};
   const bb=courseBox(c).join(','),self=c.id[0]==='w'?`way(${c.id.slice(1)})`:c.id[0]==='r'?`rel(${c.id.slice(1)})`:null;
-  const j=await overpass(`[out:json][timeout:25];${self?`${self};out geom;`:''}(way["golf"](${bb});way["natural"="water"](${bb});rel["natural"="water"](${bb}););out geom(${bb});`,opts);
-  return buildCourse(c,j.elements);
+  const fromOverpass=async signal=>(await overpass(`[out:json][timeout:25];${self?`${self};out geom;`:''}(way["golf"](${bb});way["natural"="water"](${bb});rel["natural"="water"](${bb}););out geom(${bb});`,{signal})).elements;
+  const fromOsm=async signal=>osmToOverpass(await osmApiElements(courseBox(c),signal));
+  const els=await firstOf([[0,fromOverpass],[8000,fromOsm]],opts);
+  return buildCourse(c,els);
 }
 function buildCourse(c,els){
   const ring=g=>g.map(p=>[p.lat,p.lon]);

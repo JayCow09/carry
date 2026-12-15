@@ -1,0 +1,27 @@
+# Saves OpenStreetMap data for the courses listed in courses/wanted.json into courses/,
+# so the app loads them instantly even when the public map servers are busy.
+name: Fetch course maps
+on:
+  workflow_dispatch:
+  push:
+    paths: ['courses/wanted.json', 'tools/fetch-courses.mjs']
+permissions:
+  contents: write
+concurrency: fetch-courses-${{ github.ref }}
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: node tools/fetch-courses.mjs
+      - name: Commit course data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add courses
+          git diff --cached --quiet && exit 0
+          git commit -m "Update saved course maps"
+          git push
