@@ -4,7 +4,7 @@ name: Fetch course maps
 on:
   workflow_dispatch:
   push:
-    paths: ['courses/wanted.json', 'tools/fetch-courses.mjs']
+    paths: ['courses/wanted.json', 'tools/fetch-courses.mjs', '.github/workflows/fetch-courses.yml']
 permissions:
   contents: write
 concurrency: fetch-courses-${{ github.ref }}
@@ -24,4 +24,5 @@ jobs:
           git add courses
           git diff --cached --quiet && exit 0
           git commit -m "Update saved course maps"
-          git push
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
