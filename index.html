@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.26.0">
+<html lang="en" data-version="v1.26.1">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -1113,7 +1113,7 @@ function renderHole(){
   $('#main').innerHTML=`<section class="view play">
     <div class="mapwrap"><div id="map"></div></div>
     <header class="hbar"><button id="menu" aria-label="Round menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button id="prev" aria-label="Previous hole">‹</button>
-      <div class="t"><h2>Hole ${hi+1}</h2><span>Par <b id="par">${par}</b>${rh.hcp?` · Hcp ${rh.hcp}`:''}${ch.line?` · ${Math.round(yd(ch.tee,ch.center))} yd`:''}</span></div>
+      <div class="t"><h2>Hole ${hi+1}</h2><span>Par <b id="par">${par}</b>${rh.hcp?` · Difficulty ${rh.hcp}`:''}${ch.line?` · ${Math.round(yd(ch.tee,ch.center))} yd`:''}</span></div>
       <button id="next" aria-label="Next hole">›</button><button id="topar" aria-label="Score to par, open scorecard">${toParText(r)}</button></header>
     <div class="ovl">
       <div class="yd" id="yd"></div>
@@ -1798,7 +1798,7 @@ function renderSettings(){
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
     <div class="sec"><h2>About</h2><p class="small muted">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p></div>
-    <p class="note">Carry v1.26.0</p>
+    <p class="note">Carry v1.26.1</p>
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
