@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.15">
+<html lang="en" data-version="v1.16">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -52,7 +52,7 @@ input,select{font-size:16px;padding:10px 12px;border:1px solid var(--line);borde
 #main{min-height:0;overflow:hidden}
 .view{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(16px + var(--safe-t)) 16px 24px}
 .view.play{padding:0;overflow:hidden;display:grid;grid-template-rows:auto 1fr auto}
-nav.tabs{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);background:var(--bg);padding-bottom:var(--safe-b)}
+nav.tabs{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);background:var(--bg);padding-bottom:var(--safe-b)}
 nav.tabs button{min-height:54px;font-size:13px;font-weight:700;color:var(--mute);display:grid;place-items:center;gap:2px;padding-top:6px}
 nav.tabs button[aria-current=true]{color:var(--acc2)}
 nav.tabs svg{width:22px;height:22px}
@@ -63,7 +63,8 @@ nav.tabs svg{width:22px;height:22px}
     <button data-tab="play"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 21V3l11 5-11 5"/></svg>Play</button>
     <button data-tab="card"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg>Card</button>
     <button data-tab="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Stats</button>
-    <button data-tab="bag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Bag</button>
+    <button data-tab="bag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v5M12 2v6M16 4v4"/><rect x="6" y="8" width="12" height="13" rx="3"/><path d="M6 13h12"/></svg>Bag</button>
+    <button data-tab="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Settings</button>
   </nav>
 </div>
 
@@ -533,7 +534,7 @@ function playerPos(){
 
 /* ================= routing ================= */
 let tab='play';
-const VIEWS={play:renderPlay,card:renderCard,stats:renderStats,bag:renderBag};
+const VIEWS={play:renderPlay,card:renderCard,stats:renderStats,bag:renderBag,set:renderSettings};
 function go(t){if(busy)busy.abort();tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===t));if(t!=='play'){destroyMap();document.body.classList.remove('focus')}VIEWS[t]()}
 document.querySelectorAll('#tabs button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.tab)));
 
@@ -1193,11 +1194,20 @@ function renderCardFor(r){const saveCur=S.cur;S.cur=r.id;renderCard();S.cur=save
 function renderBag(){
   const ca=clubAverages();
   $('#main').innerHTML=`<section class="view">
-    <div class="vhead"><h1>Bag &amp; settings</h1></div>
+    <div class="vhead"><h1>Your bag</h1></div>
     <p class="small muted" style="margin-top:-6px">Tick the clubs you carry and set a starting distance. Tracked averages take over after 3 shots.</p>
     <div>${S.bag.map((b,i)=>`<div class="bagrow"><input type="checkbox" data-on="${i}" ${b.on?'checked':''} aria-label="Carry ${esc(b.n)}"><span><b>${esc(b.n)}</b>${ca[b.n]?` <span class="muted small">tracked ${Math.round(ca[b.n].avg)} yd (${ca[b.n].n})</span>`:''}</span>${b.n==='Pt'?'<span></span>':`<input type="number" inputmode="numeric" data-d="${i}" value="${b.d}" aria-label="${esc(b.n)} yards">`}</div>`).join('')}</div>
     <div class="row" style="margin-top:10px"><input id="nc" placeholder="Add club (e.g. 3H)"><button class="btn" id="add">Add</button></div>
-    <div class="sec"><h2>On the course</h2>
+    <p class="note">App settings, feature requests and backups are on the Settings tab.</p>
+  </section>`;
+  document.querySelectorAll('[data-on]').forEach(x=>x.onchange=()=>{S.bag[+x.dataset.on].on=x.checked;save()});
+  document.querySelectorAll('[data-d]').forEach(x=>x.onchange=()=>{S.bag[+x.dataset.d].d=Math.max(0,+x.value||0);save()});
+  $('#add').onclick=()=>{const n=$('#nc').value.trim().slice(0,5);if(!n)return;S.bag.splice(S.bag.length-1,0,{n,d:100,on:true});save();renderBag()};
+}
+function renderSettings(){
+  $('#main').innerHTML=`<section class="view">
+    <div class="vhead"><h1>Settings</h1></div>
+    <div class="sec" style="margin-top:0"><h2>On the course</h2>
       <label class="bagrow" style="grid-template-columns:auto 1fr"><input type="checkbox" id="wk" ${S.settings.wake?'checked':''}><span>Keep the screen on during a round</span></label>
       <label class="bagrow" style="grid-template-columns:auto 1fr"><input type="checkbox" id="ah" ${S.settings.autoHole!==false?'checked':''}><span>Switch holes by location <span class="muted small">(mapped courses; the arrows always work)</span></span></label>
       <div class="field" style="margin-top:12px"><label>Screen colours</label>
@@ -1212,19 +1222,16 @@ function renderBag(){
       <div class="row"><button class="btn" id="exp" style="flex:1">Copy backup</button><button class="btn" id="dlb" style="flex:1">Download backup</button></div>
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
-    <p class="note">Carry v1.15 · Course maps from OpenStreetMap contributors · Imagery © Esri</p>
+    <p class="note">Carry v1.16 · Course maps from OpenStreetMap contributors · Imagery © Esri</p>
   </section>`;
-  document.querySelectorAll('[data-on]').forEach(x=>x.onchange=()=>{S.bag[+x.dataset.on].on=x.checked;save()});
-  document.querySelectorAll('[data-d]').forEach(x=>x.onchange=()=>{S.bag[+x.dataset.d].d=Math.max(0,+x.value||0);save()});
-  $('#add').onclick=()=>{const n=$('#nc').value.trim().slice(0,5);if(!n)return;S.bag.splice(S.bag.length-1,0,{n,d:100,on:true});save();renderBag()};
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
-  document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{S.settings.theme=b.dataset.t;save();applyTheme();renderBag()});
+  document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{S.settings.theme=b.dataset.t;save();applyTheme();renderSettings()});
   $('#rep').onclick=()=>window.carryReport?window.carryReport.open():toast('Reporter not loaded. Reopen the app while online.');
   $('#feat').onclick=()=>window.carryReport?window.carryReport.feature():toast('Reporter not loaded. Reopen the app while online.');
   $('#exp').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S));toast('Backup copied')}catch(e){$('#imp').value=JSON.stringify(S);toast('Copy the text in the box')}};
   $('#dlb').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='carry-backup-'+new Date().toLocaleDateString('en-CA')+'.json';a.click()};
-  $('#doimp').onclick=()=>{try{const d=JSON.parse($('#imp').value);if(!d.rounds||!d.bag)throw 0;confirm2('Replace everything on this phone with the backup?',()=>{S=d;save();load();toast('Restored');renderBag()})}catch(e){toast('That doesn’t look like a Carry backup')}};
+  $('#doimp').onclick=()=>{try{const d=JSON.parse($('#imp').value);if(!d.rounds||!d.bag)throw 0;confirm2('Replace everything on this phone with the backup?',()=>{S=d;save();load();toast('Restored');renderSettings()})}catch(e){toast('That doesn’t look like a Carry backup')}};
 }
 
 /* ================= boot ================= */
