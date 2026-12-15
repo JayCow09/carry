@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.32.0">
+<html lang="en" data-version="v1.32.1">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -1442,7 +1442,7 @@ function renderHole(){
         </div>
         <div class="step"><label>Pen</label><button data-pen aria-label="Add penalty">+</button><b id="pn">${rh.pen}</b></div>
       </div>
-      <div class="acts" id="acts"><button class="btn pri" id="mark">Mark shot<small>Hold to add a stroke only</small></button><button class="btn pri fin hide" id="fin">Final putt<small>Next hole ›</small></button><button class="btn" id="undo">Undo</button></div>
+      <div class="acts" id="acts"><button class="btn pri" id="mark">Mark shot<small>Hold to add a stroke only</small></button><button class="btn pri fin hide" id="fin">Mark hole<small>Next hole ›</small></button><button class="btn" id="undo">Undo</button></div>
     </div></section>`;
   $('#menu').onclick=roundMenu;
   ['touchstart','touchmove','pointerdown','pointermove','mousedown','wheel'].forEach(t=>$('#haz').addEventListener(t,e=>e.stopPropagation(),{passive:true})); // swiping the hazard chips never pans the map
@@ -2227,7 +2227,7 @@ function renderStats(){
 const STAT_INFO={
   hcp:['Handicap estimate','Roughly how many strokes over a course\'s difficulty you usually shoot. Each finished 18-hole round becomes a score differential (your score, with any hole capped at net double bogey, compared with the course rating and slope), and Carry averages your best few of your last 20. It needs 3 rounds. Without a rating and slope it uses par, so treat it as rough.'],
   avg:['Scoring average','Your average total score over finished 18-hole rounds. 9-hole rounds aren\'t included.'],
-  putts:['Putts per round','How many putts you take in a finished 18-hole round, on average. Tour pros average about 29; many amateurs are in the mid 30s. On the green, Mark putt and Final putt count them for you.'],
+  putts:['Putts per round','How many putts you take in a finished 18-hole round, on average. Tour pros average about 29; many amateurs are in the mid 30s. On the green, Mark putt and Mark hole count them for you.'],
   fir:['Fairways hit','How often your tee shot finishes in the fairway on par 4s and 5s (par 3s don\'t count). Carry sets it from where your next shot was marked: inside a mapped fairway is a hit, otherwise left or right of the hole. You can change it on the hole. The left and right counts show which way you tend to miss.'],
   gir:['Greens in regulation','Reaching the green with two putts left for par: in 1 stroke on a par 3, 2 on a par 4, 3 on a par 5. Carry counts your strokes and penalties before putting. More greens in regulation usually means lower scores.'],
   bypar:['Average score by par','Your average strokes on par 3s, 4s and 5s across finished rounds. Compare each with its par to see where you lose the most shots.'],
@@ -2411,7 +2411,7 @@ function renderSettings(){
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
     <div class="sec"><h2>About</h2><p class="small muted">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p></div>
-    <p class="note">Carry v1.32.0</p>
+    <p class="note">Carry v1.32.1</p>
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
