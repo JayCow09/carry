@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.10">
+<html lang="en" data-version="v1.11">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -199,6 +199,11 @@ function load(){
   S.hidden=S.hidden||[]; // built-in courses removed from the list (restorable)
   // v1.0 stored every hazard twice (course-wide and per hole); drop the course-wide copies
   for(const c of Object.values(S.courses)){delete c.haz;delete c.greens}
+  // courses saved before v1.11 may show fairways as water: refresh them quietly in the background
+  for(const c of Object.values(S.courses)){
+    if(c.fmt>=2||c.id[0]==='x'||!c.holes?.length)continue;
+    if(!S.queue.some(q=>q.id===c.id))S.queue.push({id:c.id,name:c.name,pos:c.pos,bb:c.bb||null,tries:0,next:0,refresh:true});
+  }
 }
 function save(){avgCache=null;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Storage full — export your data')}}
 let avgCache=null;
@@ -335,7 +340,7 @@ function osmToOverpass(els){
   const nodes=new Map(),ways=new Map(),seen=new Set(),out=[];
   els.forEach(e=>{if(e.type==='node')nodes.set(e.id,e);else if(e.type==='way')ways.set(e.id,e)});
   const geom=w=>w.nodes.map(id=>nodes.get(id)).filter(Boolean).map(n=>({lat:n.lat,lon:n.lon}));
-  const want=t=>t&&(t.golf||t.natural==='water'||t.leisure==='golf_course');
+  const want=t=>t&&(t.golf||t.natural==='water'||t.waterway==='riverbank'||t.leisure==='golf_course');
   els.forEach(e=>{
     const k=e.type+e.id;if(seen.has(k)||!want(e.tags))return;seen.add(k);
     if(e.type==='way'){const g=geom(e);if(g.length>1)out.push({type:'way',id:e.id,tags:e.tags,geometry:g})}
@@ -389,7 +394,12 @@ function buildCourse(c,els){
   for(const e of els){
     const t=e.tags||{};
     if(t.leisure==='golf_course'){if(e.type==='way'&&e.geometry)outline.push(ring(e.geometry));else(e.members||[]).forEach(m=>{if(m.role==='outer'&&m.geometry)outline.push(ring(m.geometry))});continue}
-    if(e.type==='relation'){(e.members||[]).forEach(m=>{if(m.role!=='inner'&&m.geometry?.length>2)haz.push({k:'water',p:ring(m.geometry.filter(Boolean))})});continue}
+    // what a feature is comes from its tags; v1.4-1.10 treated every relation as water, which
+    // turned multipolygon fairways (sent by the OSM API backup) into water hazards
+    const kind=t.golf==='hole'?'hole':t.golf==='green'?'green':t.golf==='tee'?'tee':t.golf==='bunker'?'bunker':
+      (['water_hazard','lateral_water_hazard'].includes(t.golf)||t.natural==='water'||t.waterway==='riverbank')?'water':null;
+    if(!kind)continue;
+    if(e.type==='relation'){(e.members||[]).forEach(m=>{if(m.role!=='inner'&&m.geometry?.length>2){const g=ring(m.geometry.filter(Boolean));if(kind==='green')greens.push(g);else if(kind==='bunker'||kind==='water')haz.push({k:kind,p:g})}});continue}
     if(!e.geometry)continue;
     const g=ring(e.geometry.filter(Boolean));if(g.length<2)continue;
     if(t.golf==='hole')holes.push({ref:t.ref,par:+t.par||null,hcp:+t.handicap||null,line:g});
@@ -410,7 +420,7 @@ function buildCourse(c,els){
     const hz=haz.filter(z=>distToLine(centroid(z.p),h.line)<55).map(z=>({k:z.k,p:thin(z.p)}));
     return{n,par:h.par,hcp:h.hcp,tee:h.line[0],line:h.line,green:gr||null,center:gr?centroid(gr):end,haz:hz};
   });
-  return{id:c.id,name:c.name,pos:c.pos,bb:c.bb||null,holes:out,rating:null,slope:null,loaded:Date.now()};
+  return{id:c.id,name:c.name,pos:c.pos,bb:c.bb||null,holes:out,rating:null,slope:null,loaded:Date.now(),fmt:2};
 }
 /* keep stored hazard outlines small: drop points closer than ~3 m and round to ~10 cm */
 function thin(p){const o=[];for(const q of p){if(!o.length||hav(o[o.length-1],q)>3)o.push([+q[0].toFixed(6),+q[1].toFixed(6)])}return o.length>2?o:p}
@@ -525,10 +535,11 @@ async function runQueue(){
   try{
     const full=await loadCourse(job);
     const old=S.courses[job.id]||{};
+    if(job.refresh&&full.holes.length<(old.holes?.length||0))throw new Error('fewer holes than the saved copy');
     S.courses[job.id]=Object.assign(old,full,{rating:old.rating??null,slope:old.slope??null,custom:old.custom});
     S.queue=S.queue.filter(x=>x.id!==job.id);save();
-    toast(full.holes.length?`${job.name} saved: ${full.holes.length} holes, ready offline`:`${job.name} saved, but it has no hole map yet`);
-    cacheTiles(S.courses[job.id],true);
+    if(!job.refresh)toast(full.holes.length?`${job.name} saved: ${full.holes.length} holes, ready offline`:`${job.name} saved, but it has no hole map yet`);
+    if(!job.refresh)cacheTiles(S.courses[job.id],true);
     if(tab==='play'&&!cur())renderPlay();
   }catch(e){
     job.tries++;job.status=e.message;job.next=Date.now()+Math.min(120000,5000*2**Math.min(job.tries,5));save();
@@ -537,7 +548,8 @@ async function runQueue(){
 }
 function renderQueue(){
   const el=$('#queue');if(!el)return;
-  el.innerHTML=S.queue.length?`<h2>Saving for offline</h2><div class="list">${S.queue.map(q=>`<div class="item"><span><b>${esc(q.name)}</b><span class="muted small">${q.status==='trying'?'Asking the map server…':q.tries?`Map server busy · try ${q.tries+1} in ${Math.max(1,Math.round((q.next-Date.now())/1000))}s`:'Waiting…'}</span></span><button class="btn ghost" data-unq="${esc(q.id)}" style="min-height:36px;padding:6px 10px">Stop</button></div>`).join('')}</div><p class="note">Keeps retrying while Carry is open, and picks up again next time you open it.</p>`:'';
+  const shown=S.queue.filter(q=>!q.refresh);
+  el.innerHTML=shown.length?`<h2>Saving for offline</h2><div class="list">${shown.map(q=>`<div class="item"><span><b>${esc(q.name)}</b><span class="muted small">${q.status==='trying'?'Asking the map server…':q.tries?`Map server busy · try ${q.tries+1} in ${Math.max(1,Math.round((q.next-Date.now())/1000))}s`:'Waiting…'}</span></span><button class="btn ghost" data-unq="${esc(q.id)}" style="min-height:36px;padding:6px 10px">Stop</button></div>`).join('')}</div><p class="note">Keeps retrying while Carry is open, and picks up again next time you open it.</p>`:'';
   el.querySelectorAll('[data-unq]').forEach(b=>b.onclick=()=>{S.queue=S.queue.filter(x=>x.id!==b.dataset.unq);save();renderQueue()});
 }
 setInterval(()=>{if(S.queue.length)renderQueue()},1000);
@@ -1015,7 +1027,7 @@ function renderBag(){
       <div class="row"><button class="btn" id="exp" style="flex:1">Copy backup</button><button class="btn" id="dlb" style="flex:1">Download backup</button></div>
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
-    <p class="note">Carry v1.10 · Course maps from OpenStreetMap contributors · Imagery © Esri</p>
+    <p class="note">Carry v1.11 · Course maps from OpenStreetMap contributors · Imagery © Esri</p>
   </section>`;
   document.querySelectorAll('[data-on]').forEach(x=>x.onchange=()=>{S.bag[+x.dataset.on].on=x.checked;save()});
   document.querySelectorAll('[data-d]').forEach(x=>x.onchange=()=>{S.bag[+x.dataset.d].d=Math.max(0,+x.value||0);save()});
