@@ -928,6 +928,7 @@ function renderSaved(){
 }
 /* swipe-delete a saved course, with Undo; its map tiles are dropped only once Undo is gone */
 function deleteSaved(id,t){const c=S.courses[id];if(!c)return;
+  const renderSaved=()=>{if(tab==='stats'){const v=$('.view'),y=v?.scrollTop||0;VIEWS.stats();const w=$('.view');if(w)w.scrollTop=y}else window.renderSaved()};
   if(cur()?.courseId===id){toast('Finish or discard the round on this course first');renderSaved();return}
   const q=S.queue.filter(x=>x.id===id),n=S.rounds.filter(r=>r.courseId===id).length;
   tileOut(t,()=>{delete S.courses[id];S.queue=S.queue.filter(x=>x.id!==id);save();renderSaved();
@@ -938,20 +939,6 @@ function searchingUI(msg){
   $('#sub').textContent=foundQ?'Searching…':'Finding courses near you…';
   res.innerHTML=Array.from({length:4},()=>`<div class="item skel"><span><i></i><i></i></span></div>`).join('');
   if(msg)$('#st').textContent=msg;
-}
-/* remove a course from "Your courses": rounds and scores stay (they keep the course name);
-   its saved map tiles are dropped; built-in courses can be shown again */
-function removeCourse(id){
-  const c=S.courses[id];if(!c)return;
-  if(cur()?.courseId===id){toast('Finish or discard the round on this course first');return}
-  const n=S.rounds.filter(r=>r.courseId===id).length;
-  confirm2(`Remove ${c.name}?`,async()=>{
-    const urls=tileUrls(c);
-    delete S.courses[id];S.queue=S.queue.filter(q=>q.id!==id);
-    save();VIEWS[tab]();
-    toast(n?`Removed. Your ${n} round${n>1?'s':''} there are kept.`:'Course removed');
-    try{const cache=await caches.open('carry-run-v1');await Promise.all(urls.map(u=>cache.delete(u)))}catch(e){}
-  });
 }
 function courseItem(c){
   const have=mappedN(S.courses[c.id])||(S.courses[c.id]?.loaded?-1:0),q=S.queue.find(x=>x.id===c.id);
@@ -1962,7 +1949,7 @@ function renderStats(){
     <div class="sec"><h2>Rounds</h2><div class="list">${[...done].reverse().map(r=>{const t=r.holes.reduce((s,h)=>s+holeScore(h),0),p=r.holes.filter(played).reduce((s,h)=>s+h.par,0);return`<button class="item" data-r="${esc(r.id)}"><span><b>${esc(r.course)}</b><span class="muted small">${esc(r.date)} · ${r.holes.length} holes${r.diff!=null&&r.holes.length===18?' · diff '+r.diff:''}</span></span><b>${t} <span class="muted small">${t-p>0?'+':''}${t-p||'E'}</span></b></button>`}).join('')||'<p class="muted">Finished rounds will list here.</p>'}</div></div>
   </section>`;
   document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const r=S.rounds.find(x=>x.id===b.dataset.r);viewRound=r;renderCardFor(r)});
-  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>removeCourse(b.dataset.del));
+  const sl=$('.scl');if(sl)swipeTiles(sl,t=>deleteSaved(t.dataset.id,t));
   document.querySelectorAll('[data-info]').forEach(b=>b.onclick=e=>{e.stopPropagation();statInfo(b.dataset.info)});
   document.querySelectorAll('.kpi[data-stat]').forEach(t=>t.onclick=()=>statTap(t.dataset.stat));
 }
@@ -1991,9 +1978,9 @@ function coursesSection(){
     const n=holeCount(c),bits=[m?`${n?n+' holes · ':''}${m===c.holes.length?'all':m+' of '+c.holes.length} mapped`:'No hole map'];if(set)bits.push(`${set} green${set>1?'s':''} set by you`);
     if(c.rating)bits.push(`rating ${c.rating} / slope ${c.slope}`);
     bits.push(rs.length?`${rs.length} round${rs.length>1?'s':''}`+(full.length?` · best ${Math.min(...full)} · avg ${(full.reduce((a,b)=>a+b,0)/full.length).toFixed(1)}`:''):'no rounds yet');
-    return`<div class="item"><span><b>${esc(c.name)}</b><span class="muted small">${bits.join(' · ')}</span></span><button class="btn ghost" data-del="${esc(c.id)}" style="min-height:36px;padding:6px 10px">Remove</button></div>`;
+    return`<div class="ctile crs" data-id="${esc(c.id)}"><button class="cdel" tabindex="-1" aria-label="Delete ${esc(c.name)}"><span>${DEL_ICON}Delete</span></button><div class="item cfront"><span><b>${esc(c.name)}</b>${placeFor(c)?`<span class="cplace">${esc(placeFor(c))}</span>`:''}<span class="muted small">${bits.join(' · ')}</span></span></div></div>`;
   }).join('');
-  return`<div class="sec"><h2>Courses</h2><div class="list">${rows}</div><p class="note">Removing a course keeps its rounds and scores.</p></div>`;
+  return`<div class="sec"><h2>Courses</h2><div class="list swl scl">${rows}</div><p class="note">Swipe a course left to delete it. Its rounds and scores are kept.</p></div>`;
 }
 let viewRound=null;
 function renderCardFor(r){const saveCur=S.cur;S.cur=r.id;renderCard();S.cur=saveCur;
