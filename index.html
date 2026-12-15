@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.26.3">
+<html lang="en" data-version="v1.26.4">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -226,8 +226,10 @@ body.focus nav.tabs{display:none}
 .step b{min-width:22px;text-align:center;font-variant-numeric:tabular-nums}
 .step label{font-size:12px;color:var(--mute);font-weight:700;padding-left:8px}
 .acts{display:grid;grid-template-columns:3fr 1fr;gap:8px}
-#mark{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;transition:transform .5s,filter .5s}
-#mark small{font-size:11px;font-weight:500;opacity:.75;margin-top:2px}
+.acts.pm{grid-template-columns:1fr 1fr .7fr}
+#fin{white-space:nowrap;background:var(--acc2);color:light-dark(#fff,#0b1f12)}
+#mark,#fin{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;transition:transform .5s,filter .5s}
+#mark small,#fin small{font-size:11px;font-weight:500;opacity:.75;margin-top:2px}
 #mark.holding{transform:scale(.96);filter:brightness(.88)}
 .fw{display:flex;gap:6px;align-items:center}
 .fw button{flex:1;min-height:38px;border-radius:10px;background:var(--panel);font-weight:700;font-size:14px}
@@ -1138,7 +1140,7 @@ function renderHole(){
         </div>
         <div class="step"><label>Pen</label><button data-pen aria-label="Add penalty">+</button><b id="pn">${rh.pen}</b></div>
       </div>
-      <div class="acts"><button class="btn pri" id="mark">Mark shot<small>Hold to add a stroke only</small></button><button class="btn" id="undo">Undo</button></div>
+      <div class="acts" id="acts"><button class="btn pri" id="mark">Mark shot<small>Hold to add a stroke only</small></button><button class="btn pri fin hide" id="fin">Final putt<small>Next hole ›</small></button><button class="btn" id="undo">Undo</button></div>
     </div></section>`;
   $('#menu').onclick=roundMenu;
   $('#topar').onclick=()=>go('card');
@@ -1159,6 +1161,12 @@ function renderHole(){
   ['pointerup','pointerleave','pointercancel'].forEach(e=>mk.addEventListener(e,endHold));
   mk.addEventListener('contextmenu',e=>e.preventDefault());
   mk.onclick=()=>{if(held){held=false;return}const moved=autoHole(playerPos(),'mark'),r2=cur(),h2=moved?r2.holes.find(h=>h.n===r2.hole+1):rh;if(!puttHere(h2))clubSheet(h2)};
+  // the putt that drops: counts it, keeps where the hole was cut (rh.pin) and goes to the next tee
+  $('#fin').onclick=()=>{const P=playerPos(),at=r.hole,hadOn=!!rh.on,sp=P&&[+P[0].toFixed(6),+P[1].toFixed(6)];
+    if(!rh.putts&&!rh.on&&sp)rh.on=sp;rh.putts++;if(sp)rh.pin=sp;save();
+    const sc=holeScore(rh),d=sc-rh.par,word=d===0?'par':d<0?(d===-1?'birdie':d===-2?'eagle':`${d}`):(d===1?'bogey':d===2?'double bogey':`+${d}`);
+    moveHole(1);
+    toastUndo(`Hole ${rh.n}: ${sc}, ${word}`,()=>{rh.putts--;delete rh.pin;if(!hadOn)delete rh.on;r.hole=at;S.cur=r.id;save();go('play')})};
   $('#undo').onclick=()=>{if(rh.putts){if(!--rh.putts)delete rh.on}else if(rh.shots.length){rh.shots.pop()}else if(rh.pen){rh.pen--}save();refreshCtrl();drawShots()};
   buildMap();
   startGPS();keepAwake();
@@ -1177,7 +1185,8 @@ function refreshCtrl(){
   $('#sc').innerHTML=`${holeScore(rh)||'–'}<small>score</small>`;$('#pt').textContent=rh.putts;$('#pn').textContent=rh.pen;
   renderFw(r,rh);
   if($('#topar'))$('#topar').textContent=toParText(r);
-  const mk=$('#mark'),pm=puttMode();if(mk&&mk.dataset.pm!==String(pm)){mk.dataset.pm=pm;mk.innerHTML=pm?'Mark putt<small>You’re on the green</small>':'Mark shot<small>Hold to add a stroke only</small>'}
+  const mk=$('#mark'),pm=puttMode();if(mk&&mk.dataset.pm!==String(pm)){mk.dataset.pm=pm;mk.innerHTML=pm?'Mark putt<small>Not in yet</small>':'Mark shot<small>Hold to add a stroke only</small>';
+    $('#fin').classList.toggle('hide',!pm);$('#acts').classList.toggle('pm',pm)}
 }
 /* Fairway hit or missed, worked out from where the tee shot landed (the next marked spot, or
    your first putt): inside a mapped fairway = Hit, else left or right of the hole line.
@@ -1583,7 +1592,7 @@ function clubSheet(rh){
 function holeEnd(r,c,h){
   const holed=h.putts>0||r.done||r.holes.some(x=>x!==h&&played(x)&&r.holes.indexOf(x)>r.holes.indexOf(h));
   if(!holed)return null;
-  return h.on||c?.custom?.[h.n-1]||c?.holes?.[h.n-1]?.center||null;
+  return h.on||h.pin||c?.custom?.[h.n-1]||c?.holes?.[h.n-1]?.center||null;
 }
 function shotDistances(){
   const out=[];
@@ -1857,7 +1866,7 @@ function renderSettings(){
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
     <div class="sec"><h2>About</h2><p class="small muted">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p></div>
-    <p class="note">Carry v1.26.3</p>
+    <p class="note">Carry v1.26.4</p>
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
