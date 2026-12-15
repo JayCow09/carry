@@ -267,6 +267,8 @@ table.sc{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;f
 .sc tr.tot td{font-weight:800;border-bottom:2px solid var(--ink)}
 .sc tr[data-h]{cursor:pointer}
 .leaflet-pane.fog{filter:blur(9px)}
+:root:not([data-theme=dark]) .leaflet-pane.fog{filter:blur(6px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme]) .leaflet-pane.fog{filter:blur(9px)}}
 .hdots{font-style:normal;color:var(--acc2);font-size:18px;line-height:0;margin-left:3px;letter-spacing:-2px;vertical-align:-1px}
 .netl{display:grid;gap:2px;margin:4px 0 12px;padding:12px 14px;border-radius:14px;background:var(--panel)}
 .netl b{font-size:20px}.netl0{margin:0 0 10px}
@@ -1326,10 +1328,19 @@ function drawFog(h,g,drawn){
   const o=h.line[0],d=.08,outer=[[o[0]-d,o[1]-d*1.4],[o[0]-d,o[1]+d*1.4],[o[0]+d,o[1]+d*1.4],[o[0]+d,o[1]-d*1.4]];
   const R=L.svg({padding:.6,pane:mapPane('fog',395)});
   map.getPane('fog').classList.add('fog');
-  L.polygon([outer,holeCorridor(h,g)],{renderer:R,interactive:false,stroke:false,...(darkUI()?{fillColor:'#0c0d0c',fillOpacity:drawn?.5:.45}:{fillColor:'#f3f4f2',fillOpacity:drawn?.6:.5})}).addTo(map);
+  L.polygon([outer,holeCorridor(h,g)],{renderer:R,interactive:false,stroke:false,...(darkUI()?{fillColor:'#0c0d0c',fillOpacity:drawn?.5:.45}:{fillColor:'#f3f4f2',fillOpacity:drawn?.32:.28})}).addTo(map);
 }
+/* Chaikin corner cutting: rounds the drawn shapes' jagged OSM corners (drawing only; distances
+   use the real outlines). Two passes; a closed ring wraps, an open line keeps its ends. */
+function smooth(pts,closed=true,n=2){
+  for(let k=0;k<n&&pts.length>2;k++){const o=[],m=pts.length;
+    if(!closed)o.push(pts[0]);
+    for(let i=0;i<(closed?m:m-1);i++){const a=pts[i],b=pts[(i+1)%m];
+      o.push([a[0]*.8+b[0]*.2,a[1]*.8+b[1]*.2],[a[0]*.2+b[0]*.8,a[1]*.2+b[1]*.8])}
+    if(!closed)o.push(pts[m-1]);pts=o}
+  return pts}
 function drawCourse(c){
-  const a=c.art,R=L.svg({padding:.6,pane:mapPane('art',390)}),P=(k,o)=>(a[k]||[]).forEach(p=>L.polygon(p,{renderer:R,interactive:false,...o}).addTo(map));
+  const a=c.art,R=L.svg({padding:.6,pane:mapPane('art',390)}),P=(k,o)=>(a[k]||[]).forEach(p=>L.polygon(p.map(q=>smooth(q)),{renderer:R,interactive:false,lineJoin:'round',...o}).addTo(map));
   P('outline',{stroke:false,fillColor:'url(#a-rough)',fillOpacity:1});
   P('range',{stroke:false,fillColor:'url(#a-rough)',fillOpacity:1});
   P('rough',{stroke:false,fillColor:'url(#a-rough)',fillOpacity:1});
@@ -1338,8 +1349,8 @@ function drawCourse(c){
   P('green',{color:'#d3f5b0',weight:2,fillColor:'url(#a-green)',fillOpacity:1});
   P('water',{color:'#9fd0f5',weight:1.5,fillColor:'url(#a-water)',fillOpacity:1});
   P('bunker',{color:'#c8b27a',weight:1.2,fillColor:'url(#a-sand)',fillOpacity:1});
-  (a.path||[]).forEach(p=>L.polyline(p,{renderer:R,interactive:false,color:'#c9c4b4',weight:3,opacity:.75}).addTo(map));
-  (a.shore||[]).forEach(p=>L.polyline(p,{renderer:R,interactive:false,color:'#62b6ff',weight:3,opacity:.85}).addTo(map));
+  (a.path||[]).forEach(p=>L.polyline(smooth(p,false),{renderer:R,interactive:false,color:'#c9c4b4',weight:3,opacity:.75}).addTo(map));
+  (a.shore||[]).forEach(p=>L.polyline(smooth(p,false),{renderer:R,interactive:false,color:'#62b6ff',weight:3,opacity:.85}).addTo(map));
 }
 /* Hole up: the map turns so the tee is at the bottom and the green at the top. Leaflet can't
    rotate, so #map is made a square big enough to cover the screen at any angle and turned with
