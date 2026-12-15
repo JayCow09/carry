@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.12">
+<html lang="en" data-version="v1.13">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -196,12 +196,12 @@ function load(){
   S.settings=S.settings||{wake:true};
   applyTheme();
   S.queue=S.queue||[];
-  S.hidden=S.hidden||[]; // built-in courses removed from the list (restorable)
+  delete S.hidden;
   // v1.0 stored every hazard twice (course-wide and per hole); drop the course-wide copies
   for(const c of Object.values(S.courses)){delete c.haz;delete c.greens}
-  // courses saved before v1.11 may show fairways as water: refresh them quietly in the background
+  // courses saved before v1.13 may show fairways as water or miss a back nine: refresh them quietly
   for(const c of Object.values(S.courses)){
-    if(c.fmt>=2||c.id[0]==='x'||!c.holes?.length)continue;
+    if(c.fmt>=3||c.id[0]==='x'||!c.holes?.length)continue;
     if(!S.queue.some(q=>q.id===c.id))S.queue.push({id:c.id,name:c.name,pos:c.pos,bb:c.bb||null,tries:0,next:0,refresh:true});
   }
 }
@@ -353,7 +353,8 @@ async function findCourses(center,name,opts){
   const rad=name?120000:30000;
   const nf=name?`["name"~"${name.replace(/[\\"^$.*+?()[\]{}|]/g,'.')}",i]`:'';
   const fromOverpass=async signal=>{const j=await overpass(`[out:json][timeout:25];nwr["leisure"="golf_course"]${nf}(around:${rad},${center[0]},${center[1]});out tags bb;`,{signal});const l=mapFound(j,center);if(!l.length)throw new Error('no courses found');return l};
-  const mine=BUNDLED.filter(b=>b.holes>0).map(b=>({id:b.id,name:b.name,pos:b.pos,bb:b.bb,d:hav(center,b.pos)})).filter(b=>name?new RegExp(name.replace(/[\\^$.*+?()[\]{}|]/g,'.'),'i').test(b.name):b.d<rad);
+  // courses you saved show up too, and are what you get when there's no signal
+  const mine=Object.values(S.courses).filter(c=>c.id[0]!=='x'&&c.pos).map(c=>({id:c.id,name:c.name,pos:c.pos,bb:c.bb,d:hav(center,c.pos)})).filter(b=>name?new RegExp(name.replace(/[\\^$.*+?()[\]{}|]/g,'.'),'i').test(b.name):b.d<rad);
   let list;
   // name search: Nominatim only (Overpass name searches time out on every public server);
   // near me: Overpass and Nominatim, an empty list from one doesn't stop the other
@@ -372,16 +373,8 @@ function courseBox(c){
   if(!b){const dl=.012,dn=dl/Math.cos(c.pos[0]*RAD);b=[c.pos[0]-dl,c.pos[1]-dn,c.pos[0]+dl,c.pos[1]+dn]}
   return[b[0]-pad,b[1]-pad,b[2]+pad,b[3]+pad].map(v=>+v.toFixed(6));
 }
-/* Courses saved in the app itself (courses/ in the repo, filled by a GitHub workflow):
-   they load from the app's own site, so the public map servers don't matter for them. */
-let BUNDLED=[];
-const bundledReady=fetch('courses/index.json').then(r=>r.ok?r.json():[]).then(j=>{BUNDLED=Array.isArray(j)?j:[];if(tab==='play'&&!cur()&&$('#ready')===null&&BUNDLED.length)renderPlay()}).catch(()=>{});
-const bundledOf=id=>BUNDLED.find(b=>b.id===id&&b.holes>0);
 async function loadCourse(c,opts){
   if(c.id[0]==='x')return{...c,holes:[],loaded:Date.now()};
-  if(bundledOf(c.id)){
-    try{const j=await getJSON('courses/'+c.id+'.json',opts?.signal,15000);const full=buildCourse({...c,bb:c.bb||j.bb,pos:c.pos||j.pos},j.elements);if(full.holes.length)return full}catch(e){if(e.name==='AbortError')throw e}
-  }
   const bb=courseBox(c).join(','),self=c.id[0]==='w'?`way(${c.id.slice(1)})`:c.id[0]==='r'?`rel(${c.id.slice(1)})`:null;
   const fromOverpass=async signal=>nonEmpty((await overpass(`[out:json][timeout:25];${self?`${self};out geom;`:''}(way["golf"](${bb});way["natural"="water"](${bb});rel["natural"="water"](${bb}););out geom(${bb});`,{signal})).elements);
   const fromOsm=async signal=>osmToOverpass(await osmApiElements(courseBox(c),signal));
@@ -411,8 +404,7 @@ function buildCourse(c,els){
   // the bbox can reach into a neighbouring course: keep holes that touch this course's outline
   const inside=h=>outline.some(o=>o.length>2&&(inPoly(h.line[0],o)||inPoly(h.line[h.line.length-1],o)));
   const own=outline.length&&holes.some(inside)?holes.filter(inside):holes;
-  const byRef=new Map();
-  own.filter(h=>h.ref&&!isNaN(parseInt(h.ref))).sort((a,b)=>parseInt(a.ref)-parseInt(b.ref)).forEach(h=>{const n=parseInt(h.ref);if(!byRef.has(n))byRef.set(n,h)});
+  const byRef=numberHoles(own.filter(h=>h.ref&&parseInt(h.ref)>0));
   const out=[...byRef.entries()].map(([n,h])=>{
     const end=h.line[h.line.length-1];
     let gr=greens.find(g=>inPoly(end,g));
@@ -420,7 +412,26 @@ function buildCourse(c,els){
     const hz=haz.filter(z=>distToLine(centroid(z.p),h.line)<55).map(z=>({k:z.k,p:thin(z.p)}));
     return{n,par:h.par,hcp:h.hcp,tee:h.line[0],line:h.line,green:gr||null,center:gr?centroid(gr):end,haz:hz};
   });
-  return{id:c.id,name:c.name,pos:c.pos,bb:c.bb||null,holes:out,rating:null,slope:null,loaded:Date.now(),fmt:2};
+  // holes[i] is hole i+1: a hole OSM doesn't have becomes an empty slot (play it with GPS + Set green)
+  const max=Math.max(0,...out.map(h=>h.n)),slots=[];
+  for(let n=1;n<=max;n++)slots.push(out.find(h=>h.n===n)||{n,par:null,hcp:null,tee:null,line:null,green:null,center:null,haz:[]});
+  return{id:c.id,name:c.name,pos:c.pos,bb:c.bb||null,holes:slots,rating:null,slope:null,loaded:Date.now(),fmt:3};
+}
+const mappedN=c=>(c?.holes||[]).filter(h=>h&&h.line).length;
+/* Some courses map the back nine as holes 1-9 again (Wampanoag in OSM). When a number shows up
+   twice, follow the round from green to next tee: the hole that continues the front nine keeps
+   its number, the other one becomes number + 9. */
+function numberHoles(hs){
+  const by=new Map();hs.forEach(h=>{const n=parseInt(h.ref);(by.get(n)||by.set(n,[]).get(n)).push(h)});
+  const out=new Map(),dup=[...by.values()].some(a=>a.length>1)&&Math.max(...by.keys())<=9;
+  let prev=null;
+  for(const n of [...by.keys()].sort((a,b)=>a-b)){
+    let a=by.get(n);
+    if(a.length>1&&prev){const end=prev.line[prev.line.length-1];a=[...a].sort((x,y)=>hav(end,x.line[0])-hav(end,y.line[0]))}
+    out.set(n,a[0]);prev=a[0];
+    if(dup&&a[1]&&!by.has(n+9))out.set(n+9,a[1]);
+  }
+  return out;
 }
 /* keep stored hazard outlines small: drop points closer than ~3 m and round to ~10 cm */
 function thin(p){const o=[];for(const q of p){if(!o.length||hav(o[o.length-1],q)>3)o.push([+q[0].toFixed(6),+q[1].toFixed(6)])}return o.length>2?o:p}
@@ -466,7 +477,6 @@ function renderPlay(){
   if(cur()&&courseOf(cur()))return renderHole();
   destroyMap();
   const recent=Object.values(S.courses).sort((a,b)=>(b.last||0)-(a.last||0));
-  const ready=BUNDLED.filter(b=>b.holes>0&&!S.courses[b.id]?.holes?.length&&!S.hidden.includes(b.id));
   $('#main').innerHTML=`<section class="view hero">
     <h1>Carry</h1><p>Find a course, tee off, and the yardages follow you around.</p>
     <div class="row"><button class="btn pri" id="near" style="flex:1">Courses near me</button></div>
@@ -475,7 +485,7 @@ function renderPlay(){
     <button class="btn ghost hide" id="cancel" style="width:100%">Cancel</button>
     <div class="list" id="res">${found.map(courseItem).join('')}</div>
     <div class="sec" id="queue"></div>
-    ${ready.length||recent.length?`<div class="sec" id="ready"><h2>Ready to play</h2><div class="list">${recent.map(c=>`<button class="item" data-saved="${esc(c.id)}"><b>${esc(c.name)}</b><span>›</span></button>`).join('')}${ready.map(b=>`<button class="item" data-ready="${esc(b.id)}"><b>${esc(b.name)}</b><span>›</span></button>`).join('')}</div><p class="note">Course details and removing courses are on the Stats tab.</p></div>`:''}
+    ${recent.length?`<div class="sec" id="saved"><h2>Saved for offline</h2><div class="list">${recent.map(c=>`<button class="item" data-saved="${esc(c.id)}"><b>${esc(c.name)}</b><span>›</span></button>`).join('')}</div><p class="note">Details and removing courses: Stats tab.</p></div>`:''}
     <div class="sec"><h2>Course not listed?</h2><p class="small muted" style="margin:0 0 8px">Play anyway: score and shots are tracked, tap the map for a distance to any spot, and set a green once to get yardages on that hole from then on.</p>
       <button class="btn ghost" id="quick" style="width:100%">Play without a course map</button></div>
   </section>`;
@@ -485,27 +495,25 @@ function renderPlay(){
   $('#q').onkeydown=e=>{if(e.key==='Enter')search($('#q').value.trim())};
   bindCourseList();
   renderQueue();
-  document.querySelectorAll('[data-ready]').forEach(b=>b.onclick=()=>pickCourse(BUNDLED.find(x=>x.id===b.dataset.ready)));
-  document.querySelectorAll('[data-saved]').forEach(b=>b.onclick=()=>{const c=S.courses[b.dataset.saved];if(!c.holes.length&&bundledOf(c.id))pickCourse(c);else startRoundSheet(c)});
+  document.querySelectorAll('[data-saved]').forEach(b=>b.onclick=()=>{startRoundSheet(S.courses[b.dataset.saved])});
 }
 /* remove a course from "Your courses": rounds and scores stay (they keep the course name);
    its saved map tiles are dropped; built-in courses can be shown again */
 function removeCourse(id){
-  const b=BUNDLED.find(x=>x.id===id),c=S.courses[id]||(b&&{id,name:b.name,holes:[],pos:b.pos,bb:b.bb});if(!c)return;
+  const c=S.courses[id];if(!c)return;
   if(cur()?.courseId===id){toast('Finish or discard the round on this course first');return}
   const n=S.rounds.filter(r=>r.courseId===id).length;
   confirm2(`Remove ${c.name}?`,async()=>{
     const urls=tileUrls(c);
     delete S.courses[id];S.queue=S.queue.filter(q=>q.id!==id);
-    if(BUNDLED.some(b=>b.id===id)&&!S.hidden.includes(id))S.hidden.push(id);
     save();VIEWS[tab]();
     toast(n?`Removed. Your ${n} round${n>1?'s':''} there are kept.`:'Course removed');
     try{const cache=await caches.open('carry-run-v1');await Promise.all(urls.map(u=>cache.delete(u)))}catch(e){}
   });
 }
 function courseItem(c){
-  const have=S.courses[c.id]?.holes?.length,q=S.queue.find(x=>x.id===c.id);
-  return`<div class="item2"><button class="item" data-cid="${esc(c.id)}"><span><b>${esc(c.name)}</b><span class="muted small">${(c.d/1609).toFixed(1)} mi away${have?` · saved, ${have} holes`:c.nohole?' · no hole map in OpenStreetMap, play with GPS':''}</span></span><span>›</span></button>${have?'':`<button class="pre" data-pre="${esc(c.id)}" ${q?'disabled':''}>${q?'Saving…':'Save for<br>offline'}</button>`}</div>`}
+  const have=mappedN(S.courses[c.id])||(S.courses[c.id]?.loaded?-1:0),q=S.queue.find(x=>x.id===c.id);
+  return`<div class="item2"><button class="item" data-cid="${esc(c.id)}"><span><b>${esc(c.name)}</b><span class="muted small">${(c.d/1609).toFixed(1)} mi away${have?` · saved${have>0?`, ${have} holes mapped`:''}`:c.nohole?' · no hole map in OpenStreetMap, play with GPS':''}</span></span><span>›</span></button>${have?'':`<button class="pre" data-pre="${esc(c.id)}" ${q?'disabled':''}>${q?'Saving…':'Save for<br>offline'}</button>`}</div>`}
 function bindCourseList(){
   document.querySelectorAll('[data-cid]').forEach(b=>b.onclick=()=>pickCourse(found.find(c=>c.id===b.dataset.cid)));
   document.querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>{preload(found.find(c=>c.id===b.dataset.pre));b.disabled=true;b.textContent='Saving…'});
@@ -514,7 +522,7 @@ function bindCourseList(){
    and again next time it opens) until the map server answers, then saves it for offline ===== */
 let qBusy=false,qTimer=null;
 function preload(c){
-  if(!c||S.courses[c.id]?.holes?.length)return;
+  if(!c||S.courses[c.id]?.loaded&&!S.courses[c.id].refresh)return;
   if(!S.queue.some(x=>x.id===c.id))S.queue.push({id:c.id,name:c.name,pos:c.pos,bb:c.bb||null,tries:0,next:0});
   save();toast('Saving '+c.name+' for offline. You can keep using the app.');runQueue();
 }
@@ -528,11 +536,13 @@ async function runQueue(){
   try{
     const full=await loadCourse(job);
     const old=S.courses[job.id]||{};
-    if(job.refresh&&full.holes.length<(old.holes?.length||0))throw new Error('fewer holes than the saved copy');
+    if(job.refresh&&mappedN(full)<mappedN(old))throw new Error('fewer holes than the saved copy');
     S.courses[job.id]=Object.assign(old,full,{rating:old.rating??null,slope:old.slope??null,custom:old.custom});
     S.queue=S.queue.filter(x=>x.id!==job.id);save();
-    if(!job.refresh)toast(full.holes.length?`${job.name} saved: ${full.holes.length} holes, ready offline`:`${job.name} saved, but it has no hole map yet`);
-    if(!job.refresh)cacheTiles(S.courses[job.id],true);
+    if(!job.refresh){
+      const m=mappedN(full);toast(`${job.name}: course saved${m?` (${m} holes)`:''}, saving map tiles…`);
+      cacheTiles(S.courses[job.id],true).then(n=>toast(n?`${job.name} is ready offline (${n} map tiles)`:`${job.name} saved. Map tiles didn't download, try again on Wi-Fi`));
+    }
     if(tab==='play'&&!cur())renderPlay();
   }catch(e){
     job.tries++;job.status=e.message;job.next=Date.now()+Math.min(120000,5000*2**Math.min(job.tries,5));save();
@@ -552,7 +562,7 @@ addEventListener('online',()=>{S.queue.forEach(q=>q.next=0);runQueue()});
 let busy=null;
 function setBusy(ctrl,msg){
   busy=ctrl;const t0=Date.now(),st=$('#st'),cb=$('#cancel');
-  document.querySelectorAll('#near,#go,#quick,[data-cid],[data-saved],[data-ready]').forEach(b=>b.disabled=!!ctrl);
+  document.querySelectorAll('#near,#go,#quick,[data-cid],[data-saved],[data-pre]').forEach(b=>b.disabled=!!ctrl);
   clearInterval(setBusy.t);
   if(cb){cb.classList.toggle('hide',!ctrl);cb.onclick=()=>busy&&busy.abort()}
   if(ctrl&&st){st.textContent=msg;setBusy.t=setInterval(()=>{const n=Math.round((Date.now()-t0)/1000);if(n>=3&&busy===ctrl&&$('#st'))$('#st').textContent=`${msg} ${n}s${n>=12?' · the free map server is busy, hang on':''}`},1000)}
@@ -569,9 +579,8 @@ async function search(name){
 }
 async function pickCourse(c){
   if(busy)return;
-  if(S.hidden.includes(c.id)){S.hidden=S.hidden.filter(x=>x!==c.id);save()}
   const have=S.courses[c.id];
-  if(have?.loaded&&(have.holes.length||!bundledOf(c.id)))return startRoundSheet(have);
+  if(have?.loaded)return startRoundSheet(have);
   const st=$('#st'),ctrl=new AbortController();setBusy(ctrl,'Loading '+c.name+'…');
   try{
     const full=await loadCourse(c,{signal:ctrl.signal});
@@ -605,9 +614,9 @@ async function quickCourse(){
     });
 }
 function startRoundSheet(c){
-  const mapped=c.holes.length;
+  const mapped=mappedN(c);
   const s=sheet(`<h3>${esc(c.name)}</h3>
-    <p class="small muted" style="margin-top:-6px">${mapped?`${mapped} holes mapped in OpenStreetMap${c.holes.some(h=>!h.green)?' · some greens missing':''}.`:'No hole map for this course yet. You can still play: tap the map for a distance to any spot, and tap Set green on a hole to get front/middle/back yardages there. Greens you set are saved for next time.'}</p>
+    <p class="small muted" style="margin-top:-6px">${mapped?`${mapped===c.holes.length?mapped:`${mapped} of ${c.holes.length}`} holes mapped in OpenStreetMap${c.holes.some(h=>h.line&&!h.green)?' · some greens missing':''}${mapped<c.holes.length?'. The others play with GPS and Set green':''}.`:'No hole map for this course yet. You can still play: tap the map for a distance to any spot, and tap Set green on a hole to get front/middle/back yardages there. Greens you set are saved for next time.'}</p>
     <div class="field"><label>Holes</label><select id="nh"><option value="18">18 holes</option><option value="9f">Front 9</option><option value="9b">Back 9</option></select></div>
     <div class="two"><div class="field"><label>Course rating</label><input id="cr" type="number" step="0.1" inputmode="decimal" placeholder="e.g. 69.8" value="${c.rating??''}"></div>
     <div class="field"><label>Slope</label><input id="sl" type="number" inputmode="numeric" placeholder="e.g. 121" value="${c.slope??''}"></div></div>
@@ -632,7 +641,7 @@ const TILE='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/M
 function lon2x(lon,z){return Math.floor((lon+180)/360*2**z)}
 function lat2y(lat,z){const r=lat*RAD;return Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z)}
 function tileUrls(c){
-  const pts=[];c.holes.forEach(h=>{pts.push(...h.line);if(h.green)pts.push(...h.green)});Object.values(c.custom||{}).forEach(p=>pts.push(p));if(c.bb)pts.push([c.bb[0],c.bb[1]],[c.bb[2],c.bb[3]]);if(!pts.length){const d=.006;pts.push([c.pos[0]-d,c.pos[1]-d],[c.pos[0]+d,c.pos[1]+d])}
+  const pts=[];c.holes.forEach(h=>{if(h.line)pts.push(...h.line);if(h.green)pts.push(...h.green)});Object.values(c.custom||{}).forEach(p=>pts.push(p));if(c.bb)pts.push([c.bb[0],c.bb[1]],[c.bb[2],c.bb[3]]);if(!pts.length){const d=.006;pts.push([c.pos[0]-d,c.pos[1]-d],[c.pos[0]+d,c.pos[1]+d])}
   const la=pts.map(p=>p[0]),lo=pts.map(p=>p[1]);const pad=.002;
   const urls=[];
   for(const z of [15,16,17,18]){const x0=lon2x(Math.min(...lo)-pad,z),x1=lon2x(Math.max(...lo)+pad,z),y0=lat2y(Math.max(...la)+pad,z),y1=lat2y(Math.min(...la)-pad,z);
@@ -641,10 +650,15 @@ function tileUrls(c){
 }
 async function cacheTiles(c,quiet){
   const urls=tileUrls(c);
-  if(urls.length>1500){if(!quiet)toast('Course area too large to save');return}
+  if(urls.length>1500){if(!quiet)toast('Course area too large to save');return 0}
   let n=0;if(!quiet)toast(`Saving ${urls.length} map tiles…`);
-  for(let i=0;i<urls.length;i+=8){await Promise.all(urls.slice(i,i+8).map(u=>fetch(u,{mode:'no-cors'}).then(()=>n++).catch(()=>{})))}
-  if(!quiet)toast(`Saved ${n} tiles for offline play`);
+  // CORS fetch: the offline cache stores a normal response (an opaque no-cors one can count as
+  // megabytes each against the phone's storage quota). Fall back to no-cors if CORS is refused.
+  const one=u=>fetch(u,{mode:'cors'}).then(r=>{if(!r.ok)throw 0}).catch(()=>fetch(u,{mode:'no-cors'})).then(()=>n++).catch(()=>{});
+  for(let i=0;i<urls.length;i+=8){await Promise.all(urls.slice(i,i+8).map(one))}
+  c.tiles=n;save();
+  if(!quiet)toast(`Saved ${n} map tiles for offline play`);
+  return n;
 }
 
 /* ================= PLAY: hole view ================= */
@@ -995,25 +1009,22 @@ function renderStats(){
   </section>`;
   document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const r=S.rounds.find(x=>x.id===b.dataset.r);viewRound=r;renderCardFor(r)});
   document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>removeCourse(b.dataset.del));
-  $('#unhide')&&($('#unhide').onclick=()=>{S.hidden=[];save();renderStats()});
 }
 /* Stats: one card per course with the details that used to crowd the Play screen */
 function coursesSection(){
-  const list=[...Object.values(S.courses).map(c=>({c,saved:true})),...BUNDLED.filter(b=>b.holes>0&&!S.courses[b.id]&&!S.hidden.includes(b.id)).map(b=>({c:{id:b.id,name:b.name,holes:{length:b.holes}},saved:false}))];
-  const hiddenN=BUNDLED.filter(b=>S.hidden.includes(b.id)&&!S.courses[b.id]).length;
-  if(!list.length&&!hiddenN)return'';
-  const rows=list.sort((a,b)=>(b.c.last||0)-(a.c.last||0)).map(({c,saved})=>{
+  const list=Object.values(S.courses);
+  if(!list.length)return'';
+  const rows=list.sort((a,b)=>(b.last||0)-(a.last||0)).map(c=>{
     const rs=S.rounds.filter(r=>r.done&&r.courseId===c.id);
     const tot=r=>r.holes.reduce((s,h)=>s+holeScore(h),0);
     const full=rs.filter(r=>r.holes.length===18&&r.holes.every(played)).map(tot);
-    const set=Object.keys(c.custom||{}).length,built=BUNDLED.some(b=>b.id===c.id);
-    const bits=[c.holes.length?`${c.holes.length} holes mapped`:set?`${set} green${set>1?'s':''} set by you`:'No hole map'];
-    if(built)bits.push('built into the app');
+    const set=Object.keys(c.custom||{}).length,m=mappedN(c);
+    const bits=[m?`${m} of ${c.holes.length} holes mapped`:'No hole map'];if(set)bits.push(`${set} green${set>1?'s':''} set by you`);
     if(c.rating)bits.push(`rating ${c.rating} / slope ${c.slope}`);
     bits.push(rs.length?`${rs.length} round${rs.length>1?'s':''}`+(full.length?` · best ${Math.min(...full)} · avg ${(full.reduce((a,b)=>a+b,0)/full.length).toFixed(1)}`:''):'no rounds yet');
-    return`<div class="item"><span><b>${esc(c.name)}</b><span class="muted small">${bits.join(' · ')}</span></span>${saved||built?`<button class="btn ghost" data-del="${esc(c.id)}" style="min-height:36px;padding:6px 10px">Remove</button>`:''}</div>`;
+    return`<div class="item"><span><b>${esc(c.name)}</b><span class="muted small">${bits.join(' · ')}</span></span><button class="btn ghost" data-del="${esc(c.id)}" style="min-height:36px;padding:6px 10px">Remove</button></div>`;
   }).join('');
-  return`<div class="sec"><h2>Courses</h2><div class="list">${rows}</div>${hiddenN?`<button class="btn ghost" id="unhide" style="width:100%;margin-top:8px">Show ${hiddenN} built-in course${hiddenN>1?'s':''} again</button>`:''}<p class="note">Removing a course keeps its rounds and scores.</p></div>`;
+  return`<div class="sec"><h2>Courses</h2><div class="list">${rows}</div><p class="note">Removing a course keeps its rounds and scores.</p></div>`;
 }
 let viewRound=null;
 function renderCardFor(r){const saveCur=S.cur;S.cur=r.id;renderCard();S.cur=saveCur;
@@ -1041,7 +1052,7 @@ function renderBag(){
       <div class="row"><button class="btn" id="exp" style="flex:1">Copy backup</button><button class="btn" id="dlb" style="flex:1">Download backup</button></div>
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
-    <p class="note">Carry v1.12 · Course maps from OpenStreetMap contributors · Imagery © Esri</p>
+    <p class="note">Carry v1.13 · Course maps from OpenStreetMap contributors · Imagery © Esri</p>
   </section>`;
   document.querySelectorAll('[data-on]').forEach(x=>x.onchange=()=>{S.bag[+x.dataset.on].on=x.checked;save()});
   document.querySelectorAll('[data-d]').forEach(x=>x.onchange=()=>{S.bag[+x.dataset.d].d=Math.max(0,+x.value||0);save()});
