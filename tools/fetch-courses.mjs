@@ -2,7 +2,7 @@
 // courses/ so the app can load them without waiting on the public map servers.
 // Run by .github/workflows/fetch-courses.yml (Node 20+, no dependencies).
 import {readFileSync,writeFileSync,existsSync} from 'node:fs';
-const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://ovp.dresel.systems/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
 const UA={'User-Agent':'carry-golf-app course fetcher (github.com/JayCow09/carry)'};
 async function overpass(q){
   let err;
@@ -58,6 +58,8 @@ for(const w of wanted){
   catch(err){console.log('Overpass map failed, using the OSM API');data={elements:osmToOverpass(await osmMap(bb))}}
   const holes=data.elements.filter(x=>x.tags?.golf==='hole').length;
   console.log(`${name} (${id}): ${data.elements.length} features, ${holes} hole lines`);
+  const prev=index.find(x=>x.id===id);
+  if(prev&&prev.holes>holes){console.log(`Keeping the saved copy (${prev.holes} holes): this reply has fewer, likely a bad server answer`);continue}
   writeFileSync(`courses/${id}.json`,JSON.stringify({id,name,pos:e.pos.map(v=>+v.toFixed(6)),bb:b?[b.minlat,b.minlon,b.maxlat,b.maxlon]:null,fetched:new Date().toISOString(),elements:data.elements}));
   const entry={id,name,pos:e.pos.map(v=>+v.toFixed(6)),bb:b?[b.minlat,b.minlon,b.maxlat,b.maxlon]:null,holes,fetched:new Date().toISOString().slice(0,10)};
   const i=index.findIndex(x=>x.id===id);if(i>=0)index[i]=entry;else index.push(entry);
