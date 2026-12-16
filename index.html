@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.35.0">
+<html lang="en" data-version="v1.35.1">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -587,6 +587,8 @@ nav.tabs button[aria-current=true] .ti-f{display:block}
 .tees{display:flex;flex-wrap:wrap;gap:8px}
 .tees button{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:8px 14px;border-radius:22px;background:var(--panel);font-weight:650;font-size:15px;border:2px solid transparent}
 .tees button[aria-pressed=true]{border-color:var(--acc2);background:color-mix(in srgb,var(--acc2) 14%,var(--panel))}
+.setup .tees{margin-bottom:22px}
+.tpick button:disabled{opacity:.35;text-decoration:line-through}
 .tees button small{font-weight:500;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
 .tdot{width:14px;height:14px;border-radius:7px;flex:none;background:var(--tc,#999);box-shadow:0 0 0 1.5px rgba(127,127,127,.55) inset}
 .teetab{width:100%;border-collapse:collapse;margin:4px 0 6px;font-variant-numeric:tabular-nums}
@@ -1494,17 +1496,42 @@ function startRound(c,nh){
    {Blue:{rating,slope}, ...}; c.tee is the tees you last played. c.rating / c.slope still hold the
    last values used, so rounds and older code read them as before. A course saved before v1.35
    has only c.rating / c.slope: they fill in the first tees you pick, and are stored under them. */
-const TEE_COLORS=['Black','Blue','White','Gold','Red','Green'];
-const TEE_HEX={black:'#1b1b1b',blue:'#2563eb',white:'#ffffff',gold:'#d4a017',yellow:'#facc15',red:'#dc2626',green:'#16a34a',silver:'#b8bcc2',orange:'#f97316',purple:'#7c3aed',copper:'#b8733a',combo:'#8a8f98'};
-const teeColor=n=>TEE_HEX[String(n).trim().toLowerCase()]||'#8a8f98';
+/* v1.35.1 (Jason): only tees with a rating or slope saved show as buttons; Other… adds tees and
+   picks their colour, c.tees[name].color = 'blue' or, for combo tees, 'blue/white'. Colours the
+   course already has are greyed out in the picker (two sets of one colour on a course are rare) */
+const TEE_PICK=['Black','Blue','White','Gold','Red','Green','Silver','Orange','Purple','Copper'];
+const TEE_HEX={black:'#1b1b1b',blue:'#2563eb',white:'#ffffff',gold:'#d4a017',yellow:'#facc15',red:'#dc2626',green:'#16a34a',silver:'#b8bcc2',orange:'#f97316',purple:'#7c3aed',copper:'#b8733a'};
 const teeNames=c=>Object.keys(c.tees||{});
-const teeTag=n=>`<i class="tdot" style="--tc:${teeColor(n)}"></i>`;
+/* a tee's colour key: its saved colour, else read from its name ("Blue", "Blue/White") */
+const teeCol=(c,n,col)=>String(col||c?.tees?.[n]?.color||n||'').toLowerCase().split(/[\/&+-]/).map(x=>x.trim()).filter(x=>TEE_HEX[x]).slice(0,2).join('/');
+function teeTag(n,c,col){const k=teeCol(c,n,col).split('/').filter(Boolean).map(x=>TEE_HEX[x]);
+  const bg=k.length>1?`linear-gradient(90deg,${k[0]} 50%,${k[1]} 50%)`:k[0]||'#8a8f98';return`<i class="tdot" style="--tc:${bg}"></i>`}
 const num=(v,f)=>{const x=f(v);return isFinite(x)&&x>0?x:null};
 /* store rating/slope for tee t (blank both to forget them); c.rating/slope follow the tees in use */
-function setTee(c,t,rating,slope){
-  if(t){c.tees=c.tees||{};if(rating||slope)c.tees[t]={rating,slope};else delete c.tees[t];c.tee=t}
+function setTee(c,t,rating,slope,color){
+  if(t){c.tees=c.tees||{};const col=color||c.tees[t]?.color;if(rating||slope)c.tees[t]={rating,slope,...(col?{color:col}:{})};else delete c.tees[t];c.tee=t}
   else c.tee=null;
   c.rating=rating;c.slope=slope;
+}
+/* Other…: name the tees and pick their colour. done(name, colourKey) */
+function teePicker(c,taken,done){
+  const used=new Set(taken.map(n=>teeCol(c,n)).filter(k=>k&&!k.includes('/')));
+  let sel=[],typed=false,combo=false;
+  sheet(`<h3>Add tees</h3><p class="small muted" style="margin:-4px 0 12px">Pick the colour on the scorecard. Colours this course already has are greyed out.</p>
+    <div class="tees tpick" id="tpk">${TEE_PICK.map(n=>`<button data-col="${n.toLowerCase()}">${teeTag(n)}${n}</button>`).join('')}</div>
+    <label class="bagrow" style="grid-template-columns:auto 1fr;margin:12px 0 4px"><input type="checkbox" id="tcombo"><span>Combo tees <span class="muted small">(two colours, like Blue/White)</span></span></label>
+    <div class="field"><label for="tn">Name</label><input id="tn" maxlength="16" placeholder="The colour, or your own name" enterkeyhint="done"></div>
+    <button class="btn pri" id="tok" style="width:100%;margin-top:6px" disabled>Add these tees</button>`,el=>{
+    const nm=el.querySelector('#tn'),okb=el.querySelector('#tok'),cap=k=>k.split('/').map(x=>x[0].toUpperCase()+x.slice(1)).join('/');
+    const draw=()=>{el.querySelectorAll('[data-col]').forEach(b=>{const k=b.dataset.col;b.disabled=!combo&&used.has(k);b.setAttribute('aria-pressed',sel.includes(k))});
+      if(!typed)nm.value=sel.length?cap(sel.join('/')):'';okb.disabled=!nm.value.trim()};
+    el.querySelectorAll('[data-col]').forEach(b=>b.onclick=()=>{const k=b.dataset.col;
+      if(combo){sel=sel.includes(k)?sel.filter(x=>x!==k):[...sel,k].slice(-2)}else sel=sel[0]===k?[]:[k];draw()});
+    el.querySelector('#tcombo').onchange=e=>{combo=e.target.checked;if(!combo)sel=sel.filter(k=>!used.has(k)).slice(0,1);draw()};
+    nm.oninput=()=>{typed=!!nm.value.trim();okb.disabled=!nm.value.trim()};
+    const ok=()=>{const n=nm.value.trim().slice(0,16);if(!n)return;const same=taken.find(x=>x.toLowerCase()===n.toLowerCase());
+      el.remove();done(same||n,same?null:(sel.join('/')||teeCol(null,n)||null))};
+    okb.onclick=ok;nm.onkeydown=e=>{if(e.key==='Enter')ok()};draw()});
 }
 function renderSetup(){
   const c=pcourse;if(!c)return playStep('find');
@@ -1512,7 +1539,7 @@ function renderSetup(){
   let nh=ch.some(o=>o[0]===c.lastHoles)?c.lastHoles:ch[0][0];
   const par=c.holes.reduce((s,h)=>s+(h.par||0),0);
   const legacy=!teeNames(c).length&&(c.rating||c.slope)?{rating:c.rating,slope:c.slope}:null;
-  let tee=c.tee&&(c.tees||{})[c.tee]?c.tee:null,extra=[];
+  let tee=c.tee&&(c.tees||{})[c.tee]?c.tee:null,extra=[];const ecol={};
   const later=isLater(c.id);
   $('#main').innerHTML=`<section class="view pflow setup">
     <header class="phead"><button class="back" id="back" aria-label="Back">‹</button><div><p class="eyebrow">Round setup</p><h1>${esc(c.name)}</h1></div></header>
@@ -1527,14 +1554,12 @@ function renderSetup(){
     <p class="small muted hint" id="crh"></p>
     <div class="setup-foot"><button class="btn pri big" id="tee">Tee off</button><button class="btn ghost big" id="later">${later?'Update saved for later':'Save for later'}</button></div>
   </section>`;
-  /* the tees row: tees saved for this course first (with their numbers), then the usual colours, then Other */
+  /* the tees row: tees saved for this course (with their numbers), tees just added with Other…, then Other… */
   const drawTees=()=>{
-    const saved=teeNames(c),names=[...saved,...extra.filter(n=>!saved.includes(n)),...TEE_COLORS.filter(n=>!saved.includes(n)&&!extra.includes(n))];
-    $('#tees').innerHTML=names.map(n=>{const v=(c.tees||{})[n];return`<button data-tee="${esc(n)}" aria-pressed="${n===tee}">${teeTag(n)}${esc(n)}${v?`<small>${v.rating??'–'}/${v.slope??'–'}</small>`:''}</button>`}).join('')+`<button data-tee="" id="teeo">Other…</button>`;
+    const saved=teeNames(c),names=[...saved,...extra.filter(n=>!saved.includes(n))];
+    $('#tees').innerHTML=names.map(n=>{const v=(c.tees||{})[n];return`<button data-tee="${esc(n)}" aria-pressed="${n===tee}">${teeTag(n,c,ecol[n])}${esc(n)}${v?`<small>${v.rating??'–'}/${v.slope??'–'}</small>`:''}</button>`}).join('')+`<button data-tee="" id="teeo">${names.length?'Other…':'Add your tees…'}</button>`;
     document.querySelectorAll('[data-tee]').forEach(b=>b.onclick=()=>{
-      if(b.id==='teeo'){sheet(`<h3>Other tees</h3><div class="field"><label for="tn">Name of the tees</label><input id="tn" maxlength="16" placeholder="e.g. Silver, Combo, Forward" enterkeyhint="done"></div><button class="btn pri" id="tok" style="width:100%">Use these tees</button>`,el=>{
-          const ok=()=>{const n=el.querySelector('#tn').value.trim().slice(0,16);if(!n)return;const hit=[...teeNames(c),...extra,...TEE_COLORS].find(x=>x.toLowerCase()===n.toLowerCase());if(!hit)extra.push(n);tee=hit||n;el.remove();drawTees();fill()};
-          el.querySelector('#tok').onclick=ok;el.querySelector('#tn').onkeydown=e=>{if(e.key==='Enter')ok()};setTimeout(()=>el.querySelector('#tn').focus(),50)});return}
+      if(b.id==='teeo')return teePicker(c,names,(n,col)=>{if(!names.includes(n)){extra.push(n);if(col)ecol[n]=col}tee=n;drawTees();fill();$('#cr').focus()});
       tee=tee===b.dataset.tee?null:b.dataset.tee;drawTees();fill()});
   };
   /* rating and slope boxes show the chosen tees' numbers */
@@ -1542,10 +1567,10 @@ function renderSetup(){
     $('#cr').value=src?.rating??'';$('#sl').value=src?.slope??'';
     $('#crl').textContent=tee?`Rating and slope · ${tee} tees`:'Course rating and slope';
     $('#crh').textContent=v?`Saved for the ${tee} tees. Change them here if the scorecard says otherwise.`
-      :legacy&&src?(tee?`Filled in from your last round here. They'll be saved for the ${tee} tees.`:'Filled in from your last round here. Pick your tees to keep them with those tees.')
+      :legacy&&src?(tee?`Filled in from your last round here. They'll be saved for the ${tee} tees.`:'Filled in from your last round here. Tap Add your tees to keep them with your tees.')
       :tee?`On the scorecard for the ${tee} tees, or the USGA course rating lookup. Saved with these tees for next time.`
-      :'Pick your tees, then add the rating and slope from the scorecard or the USGA course rating lookup. Leave blank for a rough handicap based on par.'};
-  const keep=()=>setTee(c,tee,num($('#cr').value,parseFloat),num($('#sl').value,v=>parseInt(v)));
+      :teeNames(c).length?'Pick your tees, or leave them off for a rough handicap based on par.':'Tap Add your tees to save a rating and slope for each set of tees, from the scorecard or the USGA course rating lookup. Leave blank for a rough handicap based on par.'};
+  const keep=()=>setTee(c,tee,num($('#cr').value,parseFloat),num($('#sl').value,v=>parseInt(v)),ecol[tee]);
   drawTees();fill();
   $('#back').onclick=()=>playStep('find');
   document.querySelectorAll('[data-nh]').forEach(b=>b.onclick=()=>{nh=b.dataset.nh;document.querySelectorAll('[data-nh]').forEach(x=>x.setAttribute('aria-checked',x===b))});
@@ -2431,23 +2456,25 @@ function courseSheet(id){
   const rs=S.rounds.filter(r=>r.done&&r.courseId===c.id),tot=r=>r.holes.reduce((s,h)=>s+holeScore(h),0);
   const full=rs.filter(r=>r.holes.length===18&&r.holes.every(played)).map(tot);
   const legacy=!teeNames(c).length&&c.rating?`<p class="small muted">From your last round here: rating ${c.rating}, slope ${c.slope}. Add your tees to keep them with a colour.</p>`:'';
-  const row=(n,v)=>`<tr data-t="${esc(n)}"><th>${teeTag(n)}${esc(n)}</th><td><input type="number" step="0.1" inputmode="decimal" aria-label="${esc(n)} rating" data-k="rating" value="${v?.rating??''}" placeholder="Rating"></td><td><input type="number" inputmode="numeric" aria-label="${esc(n)} slope" data-k="slope" value="${v?.slope??''}" placeholder="Slope"></td></tr>`;
+  const pend={};
+  const row=(n,v)=>`<tr data-t="${esc(n)}"><th>${teeTag(n,c,pend[n])}${esc(n)}</th><td><input type="number" step="0.1" inputmode="decimal" aria-label="${esc(n)} rating" data-k="rating" value="${v?.rating??''}" placeholder="Rating"></td><td><input type="number" inputmode="numeric" aria-label="${esc(n)} slope" data-k="slope" value="${v?.slope??''}" placeholder="Slope"></td></tr>`;
   sheet(`<div class="csheet"><h3>${esc(c.name)}</h3>${placeFor(c)?`<p class="cs-sub muted small">${esc(placeFor(c))}</p>`:''}
     <p class="cs-stats">${rs.length?`${rs.length} round${rs.length>1?'s':''} here${full.length?` · best ${Math.min(...full)} · average ${(full.reduce((a,b)=>a+b,0)/full.length).toFixed(1)}`:''}`:'No rounds here yet'}</p>
     <h4 class="lbl">Tees</h4>${legacy}
     <table class="teetab"><thead><tr><th>Tees</th><th>Rating</th><th>Slope</th></tr></thead><tbody id="tt">${teeNames(c).map(n=>row(n,c.tees[n])).join('')}</tbody></table>
-    <p class="small muted" id="tnone"${teeNames(c).length?' hidden':''}>No tees saved yet. They're saved when you pick tees on round setup, or add them here.</p>
-    <div class="tees small" id="tadd">${TEE_COLORS.filter(n=>!teeNames(c).includes(n)).map(n=>`<button data-add="${esc(n)}">${teeTag(n)}+ ${esc(n)}</button>`).join('')}</div>
+    <p class="small muted" id="tnone"${teeNames(c).length?' hidden':''}>No tees saved yet. Add them here, or on round setup with Add your tees. Tees show on setup once they have a rating or slope.</p>
+    <div class="tees small" id="tadd"><button id="taddb">+ Add tees</button></div>
     <div class="row"><button class="btn pri" id="csplay" style="flex:1">Play</button><button class="btn" id="cslater" style="flex:1">${isLater(c.id)?'Remove from Saved for later':'Save for later'}</button></div>
     <button class="btn ghost danger" id="csdel" style="width:100%;margin-top:8px">Delete course</button></div>`,el=>{
     const tb=el.querySelector('#tt');
     /* rating and slope save as you type; clearing both forgets those tees */
     const bind=tr=>tr.querySelectorAll('input').forEach(i=>i.onchange=()=>{const n=tr.dataset.t,r=num(tr.querySelector('[data-k=rating]').value,parseFloat),sl=num(tr.querySelector('[data-k=slope]').value,v=>parseInt(v));
-      c.tees=c.tees||{};if(r||sl)c.tees[n]={rating:r,slope:sl};else delete c.tees[n];
+      c.tees=c.tees||{};const col=c.tees[n]?.color||pend[n];if(r||sl)c.tees[n]={rating:r,slope:sl,...(col?{color:col}:{})};else delete c.tees[n];
       if(c.tee===n){c.rating=r;c.slope=sl;if(!r&&!sl)c.tee=null}save()});
     tb.querySelectorAll('tr').forEach(bind);
-    el.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{const n=b.dataset.add;b.remove();el.querySelector('#tnone').hidden=true;
-      tb.insertAdjacentHTML('beforeend',row(n,null));const tr=tb.lastElementChild;bind(tr);tr.querySelector('input').focus()});
+    el.querySelector('#taddb').onclick=()=>teePicker(c,[...tb.querySelectorAll('tr')].map(t=>t.dataset.t),(n,col)=>{
+      const had=[...tb.querySelectorAll('tr')].find(t=>t.dataset.t===n);if(had)return had.querySelector('input').focus();
+      if(col)pend[n]=col;el.querySelector('#tnone').hidden=true;tb.insertAdjacentHTML('beforeend',row(n,null));const tr=tb.lastElementChild;bind(tr);tr.querySelector('input').focus()});
     el.querySelector('#csplay').onclick=()=>{el.remove();pcourse=c;pstep='setup';go('play')};
     el.querySelector('#cslater').onclick=()=>{if(isLater(c.id)){el.remove();removeLater(c.id)}else{addLater(c,c.lastHoles&&holeChoices(c).some(o=>o[0]===c.lastHoles)?c.lastHoles:holeChoices(c)[0][0]);el.remove();refreshLaterViews();toast('Saved for later: tee off from the Play screen')}};
     el.querySelector('#csdel').onclick=()=>confirm2(`Delete ${c.name}? Its rounds and scores are kept.`,()=>{el.remove();deleteSaved(c.id,null)});
@@ -2619,7 +2646,7 @@ function renderSettings(){
       <p class="small muted" style="margin-top:12px">Get the newest OpenStreetMap data for every course here (holes, greens, hazards). Your set greens, tees, ratings and slopes are kept.</p>
       <button class="btn ghost" id="refc" style="width:100%">Refresh courses</button></div>
     <div class="sec"><h2>About</h2><p class="small muted">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p></div>
-    <p class="note">Carry v1.35.0</p>
+    <p class="note">Carry v1.35.1</p>
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
@@ -2666,6 +2693,9 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.35.1',date:'2026-12-16',
+    changed:['Round setup only shows tees you’ve saved a rating or slope for. Other… adds tees and lets you pick their colour, with colours the course already has greyed out.','Combo tees, like Blue/White, can be added with a two-colour dot.'],
+    fixed:['More space between the tees and the rating and slope boxes on round setup.']},
   {v:'v1.35.0',date:'2026-12-16',
     added:['Save for later holds as many courses as you like. With two or more, the Play screen opens a list to pick from.','Rating and slope for each set of tees. Pick your tees on setup and they’re remembered for next time.','A Courses list in Settings: every course on your phone, with its tees, your scores there, and Play, Save for later and Delete.','A setting to keep courses after a round, or remove them when you finish (unless they’re saved for later).','A storage bar in Settings › Your data: how much of the space on your phone your rounds and courses use.'],
     fixed:['Finding courses near you now asks for your location when you tap Use my location, and says how to turn it on for your iPad, iPhone or Mac if it’s blocked.','When the precise location is slow, Carry tries again with a rough one instead of saying location is off.'],
