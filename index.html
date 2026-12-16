@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.37.5">
+<html lang="en" data-version="v1.37.6">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -106,6 +106,10 @@ nav.tabs svg{width:22px;height:22px}
 .hero p{margin:0 0 16px;color:var(--mute)}
 .row{display:flex;gap:8px;align-items:center}
 .row input{flex:1;width:auto}
+.qw{flex:1;position:relative;display:flex;min-width:0}.qw input{padding-right:42px}
+.qw input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
+#qx{position:absolute;right:6px;top:50%;translate:0 -50%;width:30px;height:30px;border-radius:50%;display:none;place-items:center;background:color-mix(in srgb,var(--ink) 14%,transparent);color:var(--ink);padding:0}
+#qx svg{width:14px;height:14px}.qw.has #qx{display:grid}
 .list{display:grid;gap:8px;margin-top:12px}
 .item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px;border-radius:12px;background:var(--panel);text-align:left;width:100%;min-height:56px}
 .item b{display:block}
@@ -359,6 +363,8 @@ table.sc{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;f
 .bagrow input[type=number]{padding:8px}
 textarea{width:100%;min-height:120px;font:13px ui-monospace,monospace;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .autonote{display:flex;align-items:center;gap:12px;white-space:nowrap;bottom:auto;top:calc(84px + env(safe-area-inset-top))} /* top, so it never covers Mark shot */
+/* v1.37.6: in a round the general toast rule set bottom too, so with top AND bottom set the hole notice stretched into a huge dark panel (Jason's preview screenshot) */
+body.inround .toast.autonote,.toast.autonote{bottom:auto;height:auto}
 .autonote button{color:inherit;text-decoration:underline;font-weight:800;padding:4px 2px}
 .view.play.putt .step:has(#pt){outline:3px solid var(--acc2);background:color-mix(in srgb,var(--acc2) 14%,var(--panel))}
 .view.play.putt .step:has(#pt) button{width:56px;height:56px;font-size:28px}
@@ -708,6 +714,11 @@ nav.tabs button[aria-current=true] .ti-f{display:block}
 .csheet .cs-sub{margin:-8px 0 12px}
 .csheet .cs-stats{margin:0 0 14px;line-height:1.45}
 .csheet .row .btn{flex:1}
+/* v1.37.6 (Jason: padding and scale): room under Add tees, both buttons the same height on one line */
+.csheet #tadd{margin:6px 0 18px}.csheet .row{align-items:stretch;gap:10px}.csheet .row .btn{min-height:52px;white-space:nowrap;padding-left:10px;padding-right:10px}
+.csheet .teetab{table-layout:fixed}.csheet .teetab th:first-child{width:31%}.csheet .teetab td{padding:4px 3px}
+.csheet #csdel{margin-top:10px!important}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .loc-act{margin-top:10px;width:100%}
 .stor{margin:14px 0 12px;padding:14px;border-radius:16px;background:var(--panel)}.stor p{margin:8px 0 0}
 .stor-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.stor-h span{font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
@@ -1367,7 +1378,7 @@ function renderFind(){
   if(TUT){found=[tutFound()];foundAt=Date.now();foundQ='';showAll=false}  // practice round: just the made-up course
   $('#main').innerHTML=`<section class="view pflow find">
     <header class="phead"><button class="back" id="back" aria-label="Back">‹</button><h1>Choose a course</h1></header>
-    <form class="row" id="sf"><input id="q" type="search" placeholder="Search any course by name" enterkeyhint="search" autocomplete="off" value="${esc(foundQ)}"><button class="btn" id="go">Search</button></form>
+    <form class="row" id="sf"><span class="qw${foundQ?' has':''}"><input id="q" type="search" placeholder="Search any course by name" enterkeyhint="search" autocomplete="off" value="${esc(foundQ)}"><button type="button" id="qx" aria-label="Clear search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg></button></span><button class="btn" id="go">Search</button></form>
     <div class="subhead"><h2 id="sub"></h2><button class="link hide" id="near">Near me</button></div>
     <div class="status" id="st"></div>
     <div class="list" id="res"></div>
@@ -1377,6 +1388,9 @@ function renderFind(){
       <button class="btn ghost" id="quick" style="width:100%">Play without a course map</button></div>
   </section>`;
   $('#back').onclick=()=>{if(busy?.search)busy.abort();playStep('welcome')};
+  /* clear the search box in one tap (v1.37.6, Jason) */
+  {const q=$('#q'),w=q.parentElement,sync=()=>w.classList.toggle('has',!!q.value);q.addEventListener('input',sync);
+   $('#qx').onclick=()=>{q.value='';sync();q.focus()}}
   $('#sf').onsubmit=e=>{e.preventDefault();$('#q').blur();search($('#q').value.trim())};
   $('#near').onclick=()=>{$('#q').value='';search('')};
   $('#quick').onclick=quickCourse;
@@ -2214,6 +2228,12 @@ function stopGlide(end=true){GL.after=null;if(!GL.m)return;cancelAnimationFrame(
    the zoom changes. A glide back after a plain pan keeps the zoom, so nothing moved until the end
    and it jumped. Passing {pinch:true}, as Leaflet's own pinch does, fires it every frame. */
 const PIN={pinch:true};
+/* v1.37.6 (Jason: "it doesn't scale the size of elements until the zoom finishes"): on a 'zoom'
+   event Leaflet only stretches its vector layers with a CSS scale, so lines, arcs, dots and the
+   map's stripes grew or shrank mid-glide and snapped back at the end. Each glide frame redraws
+   them at the real zoom instead. The drawn course and the fog are ground, like satellite tiles,
+   so they keep scaling with the map (and redrawing them every frame would cost the most). */
+function redrawVec(m){for(const k in m._layers){const l=m._layers[k];if(l instanceof L.Renderer&&l._map&&!/^(art|fog)$/.test(l.options.pane))l._reset()}}
 function moveTo(c,z,smooth,ms){
   c=L.latLng(c);const m=map;GL.after=null;
   if(!smooth||RM()||!m._loaded){stopGlide();m.setView(c,z,{animate:false});return}
@@ -2231,7 +2251,7 @@ function moveTo(c,z,smooth,ms){
       if(err<1&&sp<10&&Math.abs(s.tz-s.z)<.005&&Math.abs(s.vz)<.03){
         GL.m=null;GL.s=null;m.getContainer().classList.remove('gliding');m._move(m.unproject(L.point(s.tx,s.ty),Z),s.tz,PIN)._moveEnd(true);
         const fn=GL.after;GL.after=null;fn&&fn();return}
-      m._move(m.unproject(L.point(s.x,s.y),Z),s.z,PIN);GL.id=requestAnimationFrame(f)};
+      m._move(m.unproject(L.point(s.x,s.y),Z),s.z,PIN);redrawVec(m);GL.id=requestAnimationFrame(f)};
     GL.id=requestAnimationFrame(f);
   }
   s.tx=tp.x;s.ty=tp.y;s.tz=z;s.w=w;
@@ -2705,10 +2725,10 @@ function courseSheet(id){
   sheet(`<div class="csheet"><h3>${esc(c.name)}</h3>${placeFor(c)?`<p class="cs-sub muted small">${esc(placeFor(c))}</p>`:''}
     <p class="cs-stats">${rs.length?`${rs.length} round${rs.length>1?'s':''} here${full.length?` · best ${Math.min(...full)} · average ${(full.reduce((a,b)=>a+b,0)/full.length).toFixed(1)}`:''}`:'No rounds here yet'}</p>
     <h4 class="lbl">Tees</h4>${legacy}
-    <table class="teetab"><thead><tr><th>Tees</th><th>Rating</th><th>Slope</th></tr></thead><tbody id="tt">${teeNames(c).map(n=>row(n,c.tees[n])).join('')}</tbody></table>
+    <table class="teetab"><thead><tr><th><span class="vh">Tees</span></th><th>Rating</th><th>Slope</th></tr></thead><tbody id="tt">${teeNames(c).map(n=>row(n,c.tees[n])).join('')}</tbody></table>
     <p class="small muted" id="tnone"${teeNames(c).length?' hidden':''}>No tees saved yet. Add them here, or on round setup with Add your tees. Tees show on setup once they have a rating or slope.</p>
     <div class="tees small" id="tadd"><button id="taddb">+ Add tees</button></div>
-    <div class="row"><button class="btn pri" id="csplay" style="flex:1">Play</button><button class="btn" id="cslater" style="flex:1">${isLater(c.id)?'Remove from Saved for later':'Save for later'}</button></div>
+    <div class="row"><button class="btn pri" id="csplay" style="flex:1">Play</button><button class="btn" id="cslater" style="flex:1">${isLater(c.id)?'Remove from saved':'Save for later'}</button></div>
     <button class="btn ghost danger" id="csdel" style="width:100%;margin-top:8px">Delete course</button></div>`,el=>{
     const tb=el.querySelector('#tt');
     /* rating and slope save as you type; clearing both forgets those tees */
@@ -2983,6 +3003,9 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.37.6',date:'2026-12-16',
+    changed:['While the map glides in or out, lines, arcs and dots keep their size the whole way instead of stretching and snapping back at the end.','Course search has a clear button inside the box.','A course’s page has more room under Add tees, and Play and Save for later are the same size.'],
+    fixed:['Practice round, hole 2: the camera frames the hole properly, and the tip moves to the top so Mark shot stays in view.','In preview, the hole notice that shows when you move to the next hole is a small banner again, not a big dark panel.']},
   {v:'v1.37.5',date:'2026-12-16',
     changed:['On the scorecard, the Hole and Par columns sit on a tinted band in lighter type, so the course’s numbers stand apart from yours.','Off the green, the Pen counter fills the top row with bigger buttons and numbers.'],
     fixed:['Practice round tips no longer cover the part they point at, like the hazard chips.']},
@@ -3119,8 +3142,13 @@ function tutWalk(n,xy,ms=6000){
 const tutPts=g=>g?g.getLayers().flatMap(l=>l.getLatLngs?l.getLatLngs().flat(3):l.getLatLng?[l.getLatLng()]:[]):[];
 function tutCam(pts,pad=.12,maxZ=19){pts=(pts||[]).filter(Boolean);if(!map||pts.length<2)return;const o=fitPad();
   // the tip sits at the bottom on these steps: frame the map above it, so it never covers what we're showing
-  const wr=map.getContainer().parentElement.getBoundingClientRect(),tt=TUT?.tip?.getBoundingClientRect().top;
-  if(tt>wr.top&&tt<wr.bottom){const top=o.paddingTopLeft[1];o.paddingBottomRight=[14,Math.max(o.paddingBottomRight[1],Math.min(wr.bottom-tt+12,wr.height-top-160))]}
+  /* v1.37.6: read where the tip is going (its top), not where its slide is right now. Mid-slide
+     (Jason, hole 2) it was still up by the last step's target, so the clear area came out ~160px
+     tall and the hole showed far zoomed out */
+  const wr=map.getContainer().parentElement.getBoundingClientRect(),tp=TUT?.tip,tt=tp?parseFloat(tp.style.top):NaN,th=tp?.offsetHeight||150;
+  if(tt+th>wr.top&&tt<wr.bottom){const top=o.paddingTopLeft[1],bot=o.paddingBottomRight[1],MIN=220;
+    if(tt+th/2<wr.top+wr.height/2)o.paddingTopLeft=[14,Math.max(top,Math.min(tt+th-wr.top+12,wr.height-bot-MIN))];
+    else o.paddingBottomRight=[14,Math.max(bot,Math.min(wr.bottom-tt+12,wr.height-top-MIN))]}
   fitPts(pts,pad,maxZ,o,true)}
 const camArcs=()=>[playerPos(),...tutPts(L_.arcs)];
 /* where each step expects you to be; a tap that leaves it shows a way back (v1.37.1: tapping the
@@ -3262,7 +3290,10 @@ function tutDraw(){
   /* never over the part it points at (v1.37.5): a bottom tip that would cover it goes above it */
   const below=b+12+th<=H-12,above=t-12-th>=12,hits=y=>y<b&&y+th>t;
   let y=atB?H-th-24:below?b+12:Math.max(12,t-12-th);
-  if(hits(y))y=above?t-12-th:below?b+12:y;
+  /* a step that frames the map and points at the bottom panel (Mark shot): the tip goes to the
+     top, over the header, so the map between them stays clear (v1.37.6, Jason's hole 2) */
+  const hb=$('.view.play>.hbar')?.getBoundingClientRect(),top0=Math.max(12,hb&&hb.height?hb.top:12);
+  if(hits(y))y=st.cam&&!hits(top0)&&top0+th<t?top0:above?t-12-th:below?b+12:y;
   tip.style.top=y+'px';
   tip.style.left=Math.min(W-12-w,Math.max(12,(l+r)/2-w/2))+'px';
 }
