@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.35.1">
+<html lang="en" data-version="v1.35.2">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -532,6 +532,13 @@ body.inround .toast{bottom:calc(190px + var(--safe-b))}
 .view.play.h-next .ctrl .score,.view.play.h-prev .ctrl .score{animation:m-pop .42s var(--spring) both .08s}
 .view.play.m-f .hbar{animation:m-u .42s var(--ease-out) both .05s}
 .view.play.m-f .ctrl{animation:m-u .42s var(--ease-out) both .1s}
+/* Tee off: the map settles in from a slight zoom, the hole bar drops in from the top, the controls rise from below */
+@keyframes m-zoom{from{scale:1.06}}
+@keyframes m-d{from{opacity:0;translate:0 -24px}}
+.view.play.m-tee .mapwrap{animation:m-fade .45s ease both}
+.view.play.m-tee #map{animation:m-zoom .6s var(--ease-out) both}
+.view.play.m-tee .hbar{animation:m-d .42s var(--ease-out) both .12s}
+.view.play.m-tee .ctrl{animation:m-u .45s var(--ease-out) both .18s}
 .m-bump{animation:m-bump .38s var(--spring)}
 /* sheets rise from the bottom and drop away; the shade fades */
 .sheet{animation:m-fade .22s ease both}
@@ -1000,8 +1007,8 @@ function onScreen(){
   M.key=key;
   if(!d||RM())return;
   if(v.classList.contains('play')){
-    v.classList.add(d==='h-next'||d==='h-prev'?d:'m-f');
-    setTimeout(()=>v.classList.remove('m-f','h-next','h-prev'),700);
+    v.classList.add(d==='h-next'||d==='h-prev'||d==='m-tee'?d:'m-f');
+    setTimeout(()=>v.classList.remove('m-f','h-next','h-prev','m-tee'),d==='m-tee'?900:700);
     return;
   }
   v.classList.add(d,'m-on');
@@ -1490,7 +1497,7 @@ function startRound(c,nh){
   const r={id:'r'+Date.now(),courseId:c.id,course:c.name,date:new Date().toLocaleDateString('en-CA'),rating:c.rating,slope:c.slope,...(c.tee?{tee:c.tee}:{}),holes:[],hole:range[0],start:range[0],done:false,...(twice?{twice:true}:{})};
   const v=courseOf(r)||c;
   for(let i=range[0];i<range[1];i++){const h=v.holes[i];r.holes.push({n:i+1,par:h?.par||4,hcp:h?.hcp||null,shots:[],putts:0,pen:0,fw:null})}
-  c.last=Date.now();S.rounds.push(r);S.cur=r.id;save();pstep='welcome';preview=false;previewWhy=null;forceLive=false;previewPos=null;renderPlay();keepAwake();
+  c.last=Date.now();S.rounds.push(r);S.cur=r.id;save();pstep='welcome';preview=false;previewWhy=null;forceLive=false;previewPos=null;M.dir='m-tee';renderPlay();keepAwake();
 }
 /* ===== tees (v1.35.0, #72): each course keeps a rating and slope per set of tees, c.tees =
    {Blue:{rating,slope}, ...}; c.tee is the tees you last played. c.rating / c.slope still hold the
@@ -2646,7 +2653,7 @@ function renderSettings(){
       <p class="small muted" style="margin-top:12px">Get the newest OpenStreetMap data for every course here (holes, greens, hazards). Your set greens, tees, ratings and slopes are kept.</p>
       <button class="btn ghost" id="refc" style="width:100%">Refresh courses</button></div>
     <div class="sec"><h2>About</h2><p class="small muted">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p></div>
-    <p class="note">Carry v1.35.1</p>
+    <p class="note">Carry v1.35.2</p>
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
@@ -2693,6 +2700,8 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.35.2',date:'2026-12-16',
+    changed:['Tee off now eases into the round: the map settles in, the hole bar drops in from the top and the controls rise from the bottom, in place of the sudden jump. Calm mode or your device’s reduce-motion setting keeps it still.']},
   {v:'v1.35.1',date:'2026-12-16',
     changed:['Round setup only shows tees you’ve saved a rating or slope for. Other… adds tees and lets you pick their colour, with colours the course already has greyed out.','Combo tees, like Blue/White, can be added with a two-colour dot.'],
     fixed:['More space between the tees and the rating and slope boxes on round setup.']},
