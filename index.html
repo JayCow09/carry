@@ -55,10 +55,7 @@ input,select{font-size:16px;padding:10px 12px;border:1px solid var(--line);borde
 .wn .wn-ic svg{width:18px;height:18px}
 .wn .wn-grp b{display:block;font-size:15px;margin:2px 0 4px}
 .wn ul{margin:0;padding:0 0 0 16px}.wn li{margin:0 0 5px;line-height:1.4;font-size:15px}
-.wn .btn{width:100%;margin-top:0;background:var(--acc);color:var(--on-acc)}
-/* v1.36.4: the close button stays in reach however long the notes are */
-.wn .wn-foot{position:sticky;bottom:calc(-18px - var(--safe-b));margin:8px -16px calc(-18px - var(--safe-b));padding:12px 16px calc(18px + var(--safe-b));background:linear-gradient(to bottom,transparent,light-dark(#fff,#1c1c1e) 14px)}
-:root[data-theme=sun] .wn .wn-foot{background:linear-gradient(to bottom,transparent,#fff 14px)}
+.wn .btn,.wn-foot .btn{width:100%;margin-top:0;background:var(--acc);color:var(--on-acc)}
 .wn .wn-grp.fixed .wn-ic,.wn .wn-grp.changed .wn-ic{background:var(--acc)}
 </style>
 </head>
@@ -268,13 +265,17 @@ body.focus nav.tabs{display:none}
 <style>
 /* sheets */
 .sheet{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.45);display:flex;align-items:flex-end}
-.sheet>div{background:var(--bg);width:100%;max-height:85vh;overflow-y:auto;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + var(--safe-b))}
+/* v1.36.4: a sheet is a fixed frame. Only .sbody scrolls; the close button (top right) and a pinned
+   footer (.spin, moved out of the body) sit outside it, so they are always on screen. */
+.sheet>div{position:relative;display:flex;flex-direction:column;background:var(--bg);width:100%;max-height:85vh;overflow:hidden;border-radius:18px 18px 0 0;padding:0}
+.sheet .sbody{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:18px 16px calc(18px + var(--safe-b))}
+.sheet .sbody:has(+.spin){padding-bottom:12px}
+.sheet .spin{flex:none;padding:10px 16px calc(16px + var(--safe-b));border-top:.5px solid var(--line)}
 /* every sheet has a close button at top right that stays put while the sheet scrolls; tapping outside still closes it */
-.sheet .sxw{position:sticky;top:-6px;height:0;z-index:3;display:flex;justify-content:flex-end;overflow:visible}
-.sheet .sx{width:32px;height:32px;margin:-6px -6px 0 0;border-radius:16px;display:grid;place-items:center;background:light-dark(rgba(118,118,128,.14),rgba(118,118,128,.28));color:var(--mute);border:0;padding:0}
+.sheet .sx{position:absolute;top:12px;right:12px;z-index:3;width:32px;height:32px;border-radius:16px;display:grid;place-items:center;background:light-dark(rgba(118,118,128,.14),rgba(118,118,128,.28));color:var(--mute);border:0;padding:0}
 .sheet .sx svg{width:15px;height:15px}
 :root[data-theme=sun] .sheet .sx{background:#e4e4ea;color:#000}
-.sheet>div>h3:first-of-type,.sheet>div>.wn>.eyebrow,.sheet>div>.csheet>h3:first-child{padding-right:40px}
+.sheet .sbody>h3:first-of-type,.sheet .sbody>.wn>.eyebrow,.sheet .sbody>.csheet>h3:first-child{padding-right:40px}
 .sheet h3{font-size:24px;margin-bottom:12px}
 .clubs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .clubs button{min-height:58px;border-radius:12px;background:var(--panel);font-weight:800;display:grid;place-items:center;line-height:1.1}
@@ -395,7 +396,8 @@ body:not(.inround):not(.focus) .welcome{padding-bottom:calc(96px + var(--safe-b)
 
 /* sheets float like iOS 26 */
 .sheet{background:rgba(0,0,0,.25);padding:0 8px calc(8px + var(--safe-b))}
-.sheet>div{background:var(--glass);border:1px solid var(--glass-hi);border-radius:32px;box-shadow:var(--gshadow);padding:20px 16px 18px}
+.sheet>div{background:var(--glass);border:1px solid var(--glass-hi);border-radius:32px;box-shadow:var(--gshadow);padding:0}
+.sheet .sbody{padding:20px 16px 18px}.sheet .spin{padding:10px 16px 16px}
 :root:not([data-theme=sun]) .sheet .item,:root:not([data-theme=sun]) .sheet .clubs button{background:light-dark(rgba(255,255,255,.7),rgba(255,255,255,.08))}
 
 /* round screen: satellite map full screen, glass header and controls float over it */
@@ -1027,7 +1029,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r0=v=>v==null?'–':Math.round(v);
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;t.remove=()=>gone(t);document.body.appendChild(t);setTimeout(()=>t.remove(),2200)}
-function sheet(html,onMount){const s=document.createElement('div');s.className='sheet';s.remove=()=>gone(s);s.innerHTML=`<div role="dialog"><div class="sxw"><button class="sx" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>${html}</div>`;s.querySelector('.sx').onclick=()=>s.remove();s.addEventListener('click',e=>{if(e.target===s)s.remove()});document.body.appendChild(s);onMount&&onMount(s);return s}
+function sheet(html,onMount){const s=document.createElement('div');s.className='sheet';s.remove=()=>gone(s);s.innerHTML=`<div role="dialog"><button class="sx" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button><div class="sbody">${html}</div></div>`;s.querySelector('.sx').onclick=()=>s.remove();{const f=s.querySelector('.sbody .spin');if(f)s.firstChild.appendChild(f)}s.addEventListener('click',e=>{if(e.target===s)s.remove()});document.body.appendChild(s);onMount&&onMount(s);return s}
 /* ================= motion =================
    Screens animate in when #main gets a new screen: in the direction you went (tabs left/right,
    Play steps forward/back), or a fade. go(), playStep() and hole changes set M.dir just before they
@@ -2811,7 +2813,7 @@ async function fillStorage(){
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
   {v:'v1.36.4',date:'2026-12-16',
-    changed:['Settings looks calmer, like the iPhone’s: every icon is Carry green, rows sit on white cards over a light grey page, with thin lines and slightly shorter rows. The pages inside Settings match.','The version number shows only in About now, not under the Settings menu.','Your data is tidier: the space used, rounds and courses each have their own line, big sizes show in GB, and the restore box is smaller with its own Restore button.','Every pop-up sheet now has a close button at the top right, and What’s new keeps its Got it button on screen while you scroll.'],
+    changed:['Settings looks calmer, like the iPhone’s: every icon is Carry green, rows sit on white cards over a light grey page, with thin lines and slightly shorter rows. The pages inside Settings match.','The version number shows only in About now, not under the Settings menu.','Your data is tidier: the space used, rounds and courses each have their own line, big sizes show in GB, and the restore box is smaller with its own Restore button.','Every pop-up sheet now has a close button at the top right, and What’s new keeps its Got it button pinned to the bottom, outside the part that scrolls.'],
     fixed:['The Add a club row in your Bag is tidy: the + sits inside the field, lined up with the Add button.']},
   {v:'v1.36.3',date:'2026-12-16',
     changed:['Carry now uses one green everywhere, the green of the rough on the map: switches, the tab bar, Stats, buttons, highlights and icons, in every theme.']},
@@ -2852,7 +2854,7 @@ function whatsNew(list,auto){
   sheet(`<div class="wn"><p class="eyebrow">${auto?'Just updated':'Release notes'}</p><h3>What’s new</h3>
     <p class="wn-ver">${one?'Carry '+list[0].v:'Since your last update'}</p>
     ${list.map(r=>one?rel(r):`<div class="wn-rel"><h4>${r.v}</h4>${rel(r)}</div>`).join('')}
-    <div class="wn-foot"><button class="btn" onclick="this.closest('.sheet').remove()">${auto?'Let’s go':'Got it'}</button></div></div>`,el=>el.classList.add('wn-sheet'));
+    </div><div class="wn-foot spin"><button class="btn" onclick="this.closest('.sheet').remove()">${auto?'Let’s go':'Got it'}</button></div>`,el=>el.classList.add('wn-sheet'));
 }
 /* once per update: notes for every release since the one this phone last saw.
    A brand-new phone (no rounds, no courses) just records the version. Waits until no round is in play. */
