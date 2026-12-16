@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.36.2">
+<html lang="en" data-version="v1.36.3">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -17,7 +17,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="leaflet.css">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121011);--ink:light-dark(#161314,#f3eeee);--mute:light-dark(#6d6466,#a99fa1);--line:light-dark(#e6e0e0,#2c2627);--panel:light-dark(#f5f1ee,#1d191a);--acc:#4f8236;--on-acc:#fff;--lime:#34c759;--acc2:light-dark(#4f8236,#34c759);--good:#2f6b3c;--warn:#b5651d;--safe-b:env(safe-area-inset-bottom);--safe-t:env(safe-area-inset-top)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121011);--ink:light-dark(#161314,#f3eeee);--mute:light-dark(#6d6466,#a99fa1);--line:light-dark(#e6e0e0,#2c2627);--panel:light-dark(#f5f1ee,#1d191a);--acc:#4f8236;--on-acc:#fff;--acc2:#4f8236;--good:#4f8236;--warn:#b5651d;--safe-b:env(safe-area-inset-bottom);--safe-t:env(safe-area-inset-top)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Public Sans",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
@@ -29,7 +29,7 @@ input,select{font-size:16px;padding:10px 12px;border:1px solid var(--line);borde
 :root{accent-color:var(--acc2)}
 /* Sun: high-contrast light theme for bright daylight. Dark: forced dark. Auto follows the phone. */
 :root[data-theme=dark]{color-scheme:dark}
-:root[data-theme=sun]{color-scheme:light;--bg:#fff;--ink:#000;--mute:#2b2b2b;--line:#767676;--panel:#e8ece9;--acc:#4f8236;--acc2:#0f5a2a;--warn:#8a4300}
+:root[data-theme=sun]{color-scheme:light;--bg:#fff;--ink:#000;--mute:#2b2b2b;--line:#767676;--panel:#e8ece9;--acc:#4f8236;--acc2:#4f8236;--warn:#8a4300}
 :root[data-theme=sun] body{font-weight:600}
 :root[data-theme=sun] .chip,:root[data-theme=sun] .yd,:root[data-theme=sun] .tgt div{background:#fff;color:#000;border:0;box-shadow:0 2px 10px rgba(0,0,0,.35)}
 /* Sun: no outlines (Jason); contrast comes from grey fills and shadows instead */
@@ -129,7 +129,7 @@ body.focus nav.tabs{display:none}
 .phead .eyebrow{margin-bottom:2px}
 .back{flex:none;width:44px;height:44px;border-radius:12px;font-size:32px;line-height:1;color:var(--acc2);font-weight:600}
 /* welcome */
-.welcome{position:relative;isolation:isolate;overflow:hidden;background:#2f5a2a;color:#fff;justify-content:space-between;padding-bottom:calc(24px + var(--safe-b))}
+.welcome{position:relative;isolation:isolate;overflow:hidden;background:#4f8236;color:#fff;justify-content:space-between;padding-bottom:calc(24px + var(--safe-b))}
 .welcome>*{position:relative;z-index:1}
 /* a real hole in the drawn-map style, softly blurred, with a glow at the top and shade under the text */
 .welcome .wl-bg{position:absolute;inset:-12px;z-index:0;width:calc(100% + 24px);height:calc(100% + 24px);filter:blur(2.5px) saturate(1.15) brightness(1.04)}
@@ -139,14 +139,14 @@ body.focus nav.tabs{display:none}
 :root[data-theme=sun] .welcome .wl-bg{filter:blur(2px)}
 :root[data-theme=sun] .welcome::after{background:linear-gradient(180deg,rgba(0,0,0,.5) 0%,rgba(0,0,0,.25) 18%,rgba(0,0,0,.16) 42%,rgba(0,0,0,.16) 58%,rgba(0,0,0,.32) 80%,rgba(0,0,0,.5) 100%)}
 .wl-hero{flex:1;display:flex;flex-direction:column;justify-content:center;padding:12px 6px}
-.welcome .eyebrow{font-size:15px;letter-spacing:.1em;margin-bottom:8px;color:#d8f3df;text-shadow:0 1px 3px rgba(0,0,0,.55),0 0 14px rgba(0,0,0,.45)}
+.welcome .eyebrow{font-size:15px;letter-spacing:.1em;margin-bottom:8px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.55),0 0 14px rgba(0,0,0,.45)}
 .welcome h1{font-size:clamp(40px,12vw,56px);letter-spacing:-.5px;margin-bottom:12px;text-shadow:0 2px 4px rgba(0,0,0,.35),0 0 24px rgba(0,0,0,.45)}
-.welcome .lede{font-size:18px;line-height:1.4;margin:0;max-width:30ch;color:#f1faf3;text-shadow:0 1px 3px rgba(0,0,0,.6),0 0 16px rgba(0,0,0,.5)}
+.welcome .lede{font-size:18px;line-height:1.4;margin:0;max-width:30ch;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6),0 0 16px rgba(0,0,0,.5)}
 .wl-foot{padding:0 2px}
 .wl-go{background:#fff;color:#4f8236;box-shadow:0 8px 24px rgba(0,0,0,.28)}
 :root[data-theme=dark] .wl-go{background:var(--acc);color:var(--on-acc)}
 @media (prefers-color-scheme:dark){:root:not([data-theme]) .wl-go{background:var(--acc);color:var(--on-acc)}}
-.wl-note{text-align:center;font-size:13px;margin:12px 0 0;color:#d8f3df}
+.wl-note{text-align:center;font-size:13px;margin:12px 0 0;color:#fff}
 /* choose a course */
 .subhead{display:flex;justify-content:space-between;align-items:center;margin-top:18px}
 .subhead h2{font-size:20px}
@@ -295,9 +295,9 @@ table.sc{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;f
 .sc tr[data-h]{cursor:pointer}
 /* fog of war: crisp edge (no blur), the corridor itself is smoothed into soft curves */
 .cmh{grid-template-columns:44px 1fr 44px}
-.hnum{display:grid;place-items:center}.hnum b{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#fff;color:#14301f;font:800 14px/1 var(--sysd,system-ui);box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.hnum{display:grid;place-items:center}.hnum b{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#fff;color:var(--acc);font:800 14px/1 var(--sysd,system-ui);box-shadow:0 2px 8px rgba(0,0,0,.3)}
 .hnum.on b{background:var(--acc);color:var(--on-acc);transform:scale(1.15)}
-.chouse span{display:inline-flex;align-items:center;gap:5px;transform:translate(-50%,-50%);white-space:nowrap;padding:5px 10px;border-radius:14px;background:#fff;color:#14301f;font:700 12px system-ui;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.chouse span{display:inline-flex;align-items:center;gap:5px;transform:translate(-50%,-50%);white-space:nowrap;padding:5px 10px;border-radius:14px;background:#fff;color:var(--acc);font:700 12px system-ui;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 .chouse svg{width:15px;height:15px}
 #map.rot .hnum b{rotate:var(--unrot)}
 #map.rot .chouse span{transform-origin:0 0;transform:rotate(var(--unrot)) translate(-50%,-50%)}
@@ -462,12 +462,12 @@ body.inround .toast{bottom:calc(190px + var(--safe-b))}
 .sw i{position:absolute;inset:0;border-radius:31px;background:light-dark(#e9e9eb,#39393d);transition:background .25s ease}
 .sw i::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:27px;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15),0 3px 1px rgba(0,0,0,.06);transform:translateX(0);transition:transform .32s cubic-bezier(.3,1.35,.5,1),width .2s ease}
 .sw input:active+i::after{width:34px}
-.sw input:checked+i{background:var(--lime)}
+.sw input:checked+i{background:var(--acc)}
 .sw input:checked+i::after{transform:translateX(20px)}
 .sw input:checked:active+i::after{transform:translateX(13px)}
 .sw input:disabled+i{opacity:.4}
 :root[data-theme=sun] .sw i{background:#d1d1d6}
-:root[data-theme=sun] .sw input:checked+i{background:var(--lime)}
+:root[data-theme=sun] .sw input:checked+i{background:var(--acc)}
 .sw input{outline:none;-webkit-tap-highlight-color:transparent}
 /* a switch's slide shows its new state, so it keeps moving even with Reduce motion on, like iOS */
 :root .sw i{transition:background .25s ease!important}
@@ -483,10 +483,10 @@ body.inround .toast{bottom:calc(190px + var(--safe-b))}
 .addc .btn{min-height:40px;padding:6px 16px;border-radius:20px}
 .toast.undo>span{overflow:hidden;text-overflow:ellipsis}
 .toast.undo{display:flex;align-items:center;gap:14px;white-space:nowrap;max-width:calc(100vw - 32px);padding:8px 8px 8px 16px}
-.toast.undo button{color:light-dark(#a8e6bd,#1a6236);font-weight:800;padding:6px 10px;border-radius:14px;background:color-mix(in srgb,var(--bg) 14%,transparent)}
+.toast.undo button{color:var(--acc);font-weight:800;padding:6px 10px;border-radius:14px;background:color-mix(in srgb,var(--bg) 14%,transparent)}
 :root[data-theme=sun] .ctile .cfront,:root[data-theme=sun] .bagsum span{border:0}
-:root[data-theme=sun] .cicon{background:#fff;border:0;color:#0f5a2a}
-:root[data-theme=sun] .toast.undo button{color:#a8e6bd}
+:root[data-theme=sun] .cicon{background:#fff;border:0;color:var(--acc)}
+:root[data-theme=sun] .toast.undo button{color:var(--acc)}
 :root[data-theme=sun] .fw button[aria-pressed=true]{background:var(--acc);color:var(--on-acc)}
 .ctile.crs{border-radius:18px}
 .ctile.crs .cdel{border-radius:17px}
@@ -616,13 +616,13 @@ nav.tabs button[aria-current=true] .ti-f{display:block}
 /* quick launch (v1.32.0): a glass row above the main button, the last course you set up */
 .wl-foot{position:relative}
 .wl-quick{width:100%;display:flex;align-items:center;gap:12px;margin-bottom:12px;padding:12px 48px 12px 14px;border-radius:20px;background:rgba(8,32,16,.55);border:1px solid rgba(255,255,255,.2);color:#fff;text-align:left;box-shadow:0 8px 24px rgba(0,0,0,.25)}
-.wl-quick svg{width:30px;height:30px;flex:none;color:#a8e6bd}
+.wl-quick svg{width:30px;height:30px;flex:none;color:#fff}
 .wl-quick span{flex:1;min-width:0;display:grid}
 .wl-quick b{font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wl-quick small{font-size:13px;opacity:.85}
 .wl-qx{position:absolute;top:13px;right:8px;width:36px;height:36px;border-radius:18px;color:#fff;opacity:.75;font-size:22px;line-height:1}
 /* Saved for later (v1.35.0): count badge when several are saved, and the picker sheet */
-.wl-n{position:absolute;top:50%;right:14px;transform:translateY(-50%);min-width:28px;height:28px;padding:0 8px;border-radius:14px;background:#a8e6bd;color:#0d3a1f;font:700 15px/28px system-ui,sans-serif;font-style:normal;text-align:center}
+.wl-n{position:absolute;top:50%;right:14px;transform:translateY(-50%);min-width:28px;height:28px;padding:0 8px;border-radius:14px;background:var(--acc);color:#fff;font:700 15px/28px system-ui,sans-serif;font-style:normal;text-align:center}
 .lt-list{display:grid;gap:8px}
 .item .lt-go{flex:none;font-weight:700;font-size:14px;color:var(--acc2)}
 .item2 .pre.lt-x{width:48px;font-size:24px;color:var(--mute);font-weight:500}
@@ -647,7 +647,7 @@ nav.tabs button[aria-current=true] .ti-f{display:block}
 .stor{margin:14px 0 12px;padding:14px;border-radius:16px;background:var(--panel)}.stor p{margin:8px 0 0}
 .stor-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.stor-h span{font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
 .stor-bar{display:flex;height:12px;margin:10px 0 8px;border-radius:6px;overflow:hidden;background:color-mix(in srgb,var(--mute) 22%,transparent)}
-.stor-bar i,.stor-k i{display:block}.stor .sr{background:#2f8f55}.stor .sc{background:#4a7fd6}.stor .so{background:#c9922e}
+.stor-bar i,.stor-k i{display:block}.stor .sr{background:var(--acc)}.stor .sc{background:#4a7fd6}.stor .so{background:#c9922e}
 .stor-k{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--mute)}.stor-k span{display:inline-flex;align-items:center;gap:6px}.stor-k i{width:10px;height:10px;border-radius:5px}
 .locbox{padding:16px;border-radius:16px;background:var(--panel);line-height:1.45}.locbox p{margin:6px 0 0}.locbox ol{margin:10px 0 0;padding-left:20px;display:grid;gap:6px}
 .tdot{display:inline-block;vertical-align:-2px;margin-right:6px}.tees button .tdot{margin-right:0}
@@ -2671,7 +2671,7 @@ const DEL_ICON=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
    Every setting and control keeps its old id, so the handlers below work on whichever page shows it. */
 let setPage=null,setMainY=0;
 const SET_IC={
-  course:['#34c759','<path d="M7 21V4l10 4-10 4"/>'],
+  course:['#4f8236','<path d="M7 21V4l10 4-10 4"/>'],
   map:['#007aff','<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>'],
   display:['#5856d6','<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'],
   courses:['#ff9500','<path d="M4 6h16M4 12h16M4 18h10"/>'],
@@ -2781,6 +2781,8 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.36.3',date:'2026-12-16',
+    changed:['Carry now uses one green everywhere, the green of the rough on the map: switches, the tab bar, Stats, buttons, highlights and icons, in every theme.']},
   {v:'v1.36.2',date:'2026-12-16',
     changed:['Buttons, the hole bar and other filled parts are dark green again, the same green as the rough on the map. Bright green is now only on switches and small highlights.'],
     fixed:['Switches now slide when you flip them, also with Reduce motion on, like on the iPhone.','The dark outline around a switch after you tap it is gone.']},
