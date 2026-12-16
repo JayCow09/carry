@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.37.4">
+<html lang="en" data-version="v1.37.5">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -247,6 +247,11 @@ body.focus nav.tabs{display:none}
 .tgt div{background:var(--bg);color:var(--ink);font:800 14px "Public Sans",system-ui,sans-serif;padding:3px 7px;border-radius:8px;white-space:nowrap;box-shadow:0 1px 6px rgba(0,0,0,.35);transform:translate(-50%,-130%);display:inline-block}
 .ctrl{padding:8px 10px calc(8px + var(--safe-b));display:grid;gap:8px;background:var(--bg);border-top:1px solid var(--line)}
 .ctrl .top{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center}
+/* off the green Putts is hidden and Pen takes the middle: it grows to fill the row (v1.37.5) */
+.ctrl .row>#penstep{flex:1;justify-content:space-between;min-height:58px;padding:0 10px 0 6px;gap:8px}
+.ctrl .row>#penstep label{font-size:16px;padding-left:10px}
+.ctrl .row>#penstep button{width:52px;height:52px;font-size:30px;order:2}
+.ctrl .row>#penstep b{font-size:26px;min-width:34px;order:1;margin-left:auto}
 .score{font-family:Newsreader;font-size:34px;font-weight:600;min-width:48px;text-align:center;line-height:1}
 .score small{display:block;font:600 11px "Public Sans",system-ui,sans-serif;color:var(--mute)}
 .step{display:flex;align-items:center;gap:4px;background:var(--panel);border-radius:12px}
@@ -309,6 +314,12 @@ table.sc{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;f
 .sc th{font-size:12px;color:var(--mute);font-weight:700}
 .sc td:first-child,.sc th:first-child{text-align:left}
 .sc tr.tot td{font-weight:800;border-bottom:2px solid var(--ink)}
+/* Hole and Par are the course's own numbers, not yours: a tinted band in muted type (v1.37.5) */
+.sc td:nth-child(-n+2),.sc th:nth-child(-n+2){background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--mute)}
+.sc td:nth-child(-n+2){font-weight:600}
+.sc td:first-child,.sc th:first-child{padding-left:10px}
+.sc thead th:first-child{border-top-left-radius:10px}.sc thead th:nth-child(2){border-top-right-radius:10px}
+.sc tr.tot td:nth-child(-n+2){font-weight:800}
 .sc tr[data-h]{cursor:pointer}
 /* fog of war: crisp edge (no blur), the corridor itself is smoothed into soft curves */
 .cmh{grid-template-columns:44px 1fr 44px}
@@ -2972,6 +2983,9 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.37.5',date:'2026-12-16',
+    changed:['On the scorecard, the Hole and Par columns sit on a tinted band in lighter type, so the course’s numbers stand apart from yours.','Off the green, the Pen counter fills the top row with bigger buttons and numbers.'],
+    fixed:['Practice round tips no longer cover the part they point at, like the hazard chips.']},
   {v:'v1.37.4',date:'2026-12-16',tut:true,
     changed:['Choose a course no longer has Save for offline buttons. Save for later on the next screen covers it, and each course now uses the full width.','Courses already saved on your phone show in green on Choose a course, so the ones you play are easy to spot.','The Putts counter shows only once you’re on the green. Until then Pen sits in the middle.','Putting view no longer shows a distance card. It could only measure to the middle of the green, and it covered the buttons on the right.','The camera now glides frame by frame and bends smoothly when you keep moving, instead of starting over.','The practice round explains that you tap Mark hole while standing at the hole, so Carry knows where it was cut.','The practice round now says to tap Mark shot before you swing and pick the club after. Your spot is saved the moment you tap Mark shot.','Carry suggests the driver only for a hole’s first shot. After that it picks from your other clubs, fairway woods and hybrids included.','Carry asks before adding a stroke to a hole you already finished with Mark hole, in case you tap Mark shot on it by mistake or GPS puts you back on it.','New players are asked how far they hit a 7 iron, and Carry sets the rest of the bag from it. Not sure? Pick newer golfer, average or long hitter. Your Bag page has the same button.','While a club has fewer than 6 marked shots, Carry uses the middle one, so one mishit doesn’t throw its distance off.','Settings › Your data has Erase everything, which starts Carry over like a fresh install. It asks twice.','Tee off checks where you are. At the first tee the round starts. Nearby, like the car park, Carry shows how far you are from the tee and starts the round when you get there. Farther away, it offers to explore the course in preview, which saves nothing.','The Use GPS and Preview mode buttons are gone from the round screen.','Moving to the next hole by location now always goes in order, to the next hole of your round. On courses where holes overlap it no longer jumps ahead, say from 8 to 13. You can still switch holes yourself.'],
     fixed:['In the practice round, the club labels on the swing arcs stay inside the highlight and clear of the tip.','On Measure any spot and Your real putt the screen no longer dims, and dragging the yellow ring moves it instead of the map.','The walking dot in the practice round moves smoothly instead of in small jumps.','Recenter glides back after you pan the map, not only after you zoom.','The hazard chips’ shadows no longer stop in a hard band.']},
@@ -3245,8 +3259,11 @@ function tutDraw(){
   const p=6,l=Math.max(0,R.left-p),t=Math.max(0,R.top-p),r=Math.min(W,R.right+p),b=Math.min(H,R.bottom+p);
   dim.style.clipPath=`polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,${l}px ${t}px,${r}px ${t}px,${r}px ${b}px,${l}px ${b}px,${l}px ${t}px)`;
   Object.assign(ring.style,{opacity:'1',left:l+'px',top:t+'px',width:(r-l)+'px',height:(b-t)+'px'});
-  const below=b+12+th<=H-12;
-  tip.style.top=(atB?H-th-24:below?b+12:Math.max(12,t-12-th))+'px';
+  /* never over the part it points at (v1.37.5): a bottom tip that would cover it goes above it */
+  const below=b+12+th<=H-12,above=t-12-th>=12,hits=y=>y<b&&y+th>t;
+  let y=atB?H-th-24:below?b+12:Math.max(12,t-12-th);
+  if(hits(y))y=above?t-12-th:below?b+12:y;
+  tip.style.top=y+'px';
   tip.style.left=Math.min(W-12-w,Math.max(12,(l+r)/2-w/2))+'px';
 }
 function tutEnd(done){
