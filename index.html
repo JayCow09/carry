@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.36.3">
+<html lang="en" data-version="v1.36.4">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -53,10 +53,13 @@ input,select{font-size:16px;padding:10px 12px;border:1px solid var(--line);borde
 .wn .wn-grp{display:flex;gap:12px;align-items:flex-start;margin:0 0 12px}
 .wn .wn-ic{flex:none;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:var(--on-acc);background:var(--acc)}
 .wn .wn-ic svg{width:18px;height:18px}
-.wn .wn-grp.fixed .wn-ic{background:#2f6fb0}.wn .wn-grp.changed .wn-ic{background:#b5791d}
 .wn .wn-grp b{display:block;font-size:15px;margin:2px 0 4px}
 .wn ul{margin:0;padding:0 0 0 16px}.wn li{margin:0 0 5px;line-height:1.4;font-size:15px}
-.wn .btn{width:100%;margin-top:8px;background:var(--acc);color:var(--on-acc)}
+.wn .btn{width:100%;margin-top:0;background:var(--acc);color:var(--on-acc)}
+/* v1.36.4: the close button stays in reach however long the notes are */
+.wn .wn-foot{position:sticky;bottom:calc(-18px - var(--safe-b));margin:8px -16px calc(-18px - var(--safe-b));padding:12px 16px calc(18px + var(--safe-b));background:linear-gradient(to bottom,transparent,light-dark(#fff,#1c1c1e) 14px)}
+:root[data-theme=sun] .wn .wn-foot{background:linear-gradient(to bottom,transparent,#fff 14px)}
+.wn .wn-grp.fixed .wn-ic,.wn .wn-grp.changed .wn-ic{background:var(--acc)}
 </style>
 </head>
 <body>
@@ -266,6 +269,12 @@ body.focus nav.tabs{display:none}
 /* sheets */
 .sheet{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.45);display:flex;align-items:flex-end}
 .sheet>div{background:var(--bg);width:100%;max-height:85vh;overflow-y:auto;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + var(--safe-b))}
+/* every sheet has a close button at top right that stays put while the sheet scrolls; tapping outside still closes it */
+.sheet .sxw{position:sticky;top:-6px;height:0;z-index:3;display:flex;justify-content:flex-end;overflow:visible}
+.sheet .sx{width:32px;height:32px;margin:-6px -6px 0 0;border-radius:16px;display:grid;place-items:center;background:light-dark(rgba(118,118,128,.14),rgba(118,118,128,.28));color:var(--mute);border:0;padding:0}
+.sheet .sx svg{width:15px;height:15px}
+:root[data-theme=sun] .sheet .sx{background:#e4e4ea;color:#000}
+.sheet>div>h3:first-of-type,.sheet>div>.wn>.eyebrow,.sheet>div>.csheet>h3:first-child{padding-right:40px}
 .sheet h3{font-size:24px;margin-bottom:12px}
 .clubs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .clubs button{min-height:58px;border-radius:12px;background:var(--panel);font-weight:800;display:grid;place-items:center;line-height:1.1}
@@ -476,11 +485,14 @@ body.inround .toast{bottom:calc(190px + var(--safe-b))}
 .bagsum{display:flex;gap:8px;margin:2px 0 14px}
 .bagsum span{flex:1;padding:10px 12px;border-radius:16px;background:var(--panel);font-size:12px;color:var(--mute);font-weight:600}
 .bagsum b{display:block;font-size:20px;color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
-.addc{display:grid;grid-template-columns:60px 1fr auto;gap:12px;align-items:center;padding:10px 12px;border-radius:22px;border:1.5px dashed var(--line);margin-top:10px}
-.addc .cicon{background:none;border:1.5px dashed color-mix(in srgb,var(--acc2) 40%,var(--line));font-size:28px;font-weight:300}
-.addc input{min-width:0;border:0;background:none;font-size:17px;padding:8px 0;color:var(--ink)}
+/* v1.36.4: one tidy card. The + sits inside the field, and the field and Add button share a line. */
+.addc{display:flex;gap:10px;align-items:center;padding:10px;border-radius:22px;background:var(--panel);margin-top:10px}
+.addc .addf{flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:14px;background:light-dark(#fff,rgba(255,255,255,.08));color:var(--acc);cursor:text}
+:root[data-theme=sun] .addc .addf{background:#fff}
+.addc .addf svg{flex:none;width:18px;height:18px}
+.addc input{flex:1;min-width:0;min-height:0;border:0!important;background:none!important;font-size:17px;padding:0!important;color:var(--ink);border-radius:0}
 .addc input:focus{outline:none}
-.addc .btn{min-height:40px;padding:6px 16px;border-radius:20px}
+.addc .btn{flex:none;min-height:44px;padding:0 20px;border-radius:22px}
 .toast.undo>span{overflow:hidden;text-overflow:ellipsis}
 .toast.undo{display:flex;align-items:center;gap:14px;white-space:nowrap;max-width:calc(100vw - 32px);padding:8px 8px 8px 16px}
 .toast.undo button{color:var(--acc);font-weight:800;padding:6px 10px;border-radius:14px;background:color-mix(in srgb,var(--bg) 14%,transparent)}
@@ -542,14 +554,27 @@ body.inround .toast{bottom:calc(190px + var(--safe-b))}
 .view.play.m-f .hbar{animation:m-u .42s var(--ease-out) both .05s}
 .view.play.m-f .ctrl{animation:m-u .42s var(--ease-out) both .1s}
 /* Settings (v1.36.0): iPhone-style grouped menu and sub-pages */
+/* v1.36.4: iOS grouped look. A light grey page with white cards, hairline dividers. Inside Settings
+   --panel is the card colour, so course tiles and other panels read as cards too. */
+.view.sets{--spage:light-dark(#f2f2f7,#121011);--panel:light-dark(#fff,#1e1b1c);--sfill:light-dark(#ececf0,#2e2a2b);--sline:light-dark(rgba(60,60,67,.29),rgba(84,84,88,.65));background:var(--spage)}
+:root[data-theme=sun] .view.sets{--spage:#e9e9ee;--panel:#fff;--sfill:#e4e4ea;--sline:#bcbcc2}
+:root .view.sets .fw button:not([aria-pressed=true]),:root .view.sets textarea,:root .view.sets .btn.ghost{background:var(--sfill);border-color:transparent}
+.sets .stor{margin:0;padding:12px 16px 14px;background:none;border-radius:0}
+.sets .stor-h b{font-size:17px}.sets .stor-bar{margin:10px 0 0}
+.sets .srow.stor-k{gap:12px}.sets .srow.stor-k::before{left:38px!important}
+.sets .srow.stor-k>i{flex:none;width:10px;height:10px;border-radius:5px}
+.sets .stor-k .sv{font-variant-numeric:tabular-nums}
+.sets .srow.sfield{padding:10px 16px}
+:root .view.sets .sfield textarea{flex:1;min-height:76px;padding:0;border:0;border-radius:0;background:none;font:16px/1.35 var(--sysd,system-ui),system-ui,sans-serif;resize:vertical;color:var(--ink)}
+.sets .sfield textarea::placeholder{color:var(--mute);opacity:.8}
 .sets .sgrp{background:var(--panel);border-radius:12px;overflow:hidden;margin-top:18px}
 .sets .sgrp.spad{padding:12px 14px}
 .sets .sgrp .field{margin:0}
-.sets .srow{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:8px 14px;text-align:left;background:none;border:0;color:var(--ink);font:inherit;font-size:17px;position:relative}
-.sets .srow+.srow::before{content:"";position:absolute;top:0;right:0;left:14px;border-top:1px solid var(--line)}
-.sets .srow:has(.sico)+.srow::before{left:56px}
+.sets .srow{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:5px 16px;text-align:left;background:none;border:0;color:var(--ink);font:inherit;font-size:17px;position:relative}
+.sets .srow+.srow::before{content:"";position:absolute;top:0;right:0;left:16px;border-top:.5px solid var(--sline)}
+.sets .srow:has(.sico)+.srow::before{left:57px}
 .sets button.srow:active{background:color-mix(in srgb,var(--ink) 8%,transparent)}
-.sets .sico{flex:none;width:30px;height:30px;border-radius:8px;display:grid;place-items:center}
+.sets .sico{flex:none;width:29px;height:29px;border-radius:7px;display:grid;place-items:center}
 .sets .sico svg{width:18px;height:18px}
 .sets .sl{flex:1}
 .sets .sl small{display:block;font-size:13px;color:var(--mute);margin-top:2px}
@@ -1002,7 +1027,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r0=v=>v==null?'–':Math.round(v);
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;t.remove=()=>gone(t);document.body.appendChild(t);setTimeout(()=>t.remove(),2200)}
-function sheet(html,onMount){const s=document.createElement('div');s.className='sheet';s.remove=()=>gone(s);s.innerHTML=`<div role="dialog">${html}</div>`;s.addEventListener('click',e=>{if(e.target===s)s.remove()});document.body.appendChild(s);onMount&&onMount(s);return s}
+function sheet(html,onMount){const s=document.createElement('div');s.className='sheet';s.remove=()=>gone(s);s.innerHTML=`<div role="dialog"><div class="sxw"><button class="sx" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>${html}</div>`;s.querySelector('.sx').onclick=()=>s.remove();s.addEventListener('click',e=>{if(e.target===s)s.remove()});document.body.appendChild(s);onMount&&onMount(s);return s}
 /* ================= motion =================
    Screens animate in when #main gets a new screen: in the direction you went (tabs left/right,
    Play steps forward/back), or a fade. go(), playStep() and hole changes set M.dir just before they
@@ -2590,7 +2615,7 @@ function renderBag(){
     <div class="vhead"><h1>Your bag</h1></div>
     <div class="bagsum"><span><b>${on.length}</b>clubs in the bag</span><span><b>${far?Math.round(use(far))+' yd':'–'}</b>longest${far?' · '+esc(clubName(far.n)):''}</span></div>
     <div class="bagl">${S.bag.map(tile).join('')}</div>
-    <div class="addc"><div class="cicon">+</div><input id="nc" placeholder="Add a club (e.g. 3H)" maxlength="5" enterkeyhint="done"><button class="btn pri" id="add">Add</button></div>
+    <div class="addc"><label class="addf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><input id="nc" placeholder="Add a club (e.g. 3H)" maxlength="5" enterkeyhint="done"></label><button class="btn pri" id="add">Add</button></div>
     <p class="note">Drag the dots to reorder your clubs. Swipe a club left to delete it. The switch keeps it out of your round without deleting it. Once a club has ${TRACK_MIN} marked shots, its average replaces your number and the % shows if it's getting longer or shorter lately. Tap the average to set your own instead.</p>
   </section>`;
   document.querySelectorAll('[data-on]').forEach(x=>x.onchange=()=>{S.bag[+x.dataset.on].on=x.checked;save();x.closest('.ctile').classList.toggle('off',!x.checked);
@@ -2671,14 +2696,14 @@ const DEL_ICON=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
    Every setting and control keeps its old id, so the handlers below work on whichever page shows it. */
 let setPage=null,setMainY=0;
 const SET_IC={
-  course:['#4f8236','<path d="M7 21V4l10 4-10 4"/>'],
-  map:['#007aff','<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>'],
-  display:['#5856d6','<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'],
-  courses:['#ff9500','<path d="M4 6h16M4 12h16M4 18h10"/>'],
-  data:['#8e8e93','<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>'],
-  news:['#30b0c7','<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.3l6-.7z"/>'],
-  ideas:['#ff3b30','<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V16h8v-1.3A7 7 0 0 0 12 2z"/>'],
-  about:['#8e8e93','<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>']};
+  course:['var(--acc)','<path d="M7 21V4l10 4-10 4"/>'],
+  map:['var(--acc)','<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>'],
+  display:['var(--acc)','<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'],
+  courses:['var(--acc)','<path d="M4 6h16M4 12h16M4 18h10"/>'],
+  data:['var(--acc)','<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>'],
+  news:['var(--acc)','<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.3l6-.7z"/>'],
+  ideas:['var(--acc)','<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V16h8v-1.3A7 7 0 0 0 12 2z"/>'],
+  about:['var(--acc)','<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>']};
 const SET_PAGES={course:'On the course',map:'Map',display:'Display',courses:'Courses',data:'Your data',ideas:'Ideas & problems',about:'About'};
 const setIcon=k=>`<span class="sico" style="background:${SET_IC[k][0]}"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${SET_IC[k][1]}</svg></span>`;
 const setRow=(k,label,val='',go=true)=>`<button class="srow" ${go?`data-sp="${k}"`:`id="sr-${k}"`}>${setIcon(k)}<span class="sl">${esc(label)}</span>${val?`<span class="sv">${esc(val)}</span>`:''}<span class="chev" aria-hidden="true">›</span></button>`;
@@ -2713,11 +2738,12 @@ function renderSettings(){
       <p class="sfoot">${S.settings.keepCourses!==false?'Every course you play stays here, with its tees and ratings.':'A course is removed when you finish a round, unless it’s on Saved for later. Your rounds are always kept.'}</p>
       <div class="sgrp"><button class="srow sact" id="refc"><span class="sl">Refresh courses</span></button></div>
       <p class="sfoot">Gets the newest OpenStreetMap data for every course here (holes, greens, hazards). Your set greens, tees, ratings and slopes are kept.</p>`,
-    data:()=>`<p class="sfoot" style="margin-top:0">Everything is stored on this phone only. Export now and then as a backup, or to move to a new phone.</p>
-      <div class="sgrp spad"><div class="stor" id="stor" aria-live="polite"></div></div>
+    data:()=>`<div class="sgrp" id="stor" aria-live="polite"></div>
+      <p class="sfoot" id="storf">Everything is stored on this phone only.</p>
       <div class="sgrp"><button class="srow sact" id="exp"><span class="sl">Copy backup</span></button><button class="srow sact" id="dlb"><span class="sl">Download backup</span></button></div>
-      <div class="sgrp spad"><textarea id="imp" placeholder="Paste a backup here to restore it"></textarea>
-      <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>`,
+      <p class="sfoot">Back up now and then, or to move Carry to a new phone.</p>
+      <div class="sgrp"><div class="srow sfield"><textarea id="imp" rows="3" placeholder="Paste a backup here to restore it" aria-label="Backup to restore"></textarea></div><button class="srow sact" id="doimp"><span class="sl">Restore from pasted backup</span></button></div>
+      <p class="sfoot">Restoring replaces what’s on this phone with the backup.</p>`,
     ideas:()=>`<p class="sfoot" style="margin-top:0">Have an idea for Carry? Send it as a feature request. Errors are logged on this phone, and you can send them, with a note, so they can be fixed. Both open a filled-in GitHub issue.</p>
       <div class="sgrp"><button class="srow sact" id="feat"><span class="sl">Request a feature</span></button><button class="srow sact" id="rep"><span class="sl">Report a problem</span></button></div>`,
     about:()=>`<div class="sgrp"><div class="srow"><span class="sl">Version</span><span class="sv">${esc(ver.replace(/^v/,''))}</span></div></div>
@@ -2728,7 +2754,7 @@ function renderSettings(){
     <div class="sgrp">${setRow('course','On the course')}${setRow('map','Map',mup)}${setRow('display','Display',thm)}</div>
     <div class="sgrp">${setRow('courses','Courses',String(nC))}${setRow('data','Your data',fmtBytes(kb))}</div>
     <div class="sgrp">${setRow('news','What’s new','',false)}${setRow('ideas','Ideas & problems')}${setRow('about','About')}</div>
-    <p class="note">Carry ${esc(ver)}</p>`;
+`;
   const sub=p&&page[p]?`<div class="snav"><button class="sback" id="sback" aria-label="Back to Settings"><span aria-hidden="true">‹</span> Settings</button></div>
     <div class="vhead"><h1>${esc(SET_PAGES[p])}</h1></div>${page[p]()}`:null;
   if(!sub)setPage=null;
@@ -2760,7 +2786,7 @@ function renderSettings(){
    courses and bag live in this browser's local storage, which Safari and Chrome cap at about 5 MB
    per site. That cap is the one that matters, so the bar shows it, split into rounds, courses and
    the rest. Offline maps and app files sit in a separate, much larger cache (navigator.storage). */
-const fmtBytes=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(n<10240?1:0)+' KB':(n/1048576).toFixed(1)+' MB';
+const fmtBytes=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(n<10240?1:0)+' KB':n<1073741824?(n/1048576).toFixed(n<10485760?1:0)+' MB':(n/1073741824).toFixed(n<10737418240?1:0)+' GB';
 async function fillStorage(){
   const el=$('#stor');if(!el)return;
   const sz=v=>new Blob([JSON.stringify(v)??'']).size,LIM=5*1048576;
@@ -2769,11 +2795,14 @@ async function fillStorage(){
   const nC=Object.keys(S.courses).length,nR=S.rounds.length;
   let est=null;try{est=await navigator.storage?.estimate?.()}catch(e){}
   if(!$('#stor'))return;
-  el.innerHTML=`<div class="stor-h"><b>Your data</b><span>${fmtBytes(all)} of about 5 MB</span></div>
-    <div class="stor-bar" role="img" aria-label="${Math.round(all/LIM*100)} percent of the space for your data is used"><i class="sr" style="width:${pc(rd)}"></i><i class="sc" style="width:${pc(cs)}"></i><i class="so" style="width:${pc(ot)}"></i></div>
-    <div class="stor-k small"><span><i class="sr"></i>Rounds ${fmtBytes(rd)} · ${nR}</span><span><i class="sc"></i>Courses ${fmtBytes(cs)} · ${nC}</span><span><i class="so"></i>Bag and settings ${fmtBytes(ot)}</span></div>
-    ${est&&est.usage!=null?`<p class="small muted">Offline maps and app files: ${fmtBytes(Math.max(0,est.usage-all))}${est.quota?`, with room for about ${fmtBytes(est.quota)}`:''}.</p>`:''}
-    <p class="small muted">Nothing is stored on GitHub Pages: it only sends the app to your phone.${all>LIM*.8?' You’re close to the limit, so download a backup and delete courses you no longer play.':''}</p>`;
+  const pl=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
+  el.innerHTML=`<div class="stor"><div class="stor-h"><b>${fmtBytes(all)} used</b><span>of about 5 MB</span></div>
+    <div class="stor-bar" role="img" aria-label="${Math.round(all/LIM*100)} percent of the space for your data is used"><i class="sr" style="width:${pc(rd)}"></i><i class="sc" style="width:${pc(cs)}"></i><i class="so" style="width:${pc(ot)}"></i></div></div>
+    <div class="srow stor-k"><i class="sr"></i><span class="sl">Rounds<small>${pl(nR,'round')}</small></span><span class="sv">${fmtBytes(rd)}</span></div>
+    <div class="srow stor-k"><i class="sc"></i><span class="sl">Courses<small>${pl(nC,'course')}</small></span><span class="sv">${fmtBytes(cs)}</span></div>
+    <div class="srow stor-k"><i class="so"></i><span class="sl">Bag and settings</span><span class="sv">${fmtBytes(ot)}</span></div>`;
+  const f=$('#storf');
+  if(f)f.textContent='Everything is stored on this phone only. Nothing is kept on GitHub Pages, which only sends the app to your phone.'+(est&&est.usage!=null?` Offline maps and app files use another ${fmtBytes(Math.max(0,est.usage-all))}${est.quota?`, with room for about ${fmtBytes(est.quota)}`:''}.`:'')+(all>LIM*.8?' You’re close to the limit, so download a backup and delete courses you no longer play.':'');
 }
 
 /* ================= What's new =================
@@ -2781,6 +2810,9 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.36.4',date:'2026-12-16',
+    changed:['Settings looks calmer, like the iPhone’s: every icon is Carry green, rows sit on white cards over a light grey page, with thin lines and slightly shorter rows. The pages inside Settings match.','The version number shows only in About now, not under the Settings menu.','Your data is tidier: the space used, rounds and courses each have their own line, big sizes show in GB, and the restore box is smaller with its own Restore button.','Every pop-up sheet now has a close button at the top right, and What’s new keeps its Got it button on screen while you scroll.'],
+    fixed:['The Add a club row in your Bag is tidy: the + sits inside the field, lined up with the Add button.']},
   {v:'v1.36.3',date:'2026-12-16',
     changed:['Carry now uses one green everywhere, the green of the rough on the map: switches, the tab bar, Stats, buttons, highlights and icons, in every theme.']},
   {v:'v1.36.2',date:'2026-12-16',
@@ -2820,7 +2852,7 @@ function whatsNew(list,auto){
   sheet(`<div class="wn"><p class="eyebrow">${auto?'Just updated':'Release notes'}</p><h3>What’s new</h3>
     <p class="wn-ver">${one?'Carry '+list[0].v:'Since your last update'}</p>
     ${list.map(r=>one?rel(r):`<div class="wn-rel"><h4>${r.v}</h4>${rel(r)}</div>`).join('')}
-    <button class="btn" onclick="this.closest('.sheet').remove()">${auto?'Let’s go':'Done'}</button></div>`,el=>el.classList.add('wn-sheet'));
+    <div class="wn-foot"><button class="btn" onclick="this.closest('.sheet').remove()">${auto?'Let’s go':'Got it'}</button></div></div>`,el=>el.classList.add('wn-sheet'));
 }
 /* once per update: notes for every release since the one this phone last saw.
    A brand-new phone (no rounds, no courses) just records the version. Waits until no round is in play. */
