@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.35.2">
+<html lang="en" data-version="v1.35.3">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -532,13 +532,19 @@ body.inround .toast{bottom:calc(190px + var(--safe-b))}
 .view.play.h-next .ctrl .score,.view.play.h-prev .ctrl .score{animation:m-pop .42s var(--spring) both .08s}
 .view.play.m-f .hbar{animation:m-u .42s var(--ease-out) both .05s}
 .view.play.m-f .ctrl{animation:m-u .42s var(--ease-out) both .1s}
-/* Tee off: the map settles in from a slight zoom, the hole bar drops in from the top, the controls rise from below */
-@keyframes m-zoom{from{scale:1.06}}
-@keyframes m-d{from{opacity:0;translate:0 -24px}}
-.view.play.m-tee .mapwrap{animation:m-fade .45s ease both}
-.view.play.m-tee #map{animation:m-zoom .6s var(--ease-out) both}
-.view.play.m-tee .hbar{animation:m-d .42s var(--ease-out) both .12s}
-.view.play.m-tee .ctrl{animation:m-u .45s var(--ease-out) both .18s}
+/* Tee off: the map settles in from a zoom, the hole bar drops in from the top, the controls rise from below.
+   v1.35.3: made bigger after Jason could barely see it. Setup zooms forward and fades and the
+   tab bar drops away first, then the map zooms down into place and both bars slide all the way in. */
+@keyframes m-tee-out{to{opacity:0;scale:1.06}}
+@keyframes m-zoom{from{scale:1.22}}
+@keyframes m-drop{from{opacity:0;translate:0 -110%}}
+@keyframes m-lift{from{opacity:0;translate:0 110%}}
+.view.m-tee-out{animation:m-tee-out .22s ease-in both;pointer-events:none}
+body.m-teeing nav.tabs{transition:translate .22s ease-in,opacity .22s ease-in;translate:0 120%;opacity:0;pointer-events:none}
+.view.play.m-tee .mapwrap{animation:m-fade .35s ease both}
+.view.play.m-tee #map{animation:m-zoom .75s var(--ease-out) both}
+.view.play.m-tee .hbar{animation:m-drop .5s var(--ease-out) both .15s}
+.view.play.m-tee .ctrl{animation:m-lift .55s var(--ease-out) both .2s}
 .m-bump{animation:m-bump .38s var(--spring)}
 /* sheets rise from the bottom and drop away; the shade fades */
 .sheet{animation:m-fade .22s ease both}
@@ -1008,7 +1014,7 @@ function onScreen(){
   if(!d||RM())return;
   if(v.classList.contains('play')){
     v.classList.add(d==='h-next'||d==='h-prev'||d==='m-tee'?d:'m-f');
-    setTimeout(()=>v.classList.remove('m-f','h-next','h-prev','m-tee'),d==='m-tee'?900:700);
+    setTimeout(()=>v.classList.remove('m-f','h-next','h-prev','m-tee'),d==='m-tee'?1100:700);
     return;
   }
   v.classList.add(d,'m-on');
@@ -1491,13 +1497,22 @@ async function refreshSaved(){
   toast(ok===list.length?`Refreshed ${ok} course${ok>1?'s':''}`:`Refreshed ${ok} of ${list.length}. The map server may be busy, try again later`);
 }
 /* start a round on course c with holes choice nh ('18', '9f', '9b', '9x2'); used by Tee off and quick launch */
+/* Tee off first plays the setup screen out (about 0.2 s), then the round comes in (onScreen, m-tee) */
+let teeing=false,teeAnimUntil=0;
 function startRound(c,nh){
+  if(teeing)return;
+  const v=$('#main>.view');
+  if(RM()||!v||v.classList.contains('play'))return beginRound(c,nh);
+  teeing=true;v.classList.add('m-tee-out');document.body.classList.add('m-teeing');
+  setTimeout(()=>{teeing=false;document.body.classList.remove('m-teeing');beginRound(c,nh)},220);
+}
+function beginRound(c,nh){
   c.lastHoles=nh;
   const twice=nh==='9x2',range=nh==='9f'?[0,9]:nh==='9b'?[9,18]:[0,18];
   const r={id:'r'+Date.now(),courseId:c.id,course:c.name,date:new Date().toLocaleDateString('en-CA'),rating:c.rating,slope:c.slope,...(c.tee?{tee:c.tee}:{}),holes:[],hole:range[0],start:range[0],done:false,...(twice?{twice:true}:{})};
   const v=courseOf(r)||c;
   for(let i=range[0];i<range[1];i++){const h=v.holes[i];r.holes.push({n:i+1,par:h?.par||4,hcp:h?.hcp||null,shots:[],putts:0,pen:0,fw:null})}
-  c.last=Date.now();S.rounds.push(r);S.cur=r.id;save();pstep='welcome';preview=false;previewWhy=null;forceLive=false;previewPos=null;M.dir='m-tee';renderPlay();keepAwake();
+  c.last=Date.now();S.rounds.push(r);S.cur=r.id;save();pstep='welcome';preview=false;previewWhy=null;forceLive=false;previewPos=null;M.dir='m-tee';teeAnimUntil=RM()?0:Date.now()+1100;renderPlay();keepAwake();
 }
 /* ===== tees (v1.35.0, #72): each course keeps a rating and slope per set of tees, c.tees =
    {Blue:{rating,slope}, ...}; c.tee is the tees you last played. c.rating / c.slope still hold the
@@ -2192,6 +2207,7 @@ function holdAuto(){const r=cur(),c=courseOf(r),P=playerPos();const hit=P&&c?hol
 function autoHole(P,why){
   const r=cur(),c=courseOf(r);
   if(S.settings.autoHole===false||!P||!c||setGreenMode||document.querySelector('.sheet'))return false;
+  if(Date.now()<teeAnimUntil)return false;                     // let the Tee off entrance finish first
   if(!preview&&(acc==null||acc>30))return false;
   const nums=r.holes.map(h=>h.n-1),hit=holeAt(P,c,nums),now=Date.now();
   if(AH.hold){
@@ -2653,7 +2669,7 @@ function renderSettings(){
       <p class="small muted" style="margin-top:12px">Get the newest OpenStreetMap data for every course here (holes, greens, hazards). Your set greens, tees, ratings and slopes are kept.</p>
       <button class="btn ghost" id="refc" style="width:100%">Refresh courses</button></div>
     <div class="sec"><h2>About</h2><p class="small muted">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p></div>
-    <p class="note">Carry v1.35.2</p>
+    <p class="note">Carry v1.35.3</p>
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
@@ -2700,6 +2716,9 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.35.3',date:'2026-12-16',
+    changed:['The Tee off animation is easier to see: round setup and the tab bar move away first, then the map zooms down into place while the hole bar and controls slide all the way in.'],
+    fixed:['Finding your hole by location could cut the Tee off animation short. It now waits until the animation finishes.']},
   {v:'v1.35.2',date:'2026-12-16',
     changed:['Tee off now eases into the round: the map settles in, the hole bar drops in from the top and the controls rise from the bottom, in place of the sudden jump. Calm mode or your device’s reduce-motion setting keeps it still.']},
   {v:'v1.35.1',date:'2026-12-16',
