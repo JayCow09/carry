@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.32.1">
+<html lang="en" data-version="v1.33.0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -1350,6 +1350,17 @@ const holeCount=c=>c?.nHoles||(c?.holes?.length?(c.holes.length>9?18:9):null);
 function holeChoices(c){
   return holeCount(c)===9?[['9f','9 holes'],['9x2','18 (play the 9 twice)']]:[['18','18 holes'],['9f','Front 9'],['9b','Back 9']];
 }
+/* Settings > Refresh saved courses (v1.33.0): reload every saved mapped course from OSM, one at a time,
+   keeping what you set (custom greens, rating, slope, holes choice). Replaces the per-course Reload on setup */
+async function refreshSaved(){
+  const b=$('#refc'),list=Object.values(S.courses).filter(c=>c.loaded&&c.id[0]!=='x');
+  if(!list.length){toast('No saved courses to refresh');return}
+  let ok=0,i=0;if(b)b.disabled=true;
+  for(const c of list){i++;if($('#refc'))$('#refc').textContent=`Refreshing ${i} of ${list.length}…`;
+    try{const full=await loadCourse(c);Object.assign(c,full,{rating:c.rating,slope:c.slope,custom:c.custom,lastHoles:c.lastHoles,last:c.last,tiles:c.tiles});save();ok++}catch(e){}}
+  const el=$('#refc');if(el){el.disabled=false;el.textContent='Refresh saved courses'}
+  toast(ok===list.length?`Refreshed ${ok} course${ok>1?'s':''}`:`Refreshed ${ok} of ${list.length}. The map server may be busy, try again later`);
+}
 /* start a round on course c with holes choice nh ('18', '9f', '9b', '9x2'); used by Tee off and quick launch */
 function startRound(c,nh){
   c.lastHoles=nh;delete S.ready;
@@ -1373,16 +1384,15 @@ function renderSetup(){
     <div class="two big"><div class="field"><label for="cr">Rating</label><input id="cr" type="number" step="0.1" inputmode="decimal" placeholder="69.8" value="${c.rating??''}"></div>
       <div class="field"><label for="sl">Slope</label><input id="sl" type="number" inputmode="numeric" placeholder="121" value="${c.slope??''}"></div></div>
     <p class="small muted hint">${c.rating||c.slope?'Filled in from your last round here.':'On the scorecard or the USGA course rating lookup. Leave blank for a rough handicap based on par.'}</p>
-    <div class="setup-foot"><button class="btn pri big" id="tee">Tee off</button><button class="btn ghost big" id="later">Save for later</button>
-      <div class="row"><button class="btn ghost" id="dl" style="flex:1">Save offline</button>${c.id[0]==='x'?'':`<button class="btn ghost" id="rl" style="flex:1">Reload course</button>`}</div></div>
+    <div class="setup-foot"><button class="btn pri big" id="tee">Tee off</button><button class="btn ghost big" id="later">Save for later</button></div>
   </section>`;
   $('#back').onclick=()=>playStep('find');
   document.querySelectorAll('[data-nh]').forEach(b=>b.onclick=()=>{nh=b.dataset.nh;document.querySelectorAll('[data-nh]').forEach(x=>x.setAttribute('aria-checked',x===b))});
   $('#tee').onclick=()=>{c.rating=parseFloat($('#cr').value)||null;c.slope=parseInt($('#sl').value)||null;startRound(c,nh)};
   // Save for later: keep this setup and tee it off from the welcome screen in one tap
-  $('#later').onclick=()=>{c.rating=parseFloat($('#cr').value)||null;c.slope=parseInt($('#sl').value)||null;c.lastHoles=nh;S.ready={id:c.id,nh};save();playStep('welcome');toast('Saved. Tee off from the Play screen')};
-  $('#dl').onclick=()=>cacheTiles(c);
-  $('#rl')&&($('#rl').onclick=async()=>{const b=$('#rl');b.textContent='Reloading…';b.disabled=true;try{const full=await loadCourse(c);Object.assign(c,full,{rating:c.rating,slope:c.slope,custom:c.custom,lastHoles:c.lastHoles});save();if(pstep==='setup'&&tab==='play')renderSetup();toast(`Reloaded: ${mappedN(c)} holes mapped`)}catch(e){if($('#rl')){b.textContent='Reload failed';b.disabled=false}}});
+  // (v1.33.0, Jason: one button) it also downloads the satellite map, so the course plays with no signal
+  $('#later').onclick=()=>{c.rating=parseFloat($('#cr').value)||null;c.slope=parseInt($('#sl').value)||null;c.lastHoles=nh;S.ready={id:c.id,nh};save();playStep('welcome');
+    toast('Saved for later. Getting the map for offline…');if(c.id[0]!=='x')cacheTiles(c,true).then(n=>{if(n)toast('Saved for offline: tee off from the Play screen')})};
 }
 
 /* ================= offline tiles ================= */
@@ -2410,11 +2420,15 @@ function renderSettings(){
       <div class="row"><button class="btn" id="exp" style="flex:1">Copy backup</button><button class="btn" id="dlb" style="flex:1">Download backup</button></div>
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
+    <div class="sec"><h2>Saved courses</h2>
+      <p class="small muted">Get the newest OpenStreetMap data for every course saved on this phone (holes, greens, hazards). Your set greens, rating and slope are kept.</p>
+      <button class="btn ghost" id="refc" style="width:100%">Refresh saved courses</button></div>
     <div class="sec"><h2>About</h2><p class="small muted">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p></div>
-    <p class="note">Carry v1.32.1</p>
+    <p class="note">Carry v1.33.0</p>
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
+  $('#refc').onclick=refreshSaved;
   $('#calm').onchange=e=>{S.settings.calm=e.target.checked;save();applyTheme()};
   document.querySelectorAll('[data-meas]').forEach(b=>b.onclick=()=>{S.settings.measure=b.dataset.meas;save();renderSettings()});
   document.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{S.settings.mapUp=b.dataset.up;save();renderSettings()});
