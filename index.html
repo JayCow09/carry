@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.37.3">
+<html lang="en" data-version="v1.37.4">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -111,6 +111,9 @@ nav.tabs svg{width:22px;height:22px}
 .item b{display:block}
 .item .cplace{display:block;font-size:14px;color:var(--ink);opacity:.75;margin-top:1px}
 .item .cplace[hidden]{display:none}
+/* courses already saved on the phone stand out: they're the ones you play */
+.item.saved{background:var(--acc);color:var(--on-acc)}
+.item.saved .cplace,.item.saved .muted{color:var(--on-acc);opacity:.85}
 .item2{display:flex;gap:6px;align-items:stretch}
 .item2 .item{flex:1}
 .item2 .pre{flex:none;width:78px;border-radius:12px;background:var(--panel);font-weight:700;font-size:13px;color:var(--acc2);line-height:1.15}
@@ -223,12 +226,16 @@ body.focus nav.tabs{display:none}
 .gps .chip{text-align:right}
 .chip{background:color-mix(in srgb,var(--bg) 94%,transparent);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;box-shadow:0 1px 6px rgba(0,0,0,.2)}
 .chip.warn{color:var(--warn)}
-.haz{position:absolute;left:0;right:0;bottom:10px;z-index:500;display:flex;gap:6px;overflow-x:auto;padding:0 10px;scrollbar-width:none;touch-action:pan-x;overscroll-behavior:contain}
+.haz{position:absolute;left:0;right:0;bottom:-6px;z-index:500;display:flex;gap:6px;overflow-x:auto;padding:14px 10px 16px;pointer-events:none;scrollbar-width:none;touch-action:pan-x;overscroll-behavior:contain}
 .haz:empty{pointer-events:none!important}
+.waitv .wt-d{font-size:20px;margin:6px 0 10px}.waitv .wt-d b{font-size:44px;font-weight:800;letter-spacing:-.5px;margin-right:4px}
 #map{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 #map.measuring{cursor:crosshair}
 .haz .chip{font-size:12px;padding:4px 9px}
-.haz .chip{flex:none;font-variant-numeric:tabular-nums}
+/* the chips scroll sideways, and a scroller clips whatever spills past its edges. So the row
+   has room above and below for the shadows, lets taps through its gaps, and the chips skip the
+   backdrop blur, which Safari cuts off in a hard band inside a scroller */
+.haz .chip{flex:none;font-variant-numeric:tabular-nums;pointer-events:auto;-webkit-backdrop-filter:none;backdrop-filter:none;background:color-mix(in srgb,var(--bg) 92%,transparent)}
 .haz .chip i{font-style:normal;color:var(--mute);font-weight:600}
 .lastshot{position:absolute;left:10px;bottom:44px;z-index:500}
 .mstyle{display:flex;align-items:center;gap:6px;border:0;color:var(--ink);font:700 13px "Public Sans",system-ui,sans-serif}
@@ -355,6 +362,10 @@ textarea{width:100%;min-height:120px;font:13px ui-monospace,monospace;padding:10
 .tut-b .tut-back{padding:8px 14px}
 .tut-skip{background:none;border:0;color:var(--mute,#8a8f98);font-weight:600;padding:8px 4px;margin-right:auto}
 .tut-dim.clear{background:transparent}
+.tut-dim.free{pointer-events:none}
+#map.gliding .leaflet-zoom-animated,#map.gliding .leaflet-tile-container{will-change:transform}
+/* putting view: no distance card. It can only measure to the green's middle, and nobody plays the green by yardage */
+.view.play.putt .ovl #yd{display:none}
 .tut-tip.tut-hi{text-align:center;padding:22px 20px 16px}.tut-tip.tut-hi h4{font-size:24px;margin-bottom:8px}.tut-tip.tut-hi .tut-b{justify-content:center}.tut-tip.tut-hi .tut-skip{margin-right:0}
 .tut-logo{width:56px;height:56px;margin:0 auto 12px;border-radius:16px;background:var(--acc);color:var(--on-acc,#fff);display:grid;place-items:center}.tut-logo svg{width:32px;height:32px}
 .wl-tut{display:block;margin:12px auto 0;background:none;border:0;color:#fff;font:inherit;font-size:15px;font-weight:600;text-decoration:underline;text-underline-offset:3px;padding:8px 12px;opacity:.92}
@@ -1237,13 +1248,13 @@ document.querySelectorAll('#tabs button').forEach(b=>b.addEventListener('click',
 let found=[],foundAt=0,foundQ='',showAll=false,pstep='welcome',pcourse=null,pfail=null,loadT0=0;
 function renderPlay(){
   syncChrome();
-  const focus=!(cur()&&courseOf(cur()))&&(pstep==='loading'||pstep==='setup');
+  const focus=!(cur()&&courseOf(cur()))&&(pstep==='loading'||pstep==='setup'||pstep==='wait');
   document.body.classList.toggle('focus',focus);
   if(cur()&&courseOf(cur()))return renderHole();
   destroyMap();
-  ({welcome:renderWelcome,find:renderFind,loading:renderLoading,setup:renderSetup}[pstep]||renderWelcome)();
+  ({welcome:renderWelcome,find:renderFind,loading:renderLoading,setup:renderSetup,wait:renderWait}[pstep]||renderWelcome)();
 }
-const STEP_ORDER={welcome:0,find:1,loading:2,setup:3};
+const STEP_ORDER={welcome:0,find:1,loading:2,setup:3,wait:4};
 function playStep(s){if(s!==pstep&&tab==='play')M.dir=(STEP_ORDER[s]??0)>(STEP_ORDER[pstep]??0)?'m-r':'m-l';pstep=s;if(tab==='play')renderPlay()}
 /* Welcome background: four stretches of TPC Sawgrass, picked for detail (lots of water, bunkers,
    woods and fairways; © OpenStreetMap contributors; v1.31.0, Jason's ask) and pre-drawn in the drawn-map style, turned along that hole, in a
@@ -1418,10 +1429,9 @@ function searchingUI(msg){
 }
 function courseItem(c){
   const have=mappedN(S.courses[c.id])||(S.courses[c.id]?.loaded?-1:0),q=S.queue.find(x=>x.id===c.id);
-  return`<div class="item2"><button class="item" data-cid="${esc(c.id)}"><span><b>${esc(c.name)}</b><span class="cplace" data-pl="${esc(c.id)}"${placeFor(c)?'':' hidden'}>${esc(placeFor(c))}</span><span class="muted small">${(c.d/1609).toFixed(1)} mi away${have?` · saved${have>0?`, ${have} holes mapped`:''}`:c.nohole?' · no hole map in OpenStreetMap, play with GPS':''}</span></span><span>›</span></button>${have?'':`<button class="pre" data-pre="${esc(c.id)}" ${q?'disabled':''}>${q?'Saving…':'Save for<br>offline'}</button>`}</div>`}
+  return`<div class="item2"><button class="item${have?' saved':''}" data-cid="${esc(c.id)}"><span><b>${esc(c.name)}</b><span class="cplace" data-pl="${esc(c.id)}"${placeFor(c)?'':' hidden'}>${esc(placeFor(c))}</span><span class="muted small">${(c.d/1609).toFixed(1)} mi away${have?` · saved${have>0?`, ${have} holes mapped`:''}`:q?' · saving':c.nohole?' · no hole map in OpenStreetMap, play with GPS':''}</span></span><span>›</span></button></div>`}
 function bindCourseList(){
   document.querySelectorAll('[data-cid]').forEach(b=>b.onclick=()=>pickCourse(found.find(c=>c.id===b.dataset.cid)));
-  document.querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>{preload(found.find(c=>c.id===b.dataset.pre));b.disabled=true;b.textContent='Saving…'});
 }
 /* ===== preload queue: keeps retrying a course in the background (while the app is open,
    and again next time it opens) until the map server answers, then saves it for offline ===== */
@@ -1578,20 +1588,60 @@ async function refreshSaved(){
 /* start a round on course c with holes choice nh ('18', '9f', '9b', '9x2'); used by Tee off and quick launch */
 /* Tee off first plays the setup screen out (about 0.2 s), then the round comes in (onScreen, m-tee) */
 let teeing=false,teeAnimUntil=0;
-function startRound(c,nh){
+function startRound(c,nh,explore){
   if(teeing)return;
   const v=$('#main>.view');
-  if(RM()||!v||v.classList.contains('play'))return beginRound(c,nh);
+  if(RM()||!v||v.classList.contains('play'))return beginRound(c,nh,explore);
   teeing=true;v.classList.add('m-tee-out');document.body.classList.add('m-teeing');
-  setTimeout(()=>{teeing=false;document.body.classList.remove('m-teeing');beginRound(c,nh)},220);
+  setTimeout(()=>{teeing=false;document.body.classList.remove('m-teeing');beginRound(c,nh,explore)},220);
 }
-function beginRound(c,nh){
+/* Tee off (v1.37.4, Jason): where are you? At the first tee the round starts. Nearby (the car
+   park, the clubhouse) a waiting screen counts you down to the tee and starts the round when you
+   get there. Farther away, an offer to explore the course in preview, which saves nothing. With
+   no GPS answer the round starts as before. */
+const AT_TEE=150,NEAR=3000;
+let WAIT=null;
+function firstTee(c,nh){const h=c.holes[nh==='9b'?9:0];return h?.tee||h?.line?.[0]||null}
+async function teeOff(c,nh){
+  const t=firstTee(c,nh);if(TUT||c.demo||!t)return startRound(c,nh);
+  const b=$('#tee');if(b){b.disabled=true;b.textContent='Finding you…'}
+  let P=null;try{P=await Promise.race([getOnce(),new Promise((_,no)=>setTimeout(no,8000))])}catch(e){}
+  if(b){b.disabled=false;b.textContent='Tee off'}
+  if(tab!=='play'||pstep!=='setup'||pcourse!==c||cur())return;   // left the screen meanwhile
+  const d=P?hav(P,t):0;
+  if(d<=AT_TEE)return startRound(c,nh);
+  if(d<=NEAR){WAIT={c,nh};pstep='wait';M.dir='m-r';renderPlay();return}
+  const mi=d/1609;
+  sheet(`<h3>You’re ${mi<10?mi.toFixed(1):Math.round(mi)} miles from ${esc(c.name)}</h3><p style="margin:0 0 6px;line-height:1.5">Tee off once you’re there. Until then you can explore the course in preview and drag the grey dot to see distances from anywhere. Nothing you do in preview is saved.</p>
+    <div class="spin tut-offer"><button class="btn pri" id="far-pv">Explore in preview</button><button class="btn ghost" id="far-no">Not now</button></div>`,el=>{
+    el.querySelector('#far-pv').onclick=()=>{el.remove();startRound(c,nh,true)};el.querySelector('#far-no').onclick=()=>el.remove()});
+}
+function renderWait(){
+  const w=WAIT;clearInterval(renderWait.t);if(!w){pstep='setup';return renderSetup()}
+  const{c,nh}=w,t=firstTee(c,nh);
+  $('#main').innerHTML=`<section class="view pflow loading waitv">
+    <p class="eyebrow">${esc(c.name)}</p>
+    <h1>Head to the ${nh==='9b'?'10th':'1st'} tee</h1>
+    <p class="wt-d" id="wtd" aria-live="polite">Finding you…</p>
+    <p class="ld-msg">Your round starts on its own when you get there. Keep Carry open on the way.</p>
+    <div class="ld-acts"><button class="btn pri big" id="wtgo">Start now</button><button class="link" id="wtback">Back to round setup</button></div>
+  </section>`;
+  startGPS();
+  const go2=()=>{clearInterval(renderWait.t);WAIT=null;pstep='setup';startRound(c,nh)};
+  const tick=()=>{if(tab!=='play'||pstep!=='wait'||WAIT!==w||!$('.waitv')){clearInterval(renderWait.t);return}
+    if(!me)return;const d=hav(me,t);if(d<=AT_TEE)return go2();
+    setH($('#wtd'),`<b>${Math.round(d*YD)}</b> yd to the tee`)};
+  renderWait.t=setInterval(tick,1000);tick();
+  $('#wtgo').onclick=go2;
+  $('#wtback').onclick=()=>{clearInterval(renderWait.t);WAIT=null;pstep='setup';M.dir='m-l';renderPlay()};
+}
+function beginRound(c,nh,explore){
   c.lastHoles=nh;
   const twice=nh==='9x2',range=c.demo?[0,c.holes.length]:nh==='9f'?[0,9]:nh==='9b'?[9,18]:[0,18];
-  const r={id:'r'+Date.now(),courseId:c.id,course:c.name,date:new Date().toLocaleDateString('en-CA'),rating:c.rating,slope:c.slope,...(c.tee?{tee:c.tee}:{}),holes:[],hole:range[0],start:range[0],done:false,...(twice?{twice:true}:{})};
+  const r={id:'r'+Date.now(),...(explore?{explore:true}:{}),courseId:c.id,course:c.name,date:new Date().toLocaleDateString('en-CA'),rating:c.rating,slope:c.slope,...(c.tee?{tee:c.tee}:{}),holes:[],hole:range[0],start:range[0],done:false,...(twice?{twice:true}:{})};
   const v=courseOf(r)||c;
   for(let i=range[0];i<range[1];i++){const h=v.holes[i];r.holes.push({n:i+1,par:h?.par||4,hcp:h?.hcp||null,shots:[],putts:0,pen:0,fw:null})}
-  c.last=Date.now();S.rounds.push(r);S.cur=r.id;save();pstep='welcome';preview=!!TUT;previewWhy=TUT?'tut':null;forceLive=false;previewPos=null;M.dir='m-tee';teeAnimUntil=RM()?0:Date.now()+1100;renderPlay();keepAwake();
+  c.last=Date.now();S.rounds.push(r);S.cur=r.id;save();pstep='welcome';preview=!!TUT||!!explore;previewWhy=TUT?'tut':explore?'explore':null;forceLive=false;previewPos=null;M.dir='m-tee';teeAnimUntil=RM()?0:Date.now()+1100;renderPlay();keepAwake();
 }
 /* ===== tees (v1.35.0, #72): each course keeps a rating and slope per set of tees, c.tees =
    {Blue:{rating,slope}, ...}; c.tee is the tees you last played. c.rating / c.slope still hold the
@@ -1675,7 +1725,7 @@ function renderSetup(){
   drawTees();fill();
   $('#back').onclick=()=>playStep('find');
   document.querySelectorAll('[data-nh]').forEach(b=>b.onclick=()=>{nh=b.dataset.nh;document.querySelectorAll('[data-nh]').forEach(x=>x.setAttribute('aria-checked',x===b))});
-  $('#tee').onclick=()=>{keep();startRound(c,nh)};
+  $('#tee').onclick=()=>{keep();teeOff(c,nh)};
   // Save for later: keep this setup on the list and tee it off from the welcome screen in one tap
   // (v1.33.0, Jason: one button) it also downloads the satellite map, so the course plays with no signal
   $('#later').onclick=()=>{keep();c.lastHoles=nh;addLater(c,nh);playStep('welcome');
@@ -1735,9 +1785,9 @@ function renderHole(){
       <div class="top">
         <div class="score" id="sc">${holeScore(rh)||'–'}<small>score</small></div>
         <div class="row" style="justify-content:center">
-          <div class="step"><label>Putts</label><button data-p="-1" aria-label="Fewer putts">−</button><b id="pt">${rh.putts}</b><button data-p="1" aria-label="More putts">+</button></div>
+          <div class="step" id="ptstep"><label>Putts</label><button data-p="-1" aria-label="Fewer putts">−</button><b id="pt">${rh.putts}</b><button data-p="1" aria-label="More putts">+</button></div>
         </div>
-        <div class="step"><label>Pen</label><button data-pen aria-label="Add penalty">+</button><b id="pn">${rh.pen}</b></div>
+        <div class="step" id="penstep"><label>Pen</label><button data-pen aria-label="Add penalty">+</button><b id="pn">${rh.pen}</b></div>
       </div>
       <div class="acts" id="acts"><button class="btn pri" id="mark">Mark shot<small>Hold to add a stroke only</small></button><button class="btn pri fin hide" id="fin">Mark hole<small>Next hole ›</small></button><button class="btn" id="undo">Undo</button></div>
     </div></section>`;
@@ -1748,25 +1798,30 @@ function renderHole(){
   $('#next').onclick=()=>moveHole(1);
   $('#par').parentElement.onclick=()=>{const v=prompt2('Par for this hole',par,[3,4,5,6],n=>{rh.par=n;save();renderHole()})};
   document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{rh.putts=Math.max(0,rh.putts+ +b.dataset.p);save();refreshCtrl();drawShots()});
-  $('[data-pen]').onclick=()=>{rh.pen=(rh.pen+1)%4;save();refreshCtrl()};
+  $('[data-pen]').onclick=()=>{rh.pen=(rh.pen+1)%4;save();refreshCtrl()};puttsSlot(rh);
   // Tap: mark the shot where you stand. Hold: count a stroke without a spot (replaces the old + Stroke button).
   const mk=$('#mark');let hold=null,held=false;
   const endHold=()=>{clearTimeout(hold);hold=null;mk.classList.remove('holding')};
   /* on the green (GPS, or the preview dot): any new stroke is a putt. The first putt's
      spot is where the approach ended. The Putts − + stays for corrections. */
+  // a hole finished with Mark hole asks before taking another stroke (GPS can put you back on it)
+  const isDone=h=>!!(h&&(h.done||h.pin));
+  const guard=(h,fn)=>{if(!isDone(h))return fn();
+    sheet(`<h3>Hole ${h.n} is finished</h3><p class="small muted" style="margin:-4px 0 14px;line-height:1.5">You already marked this hole done with Mark hole. Add another stroke to it anyway?</p><div class="row" style="gap:10px"><button class="btn ghost" data-no style="flex:1">Cancel</button><button class="btn" data-yes style="flex:1">Add stroke</button></div>`,el=>{
+      el.querySelector('[data-no]').onclick=()=>el.remove();el.querySelector('[data-yes]').onclick=()=>{el.remove();fn()}})};
   const puttHere=h=>{const P=puttMode()&&playerPos();if(!P)return false;
     if(!h.putts&&!h.on)h.on=[+P[0].toFixed(6),+P[1].toFixed(6)];
     h.putts++;save();refreshCtrl();drawShots();toast(`Putt ${h.putts}`);return true};
-  mk.addEventListener('pointerdown',()=>{held=false;mk.classList.add('holding');hold=setTimeout(()=>{held=true;endHold();navigator.vibrate&&navigator.vibrate(30);if(puttHere(rh))return;rh.shots.push({club:null,pos:null});save();refreshCtrl();toast('Stroke added')},500)});
+  mk.addEventListener('pointerdown',()=>{held=false;mk.classList.add('holding');hold=setTimeout(()=>{held=true;endHold();navigator.vibrate&&navigator.vibrate(30);guard(rh,()=>{if(puttHere(rh))return;rh.shots.push({club:null,pos:null});save();refreshCtrl();toast('Stroke added')})},500)});
   ['pointerup','pointerleave','pointercancel'].forEach(e=>mk.addEventListener(e,endHold));
   mk.addEventListener('contextmenu',e=>e.preventDefault());
-  mk.onclick=()=>{if(held){held=false;return}const moved=autoHole(playerPos(),'mark'),r2=cur(),h2=moved?r2.holes.find(h=>h.n===r2.hole+1):rh;if(!puttHere(h2))clubSheet(h2)};
+  mk.onclick=()=>{if(held){held=false;return}const moved=autoHole(playerPos(),'mark'),r2=cur(),h2=moved?r2.holes.find(h=>h.n===r2.hole+1):rh;guard(h2,()=>{if(!puttHere(h2))clubSheet(h2)})};
   // the putt that drops: counts it, keeps where the hole was cut (rh.pin) and goes to the next tee
   $('#fin').onclick=()=>{const P=playerPos(),at=r.hole,hadOn=!!rh.on,sp=P&&[+P[0].toFixed(6),+P[1].toFixed(6)];
-    if(!rh.putts&&!rh.on&&sp)rh.on=sp;rh.putts++;if(sp)rh.pin=sp;save();
+    if(!rh.putts&&!rh.on&&sp)rh.on=sp;rh.putts++;if(sp)rh.pin=sp;rh.done=true;save();
     const sc=holeScore(rh),d=sc-rh.par,word=d===0?'par':d<0?(d===-1?'birdie':d===-2?'eagle':`${d}`):(d===1?'bogey':d===2?'double bogey':`+${d}`);
     moveHole(1);
-    toastUndo(`Hole ${rh.n}: ${sc}, ${word}`,()=>{rh.putts--;delete rh.pin;if(!hadOn)delete rh.on;r.hole=at;S.cur=r.id;save();go('play')})};
+    toastUndo(`Hole ${rh.n}: ${sc}, ${word}`,()=>{rh.putts--;delete rh.pin;delete rh.done;if(!hadOn)delete rh.on;r.hole=at;S.cur=r.id;save();go('play')})};
   $('#undo').onclick=()=>{if(rh.putts){if(!--rh.putts)delete rh.on}else if(rh.shots.length){rh.shots.pop()}else if(rh.pen){rh.pen--}save();refreshCtrl();drawShots()};
   buildMap();renderWind();
   if(!TUT)startGPS();keepAwake();
@@ -1789,7 +1844,14 @@ function refreshCtrl(){
   if($('#topar')){$('#topar').textContent=toParText(r);if(was[3]!==$('#topar').textContent)bump($('#topar'))}
   const mk=$('#mark'),pm=puttMode();if(mk&&mk.dataset.pm!==String(pm)){mk.dataset.pm=pm;mk.innerHTML=pm?'Mark putt<small>Not in yet</small>':'Mark shot<small>Hold to add a stroke only</small>';
     $('#fin').classList.toggle('hide',!pm);$('#acts').classList.toggle('pm',pm)}
+  puttsSlot(rh);
 }
+/* Putts only matter on the green: off it, Pen takes the middle spot. Kept when putts are already
+   counted (a putt from the fringe) or there's no position to know where you are. */
+function puttsSlot(rh){
+  const ps=$('#ptstep'),pe=$('#penstep');if(!ps||!pe||!rh)return;
+  const show=puttMode()||rh.putts>0||!playerPos();ps.classList.toggle('hide',!show);
+  const want=show?ps.parentElement.parentElement:ps.parentElement;if(pe.parentElement!==want)want.appendChild(pe)}
 /* Fairway hit or missed, worked out from where the tee shot landed (the next marked spot, or
    your first putt): inside a mapped fairway = Hit, else left or right of the hole line.
    It shows as one small chip once known; tap it to correct (one tap picks, and it folds back).
@@ -1826,7 +1888,7 @@ function toParText(r){
   const pl=r.holes.filter(played);if(!pl.length)return'E';
   const d=pl.reduce((s,h)=>s+holeScore(h)-h.par,0);return d>0?'+'+d:d<0?'−'+(-d):'E';
 }
-function askFinish(r){const left=r.holes.filter(h=>!played(h)).length;if(left)confirm2(`Finish with ${left} hole${left>1?'s':''} blank?`,()=>finish(r));else finish(r)}
+function askFinish(r){if(r.explore)return finish(r);const left=r.holes.filter(h=>!played(h)).length;if(left)confirm2(`Finish with ${left} hole${left>1?'s':''} blank?`,()=>finish(r));else finish(r)}
 function roundMenu(){
   const r=cur();if(!r)return;
   const tot=r.holes.reduce((s,h)=>s+holeScore(h),0),pl=r.holes.filter(played).length;
@@ -1837,7 +1899,7 @@ function roundMenu(){
       <button class="item" data-go="stats"><span>Stats</span><span>›</span></button>
       <button class="item" data-go="bag"><span>Bag <small>· club distances</small></span><span>›</span></button>
       <button class="item" data-go="set"><span>Settings <small>· theme, auto hole, feedback</small></span><span>›</span></button>
-      <button class="btn pri" id="mfin" style="margin-top:6px">Finish round</button>
+      <button class="btn pri" id="mfin" style="margin-top:6px">${r.explore?'End preview':'Finish round'}</button>
     </div>`,el=>{
       el.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{el.remove();go(b.dataset.go)});
       el.querySelector('#mfin').onclick=()=>{el.remove();askFinish(r)};
@@ -1920,17 +1982,18 @@ function buildMap(){
 }
 /* Measure anywhere: press and hold the map, the distance follows your finger. Let go and it's gone
    (no leftover marks), or with keep it stays where you let go. A quick swipe still pans; two fingers still pinch. */
+const tutFree=()=>!!(TUT&&TUT_STEPS[TUT.i]?.free);  // practice steps where you move the yellow ring yourself
 function holdMeasure(keep){
   const el=map.getContainer();let t=null,on=false,id=null,x0=0,y0=0;
   const at=e=>{const q=map.mouseEventToLatLng(e);return[q.lat,q.lng]};
-  const stop=()=>{clearTimeout(t);t=null;id=null;if(!on)return;on=false;holdMeasure.end=Date.now();if(!keep)target=null;map.dragging.enable();el.classList.remove('measuring');update()};
+  const stop=()=>{clearTimeout(t);t=null;id=null;if(!on)return;on=false;holdMeasure.end=Date.now();if(!keep&&!tutFree())target=null;map.dragging.enable();el.classList.remove('measuring');update()};
   el.addEventListener('pointerdown',e=>{
     if(id!=null){stop();return}                                   // second finger: it's a pinch
     if(setGreenMode||e.target.closest('.leaflet-marker-icon.leaflet-interactive'))return; // the preview dot drags itself
     id=e.pointerId;x0=e.clientX;y0=e.clientY;
     const go=()=>{t=null;on=true;map.dragging.disable();el.classList.add('measuring');target=at(e);update()};
     // Press and maintain: touching near the spot you left grabs it right away (no wait), instead of panning
-    if(keep&&target){const q=screenPt(target),w=el.parentElement.getBoundingClientRect();
+    if((keep||tutFree())&&target){const q=screenPt(target),w=el.parentElement.getBoundingClientRect();
       if(Math.hypot(e.clientX-w.left-q.x,e.clientY-w.top-q.y)<40){go();return}}
     t=setTimeout(()=>{t=null;on=true;map.dragging.disable();el.classList.add('measuring');target=at(e);update();navigator.vibrate?.(10)},350);
   });
@@ -2131,20 +2194,36 @@ function fitPts(pts,pad,maxZ,o,smooth){const v=fitView(pts,pad,maxZ,o);moveTo(v.
 /* Glide: ease the map to a new centre and zoom instead of jumping (Jason: the zoom stepped as you
    walked). Leaflet's own flyTo frame loop, with a gentle ease and no zoom-out arc. A new glide, a
    touch on the map or a new map stops the old one where it is. */
-const GL={id:0,m:null,after:null};
-function stopGlide(end=true){GL.after=null;if(!GL.m)return;cancelAnimationFrame(GL.id);const m=GL.m;GL.m=null;if(end&&m===map)m._moveEnd(true)}
+const GL={id:0,m:null,after:null,s:null};
+function stopGlide(end=true){GL.after=null;if(!GL.m)return;cancelAnimationFrame(GL.id);const m=GL.m;GL.m=null;GL.s=null;m.getContainer().classList.remove('gliding');if(end&&m===map)m._moveEnd(true)}
+/* Smooth camera: a spring that chases the target view every frame. When the target moves
+   mid-glide (you kept walking), the path bends toward it instead of starting over, so the speed
+   never jumps. Position is tracked in map pixels at a fixed deep zoom, zoom on its own spring. */
+/* Leaflet only redraws the tiles and the course art on a 'zoom' event, and it fires one only when
+   the zoom changes. A glide back after a plain pan keeps the zoom, so nothing moved until the end
+   and it jumped. Passing {pinch:true}, as Leaflet's own pinch does, fires it every frame. */
+const PIN={pinch:true};
 function moveTo(c,z,smooth,ms){
-  stopGlide();c=L.latLng(c);
-  const m=map;if(!smooth||RM()||!m._loaded){m.setView(c,z,{animate:false});return}
-  const c0=m.getCenter(),z0=m.getZoom();
-  if((m.project(c0,z).distanceTo(m.project(c,z))<1&&Math.abs(z-z0)<.01)){m.setView(c,z,{animate:false});return}
-  const lin=smooth==='lin',D=ms||(lin?900:750),a=m.project(c0,z),b=m.project(c,z),t0=performance.now();
-  m._stop();m._moveStart(true,false);GL.m=m;
-  const f=()=>{if(GL.m!==m)return;
-    const k=Math.min(1,(performance.now()-t0)/D),e=lin?k:k<.5?4*k*k*k:1-((2-2*k)**3)/2;   // ease in and out
-    if(k<1){m._move(m.unproject(a.add(b.subtract(a).multiplyBy(e)),z),z0+(z-z0)*e);GL.id=requestAnimationFrame(f)}
-    else{GL.m=null;m._move(c,z)._moveEnd(true);const fn=GL.after;GL.after=null;fn&&fn()}};
-  GL.id=requestAnimationFrame(f);
+  c=L.latLng(c);const m=map;GL.after=null;
+  if(!smooth||RM()||!m._loaded){stopGlide();m.setView(c,z,{animate:false});return}
+  const Z=22,tp=m.project(c,Z),w=ms?4.6/(ms/1000):smooth==='lin'?5.5:7.5;
+  let s=GL.m===m&&GL.s;
+  if(!s){const c0=m.getCenter(),z0=m.getZoom();
+    if(m.project(c0,z).distanceTo(m.project(c,z))<1&&Math.abs(z-z0)<.01){stopGlide();m.setView(c,z,{animate:false});return}
+    stopGlide();const p=m.project(c0,Z);
+    s=GL.s={x:p.x,y:p.y,z:z0,vx:0,vy:0,vz:0,t:performance.now()};
+    m._stop();m._moveStart(true,false);GL.m=m;m.getContainer().classList.add('gliding');
+    const f=()=>{if(GL.m!==m)return;
+      const now=performance.now(),dt=Math.min(.05,Math.max(.001,(now-s.t)/1000));s.t=now;
+      for(const k of['x','y','z']){const a=s.w*s.w*(s['t'+k]-s[k])-2*s.w*s['v'+k];s['v'+k]+=a*dt;s[k]+=s['v'+k]*dt}
+      const px=2**(s.z-Z),err=Math.hypot(s.tx-s.x,s.ty-s.y)*px,sp=Math.hypot(s.vx,s.vy)*px;
+      if(err<1&&sp<10&&Math.abs(s.tz-s.z)<.005&&Math.abs(s.vz)<.03){
+        GL.m=null;GL.s=null;m.getContainer().classList.remove('gliding');m._move(m.unproject(L.point(s.tx,s.ty),Z),s.tz,PIN)._moveEnd(true);
+        const fn=GL.after;GL.after=null;fn&&fn();return}
+      m._move(m.unproject(L.point(s.x,s.y),Z),s.z,PIN);GL.id=requestAnimationFrame(f)};
+    GL.id=requestAnimationFrame(f);
+  }
+  s.tx=tp.x;s.ty=tp.y;s.tz=z;s.w=w;
 }
 let setGreenMode=false,PVHINT=0;
 function greenOf(i){
@@ -2165,9 +2244,14 @@ function drawShots(){
   rh.shots.forEach((s,i)=>{if(s.pos)L.marker(s.pos,{icon:L.divIcon({className:'tgt',html:`<div>${i+1}${s.club?' · '+esc(s.club):''}</div>`,iconSize:[0,0]})}).addTo(L_.shots).on('click',ev=>L.DomEvent.stop(ev))});
 }
 // clubs in the bag, shortest first, each at its average from marked shots (3+) or its Bag distance
+/* The driver is a tee club: once the hole's first stroke is in, it's left out of the
+   suggestion and the arcs (fairway woods and hybrids stay in). */
+function offTee(){const r=cur(),rh=r&&r.holes.find(h=>h.n===r.hole+1);return!!rh&&(rh.shots.length+rh.putts>0)}
 function bagByDist(){
-  const avgs=clubAverages();
-  return S.bag.filter(b=>b.on&&clubYd(b,avgs)>0).map(b=>({n:b.n,d:clubYd(b,avgs)})).sort((a,b)=>a.d-b.d);
+  const avgs=clubAverages(),noDr=offTee();
+  const all=S.bag.filter(b=>b.on&&clubYd(b,avgs)>0).map(b=>({n:b.n,d:clubYd(b,avgs)})).sort((a,b)=>a.d-b.d);
+  const out=noDr?all.filter(b=>clubKind(b.n)!=='driver'):all;
+  return out.length?out:all;
 }
 function recClub(dist){
   const bag=bagByDist();
@@ -2205,12 +2289,14 @@ function clubArcs(P,aim,dist){
   });
 }
 function onGPS(err){if(tab==='play'&&map)update(err)}
+const setH=(el,h)=>{if(el&&el._h!==h){el._h=h;el.innerHTML=h}};  // skip identical rewrites (the walk updates many times a second)
 function update(err){
   if(!map||document.querySelector(".cmapv"))return; // not while the whole-course map is open
   const r=cur(),c=courseOf(r),h=c.holes[r.hole],rh=r.holes.find(x=>x.n===r.hole+1);
   const g=greenOf(r.hole);
   // preview only while you're away from the course; live GPS as soon as you're there
   const away=me&&g.center?hav(me,g.center):null;
+  if(r.explore&&!TUT&&previewWhy!=='explore'){preview=true;previewWhy='explore'}
   if(me&&previewWhy==='denied'){preview=false;previewWhy=null;previewPos=null}
   if(away!=null&&away>3000&&!preview&&!forceLive){preview=true;previewWhy='away'}
   if(away!=null&&away<=3000&&preview&&previewWhy==='away'){preview=false;previewWhy=null;previewPos=null}
@@ -2222,24 +2308,20 @@ function update(err){
   const gp=[];
   // only show GPS status when something needs attention: preview, no fix yet, or a poor fix
   if(preview&&previewWhy==='tut')gp.push(`<span class="chip">Practice round</span>`);
-  else if(preview){gp.push(previewWhy==='denied'?`<button class="chip warn" id="lochelp">Location blocked · How to fix</button>`:`<span class="chip warn">${`Preview · ${(away/1609).toFixed(1)} mi away`}</span>`);
+  else if(preview){gp.push(previewWhy==='denied'?`<button class="chip warn" id="lochelp">Location blocked · How to fix</button>`:previewWhy==='explore'?`<span class="chip warn">Preview · nothing is saved</span>`:`<span class="chip warn">${`Preview · ${(away/1609).toFixed(1)} mi away`}</span>`);
     if(!PVHINT){PVHINT=1;toast('Preview: drag the grey dot to try distances')}}
   else if(!me)gp.push(err?`<button class="chip warn" id="lochelp">GPS off · How to fix</button>`:`<span class="chip warn">Waiting for GPS…</span>`);
   else if((acc||0)*YD>12)gp.push(`<span class="chip warn">Weak GPS ±${Math.round(acc*YD)} yd</span>`);
-  if(me&&preview&&!TUT)gp.push(`<button class="chip" id="live">Use GPS</button>`);
-  else if(me&&forceLive&&away>3000)gp.push(`<button class="chip" id="pvon">Preview mode</button>`);
   if(!g.center||setGreenMode)gp.push(`<button class="chip warn" id="sg">${setGreenMode?'Tap the green centre…':'Set green'}</button>`);
   else if(!g.poly)gp.push(`<button class="chip" id="sg">Move green</button>`);
   if(PV.on)gp.push(`<button class="chip" id="pvx">${putt?'Show whole hole':'Putting view'}</button>`);
   const nh=nextHoleOf(r);
   if(PV.left&&nh!=null&&played(rh)&&(!c.holes[nh]?.line||S.settings.autoHole===false))gp.push(`<button class="chip warn" id="nxh">Hole ${nh+1} ›</button>`);
-  $('#gps').innerHTML=gp.join('');
+  setH($('#gps'),gp.join(''));
   $('#pvx')&&($('#pvx').onclick=()=>{PV.off=!PV.off;$('.view.play').classList.toggle('putt',PV.on&&!PV.off);fitHole(true);update()});
   $('#nxh')&&($('#nxh').onclick=()=>moveHole(1));
   $('#lochelp')&&($('#lochelp').onclick=locHelpSheet);
   $('#sg')&&($('#sg').onclick=()=>{setGreenMode=!setGreenMode;update()});
-  $('#live')&&($('#live').onclick=()=>{preview=false;previewWhy=null;forceLive=true;previewPos=null;update()});
-  $('#pvon')&&($('#pvon').onclick=()=>{forceLive=false;update()});
   // player marker
   if(P){
     if(!L_.me){L_.me=L.circleMarker(P,{radius:9,color:'#fff',weight:3,fillColor:'#2b7cff',fillOpacity:1}).addTo(map)}
@@ -2251,11 +2333,11 @@ function update(err){
   // yardages
   if(P&&g.center){
     const y=fmb(P,g.poly,g.center);
-    if(putt)$('#yd').innerHTML=`<div class="mid">${Math.round(hav(P,g.center)*3.281)}<small style="font-size:22px;letter-spacing:0"> ft</small></div><div class="rec">On the green · to centre${g.poly?'':' (set point)'}</div><div class="small muted">Press and hold on the hole for an exact distance</div>`;
-    else $('#yd').innerHTML=`<div class="r"><span>Back</span>${r0(y.b)}</div><div class="mid">${r0(y.m)}</div><div class="r"><span>Front</span>${r0(y.f)}</div><div class="rec">${y.m<600&&recClub(y.m)?`<span class="ci">${clubIcon(clubKind(recClub(y.m)))}</span>${esc(clubName(recClub(y.m)))}`:''}</div>`;
+    if(putt)setH($('#yd'),`<div class="mid">${Math.round(hav(P,g.center)*3.281)}<small style="font-size:22px;letter-spacing:0"> ft</small></div><div class="rec">On the green · to centre${g.poly?'':' (set point)'}</div><div class="small muted">Press and hold on the hole for an exact distance</div>`);
+    else setH($('#yd'),`<div class="r"><span>Back</span>${r0(y.b)}</div><div class="mid">${r0(y.m)}</div><div class="r"><span>Front</span>${r0(y.f)}</div><div class="rec">${y.m<600&&recClub(y.m)?`<span class="ci">${clubIcon(clubKind(recClub(y.m)))}</span>${esc(clubName(recClub(y.m)))}`:''}</div>`);
     L_.line.setLatLngs(target?[]:[P,g.center]);
     clubArcs(!putt&&y.m<600&&y.m>=30?P:null,g.center,y.m);
-  }else{if(L_.arcs)L_.arcs.clearLayers();$('#yd').innerHTML=`<div class="mid">–</div><div class="small muted">${g.center?'No position':'Green not mapped'}</div>`;}
+  }else{if(L_.arcs)L_.arcs.clearLayers();setH($('#yd'),`<div class="mid">–</div><div class="small muted">${g.center?'No position':'Green not mapped'}</div>`);}
   // target
   if(L_.t){L_.t.remove();L_.t=null}
   if(target&&P){
@@ -2268,8 +2350,9 @@ function update(err){
   if(P&&h?.haz?.length&&g.center){
     const gd=yd(P,g.center);
     const list=h.haz.map(z=>{const[f,cy]=frontCarry(P,z.p);return{k:z.k,f,c:cy,s:side(P,g.center,centroid(z.p))}}).filter(z=>z.c>15&&z.f<gd+10).sort((a,b)=>a.f-b.f).slice(0,4);
-    $('#haz').innerHTML=list.map(z=>`<span class="chip">${z.k==='water'?'Water':'Bunker'}${z.s==='C'?'':' '+z.s} <i>${Math.max(0,Math.round(z.f))}</i>/${Math.round(z.c)}</span>`).join('');
-  }else $('#haz').innerHTML='';
+    setH($('#haz'),list.map(z=>`<span class="chip">${z.k==='water'?'Water':'Bunker'}${z.s==='C'?'':' '+z.s} <i>${Math.max(0,Math.round(z.f))}</i>/${Math.round(z.c)}</span>`).join(''));
+  }else setH($('#haz'),'');
+  puttsSlot(rh);
   // last shot distance
   const last=[...rh.shots].reverse().find(s=>s.pos);
   if(last&&P){$('#ls').classList.remove('hide');$('#lsv').textContent=`Last shot${last.club?' ('+last.club+')':''}: ${Math.round(yd(last.pos,P))} yd`}
@@ -2309,7 +2392,9 @@ function autoHole(P,why){
   if(S.settings.autoHole===false||!P||!c||setGreenMode||document.querySelector('.sheet'))return false;
   if(Date.now()<teeAnimUntil)return false;                     // let the Tee off entrance finish first
   if(!preview&&(acc==null||acc>30))return false;
-  const nums=r.holes.map(h=>h.n-1),hit=holeAt(P,c,nums),now=Date.now();
+  /* holes are played in order (Jason, v1.37.4): only this hole and the next one in the round are
+     candidates, so a course whose holes overlap can't send you from 8 to 13. Other holes stay a tap away */
+  const nx=nextHoleOf(r),nums=[r.hole,...(nx!=null?[nx]:[])],hit=holeAt(P,c,nums),now=Date.now();
   if(AH.hold){
     if(hit&&hit.i!==AH.hold.at&&now>AH.hold.until)AH.hold=null;
     else if(now>AH.hold.until+600000)AH.hold=null;
@@ -2408,7 +2493,7 @@ function clubSheet(rh){
   const avgs=clubAverages();
   sheet(`<h3>Shot ${rh.shots.length+1} · which club?</h3>
     <div class="clubs">${S.bag.filter(b=>b.on&&b.n!=='Pt').map(b=>`<button data-c="${esc(b.n)}" class="${b.n===rec?'rec':''}"><i class="ci">${clubIcon(clubKind(b.n))}</i>${esc(b.n)}<small>${Math.round(clubYd(b,avgs))}</small></button>`).join('')}<button data-putt="1"><i class="ci">${clubIcon('putter')}</i>Putt<small>+1</small></button></div>
-    <p class="small muted" style="margin-top:10px">${P?'Marks this spot as where the shot was hit from. Mark the next shot where the ball lands to measure it.':'No position yet, so the shot is counted without a location.'}</p>`,el=>{el.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{
+    <p class="small muted" style="margin-top:10px">${P?'Your spot was saved when you tapped Mark shot. Pick the club once you’ve hit. Mark the next shot where the ball lands to measure it.':'No position yet, so the shot is counted without a location.'}</p>`,el=>{el.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{
       rh.shots.push({club:b.dataset.c,pos:P?[+P[0].toFixed(6),+P[1].toFixed(6)]:null,t:Date.now()});save();el.remove();refreshCtrl();drawShots();update();
     });
     el.querySelector('[data-putt]').onclick=()=>{ // a putt from off the green (fringe), or when the green isn't found
@@ -2445,7 +2530,9 @@ function clubAverages(){
   const m={};shotDistances().forEach(({club,d})=>{(m[club]=m[club]||[]).push(d)});
   const mean=a=>a.reduce((s,v)=>s+v,0)/a.length;
   const o={};for(const k in m){const seq=m[k];const a=[...seq].sort((x,y)=>x-y);const trim=a.length>=6?a.slice(1,-1):a;
-    o[k]={avg:mean(trim),max:a[a.length-1],n:a.length};
+    /* with only a few shots the middle one stands for the club, so one mishit can't drag it */
+    const mid=a.length%2?a[(a.length-1)/2]:(a[a.length/2-1]+a[a.length/2])/2;
+    o[k]={avg:a.length>=6?mean(trim):mid,max:a[a.length-1],n:a.length};
     /* trend: your latest shots (a third, 3 to 10 of them) against the ones before, in % */
     if(seq.length>=6){const r=Math.min(10,Math.max(3,Math.floor(seq.length/3)));const old=mean(seq.slice(0,-r));if(old>0)o[k].trend=(mean(seq.slice(-r))-old)/old*100}}
   return avgCache=o;
@@ -2504,7 +2591,7 @@ function renderCard(){
     <table class="sc"><thead><tr><th>Hole</th><th>Par</th><th>Score</th><th>Putts</th><th>FW</th><th>GIR</th></tr></thead><tbody>
     ${f.length?rows(f,'Out'):''}${b.length?rows(b,'In'):''}</tbody></table>
     ${r.done?`<div class="row" style="margin-top:16px"><button class="btn ghost" id="reopen">Reopen round</button><button class="btn ghost" id="del">Delete</button></div>`:
-    `<div class="row" style="margin-top:16px"><button class="btn pri" id="fin" style="flex:1">Finish round</button><button class="btn ghost" id="del">Discard</button></div>`}
+    `<div class="row" style="margin-top:16px"><button class="btn pri" id="fin" style="flex:1">${r.explore?'End preview':'Finish round'}</button><button class="btn ghost" id="del">Discard</button></div>`}
     <p class="note">Tap a hole to jump to it. GIR is worked out from strokes before putting.</p>
   </section>`;
   document.querySelectorAll('tr[data-h]').forEach(t=>t.onclick=()=>{if(r.done)return;if(r.id===S.cur)holdAuto();r.hole=+t.dataset.h;PV.on=false;PV.off=false;PV.left=false;save();go('play')});
@@ -2513,11 +2600,27 @@ function renderCard(){
   // after discarding or deleting, go somewhere useful: the opening page for a discarded round in progress, Stats for a finished one
   $('#del').onclick=()=>confirm2(r.done?'Delete this round for good?':'Discard this round? Its scores will be lost.',()=>{const live=!r.done;S.rounds=S.rounds.filter(x=>x!==r);if(S.cur===r.id)S.cur=null;save();toast(live?'Round discarded':'Round deleted');if(live){pstep='welcome';go('play')}else go('stats')});
 }
-function finish(r){const ch=courseHcp(r,handicap().idx);if(ch!=null)r.ch=ch;const nt=netOf(r);
+function finish(r){if(r.explore){S.rounds=S.rounds.filter(x=>x!==r);if(S.cur===r.id)S.cur=null;save();pstep='welcome';toast('Preview ended. Nothing was saved');go('play');return}
+  const ch=courseHcp(r,handicap().idx);if(ch!=null)r.ch=ch;const nt=netOf(r);
   r.done=true;S.cur=null;
   // Settings › Courses › Keep courses after a round, off: this course goes, unless it's on Saved for later (#70)
   if(S.settings.keepCourses===false&&r.courseId&&S.courses[r.courseId]&&!isLater(r.courseId)){const c=S.courses[r.courseId];delete S.courses[r.courseId];S.queue=S.queue.filter(x=>x.id!==r.courseId);dropTiles(r.courseId,c)}
   save();try{wake&&wake.release()}catch(e){}toast(nt?`Round saved · net ${nt.net}`:'Round saved');go('stats')}
+/* Erase everything (v1.37.4): back to a brand new install. Two steps, since nothing comes back
+   without a backup: the sheet, then a second tap on the red button. */
+async function wipeAll(){
+  try{Object.keys(localStorage).filter(k=>/^carry/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
+  try{if(self.caches)await caches.delete('carry-run-v1')}catch(e){}
+  location.reload();
+}
+function wipeSheet(){
+  const n=S.rounds.length,c=Object.keys(S.courses).length;
+  sheet(`<h3>Erase everything?</h3><p style="margin:0 0 8px;line-height:1.5">This deletes ${n} round${n===1?'':'s'}, ${c} saved course${c===1?'':'s'} and their offline maps, your bag and your settings. Carry then starts like a brand new install.</p>
+    <p class="small muted" style="margin:0 0 14px;line-height:1.5">It can’t be undone. Copy or download a backup first if you might want any of it back.</p>
+    <div class="row" style="gap:10px"><button class="btn ghost" id="wp-no" style="flex:1">Cancel</button><button class="btn ghost danger" id="wp-yes" style="flex:1">Erase everything</button></div>`,el=>{
+    const y=el.querySelector('#wp-yes');el.querySelector('#wp-no').onclick=()=>el.remove();
+    y.onclick=()=>{if(!y.dataset.armed){y.dataset.armed=1;y.textContent='Tap again to erase';return}y.disabled=true;wipeAll()}});
+}
 function confirm2(msg,yes){sheet(`<h3>${esc(msg)}</h3><div class="row"><button class="btn ghost" id="no" style="flex:1">Cancel</button><button class="btn pri" id="yes" style="flex:1">Yes</button></div>`,el=>{el.querySelector('#no').onclick=()=>el.remove();el.querySelector('#yes').onclick=()=>{el.remove();yes()}});return false}
 
 /* ================= STATS ================= */
@@ -2669,6 +2772,7 @@ function renderBag(){
     <div class="bagl">${S.bag.map(tile).join('')}</div>
     <div class="addc"><label class="addf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><input id="nc" placeholder="Add a club (e.g. 3H)" maxlength="5" enterkeyhint="done"></label><button class="btn pri" id="add">Add</button></div>
     <p class="note">Drag the dots to reorder your clubs. Swipe a club left to delete it. The switch keeps it out of your round without deleting it. Once a club has ${TRACK_MIN} marked shots, its average replaces your number and the % shows if it's getting longer or shorter lately. Tap the average to set your own instead.</p>
+    <button class="btn ghost" id="ds-bag" style="width:100%;margin-top:4px">Set distances from your 7 iron</button>
   </section>`;
   document.querySelectorAll('[data-on]').forEach(x=>x.onchange=()=>{S.bag[+x.dataset.on].on=x.checked;save();x.closest('.ctile').classList.toggle('off',!x.checked);
     const n=S.bag.filter(b=>b.on).length;$('.bagsum b').textContent=n});
@@ -2676,6 +2780,7 @@ function renderBag(){
   const add=()=>{const n=$('#nc').value.trim().slice(0,5);if(!n)return;
     if(S.bag.some(b=>b.n.toLowerCase()===n.toLowerCase())){toast(`${n} is already in your bag`);return}
     const pt=S.bag.findIndex(b=>clubKind(b.n)==='putter');S.bag.splice(pt<0?S.bag.length:pt,0,{n,d:100,on:true});save();renderBag()};
+  $('#ds-bag').onclick=()=>distSetup();
   $('#add').onclick=add;$('#nc').onkeydown=e=>{if(e.key==='Enter')add()};
   document.querySelectorAll('[data-a]').forEach(x=>x.onclick=()=>clubDistSheet(+x.dataset.a));
   swipeTiles($('.bagl'),t=>bagDelete(+t.dataset.i));
@@ -2796,7 +2901,9 @@ function renderSettings(){
       <div class="sgrp"><button class="srow sact" id="exp"><span class="sl">Copy backup</span></button><button class="srow sact" id="dlb"><span class="sl">Download backup</span></button></div>
       <p class="sfoot">Back up now and then, or to move Carry to a new phone.</p>
       <div class="sgrp"><div class="srow sfield"><textarea id="imp" rows="3" placeholder="Paste a backup here to restore it" aria-label="Backup to restore"></textarea></div><button class="srow sact" id="doimp"><span class="sl">Restore from pasted backup</span></button></div>
-      <p class="sfoot">Restoring replaces what’s on this phone with the backup.</p>`,
+      <p class="sfoot">Restoring replaces what’s on this phone with the backup.</p>
+      <div class="sgrp"><button class="srow sact" id="wipe"><span class="sl" style="color:#d1343f">Erase everything</span></button></div>
+      <p class="sfoot">Starts Carry over as if it were just installed: rounds, courses, saved maps, your bag and settings all go.</p>`,
     ideas:()=>`<p class="sfoot" style="margin-top:0">Have an idea for Carry? Send it as a feature request. Errors are logged on this phone, and you can send them, with a note, so they can be fixed. Both open a filled-in GitHub issue.</p>
       <div class="sgrp"><button class="srow sact" id="feat"><span class="sl">Request a feature</span></button><button class="srow sact" id="rep"><span class="sl">Report a problem</span></button></div>`,
     about:()=>`<div class="sgrp"><div class="srow"><span class="sl">Version</span><span class="sv">${esc(ver.replace(/^v/,''))}</span></div></div>
@@ -2832,6 +2939,7 @@ function renderSettings(){
   on('#feat','onclick',()=>window.carryReport?window.carryReport.feature():toast('Reporter not loaded. Reopen the app while online.'));
   on('#exp','onclick',async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S));toast('Backup copied')}catch(e){$('#imp').value=JSON.stringify(S);toast('Copy the text in the box')}});
   on('#dlb','onclick',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='carry-backup-'+new Date().toLocaleDateString('en-CA')+'.json';a.click()});
+  on('#wipe','onclick',()=>wipeSheet());
   on('#doimp','onclick',()=>{try{const d=JSON.parse($('#imp').value);if(!d.rounds||!d.bag)throw 0;confirm2('Replace everything on this phone with the backup?',()=>{S=d;save();load();toast('Restored');renderSettings()})}catch(e){toast('That doesn’t look like a Carry backup')}});
 }
 
@@ -2864,6 +2972,9 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.37.4',date:'2026-12-16',tut:true,
+    changed:['Choose a course no longer has Save for offline buttons. Save for later on the next screen covers it, and each course now uses the full width.','Courses already saved on your phone show in green on Choose a course, so the ones you play are easy to spot.','The Putts counter shows only once you’re on the green. Until then Pen sits in the middle.','Putting view no longer shows a distance card. It could only measure to the middle of the green, and it covered the buttons on the right.','The camera now glides frame by frame and bends smoothly when you keep moving, instead of starting over.','The practice round explains that you tap Mark hole while standing at the hole, so Carry knows where it was cut.','The practice round now says to tap Mark shot before you swing and pick the club after. Your spot is saved the moment you tap Mark shot.','Carry suggests the driver only for a hole’s first shot. After that it picks from your other clubs, fairway woods and hybrids included.','Carry asks before adding a stroke to a hole you already finished with Mark hole, in case you tap Mark shot on it by mistake or GPS puts you back on it.','New players are asked how far they hit a 7 iron, and Carry sets the rest of the bag from it. Not sure? Pick newer golfer, average or long hitter. Your Bag page has the same button.','While a club has fewer than 6 marked shots, Carry uses the middle one, so one mishit doesn’t throw its distance off.','Settings › Your data has Erase everything, which starts Carry over like a fresh install. It asks twice.','Tee off checks where you are. At the first tee the round starts. Nearby, like the car park, Carry shows how far you are from the tee and starts the round when you get there. Farther away, it offers to explore the course in preview, which saves nothing.','The Use GPS and Preview mode buttons are gone from the round screen.','Moving to the next hole by location now always goes in order, to the next hole of your round. On courses where holes overlap it no longer jumps ahead, say from 8 to 13. You can still switch holes yourself.'],
+    fixed:['In the practice round, the club labels on the swing arcs stay inside the highlight and clear of the tip.','On Measure any spot and Your real putt the screen no longer dims, and dragging the yellow ring moves it instead of the map.','The walking dot in the practice round moves smoothly instead of in small jumps.','Recenter glides back after you pan the map, not only after you zoom.','The hazard chips’ shadows no longer stop in a hard band.']},
   {v:'v1.37.3',date:'2026-12-16',tut:true,
     changed:['The practice round no longer mentions Save for offline when you pick a course. Save for later on the next screen covers it.']},
   {v:'v1.37.2',date:'2026-12-16',tut:true,
@@ -2924,7 +3035,7 @@ function checkWhatsNew(){
   if(TUT)return;
   const mine=document.documentElement.dataset.version,seen=S.settings.seenVer;
   if(seen===mine)return;
-  if(!seen&&!S.rounds.length&&!Object.keys(S.courses).length){S.settings.seenVer=mine;save();if(!S.cur&&!document.querySelector('.sheet'))tutOffer();return}
+  if(!seen&&!S.rounds.length&&!Object.keys(S.courses).length){S.settings.seenVer=mine;save();if(!S.cur&&!document.querySelector('.sheet'))distSetup(tutOffer);return}
   if(S.cur||document.querySelector('.sheet'))return;
   const list=RELEASES.filter(r=>verCmp(r.v,mine)<=0&&(seen?verCmp(r.v,seen)>0:r.v===mine)).slice(0,4);
   S.settings.seenVer=mine;save();
@@ -2965,7 +3076,7 @@ const tutOpen=()=>!!$('.sheet:not(.m-gone)');
 const tutClubs=()=>$('.sheet:not(.m-gone) .clubs')||$('#mark');
 const tutSheets=()=>document.querySelectorAll('.sheet').forEach(s=>s.remove());
 /* one box around several elements (the arcs and their labels, the measure ring and its numbers) */
-function tutU(list){const rs=list.filter(Boolean).map(e=>e.getBoundingClientRect()).filter(r=>r.width||r.height);if(!rs.length)return null;
+function tutU(list){const rs=list.filter(Boolean).map(e=>{const r=e.getBoundingClientRect();return!(r.width||r.height)&&e.firstElementChild?e.firstElementChild.getBoundingClientRect():r}).filter(r=>r.width||r.height);if(!rs.length)return null;
   const l=Math.min(...rs.map(r=>r.left)),t=Math.min(...rs.map(r=>r.top)),r=Math.max(...rs.map(r=>r.right)),b=Math.max(...rs.map(r=>r.bottom));
   return{getBoundingClientRect:()=>({left:l,top:t,right:r,bottom:b,width:r-l,height:b-t})}}
 const tutLayers=g=>g?g.getLayers().map(x=>x._path||x._icon):[];
@@ -2980,17 +3091,23 @@ function tutWalk(n,xy,ms=6000){
   const from=playerPos(),to=tutLL(...xy);preview=true;previewWhy='tut';
   if(!from||RM()){TUT.walking=false;return tutMove(n,xy)}
   const t0=Date.now();TUT.walking=true;
+  // the dot moves every frame; the full redraw (yardages, arcs, chips) runs about ten times a second
   TUT.walk=setInterval(()=>{
     if(!TUT||!map||cur()?.hole!==n-1){clearInterval(TUT?.walk);if(TUT)TUT.walking=false;return}
-    const k=Math.min(1,(Date.now()-t0)/ms),e=k<.5?2*k*k:1-(-2*k+2)**2/2;
+    const now=Date.now(),k=Math.min(1,(now-t0)/ms),e=k<.5?2*k*k:1-(-2*k+2)**2/2;
     previewPos=[from[0]+(to[0]-from[0])*e,from[1]+(to[1]-from[1])*e];
-    if(L_.drag)L_.drag.setLatLng(previewPos);update();
-    if(k<1&&Date.now()-(TUT.fitT||0)>600){TUT.fitT=Date.now();fitHole('lin')}  // the map glides after you down the hole, as it does on GPS
-    if(k>=1){clearInterval(TUT.walk);TUT.walking=false;TUT.fitT=0;fitHole(true);update()}},50);
+    if(L_.drag)L_.drag.setLatLng(previewPos);
+    if(now-(TUT.upT||0)>=100){TUT.upT=now;update()}else{L_.me?.setLatLng(previewPos);if(L_.line&&!target){const g=greenOf(n-1);if(g.center)L_.line.setLatLngs([previewPos,g.center])}}
+    if(k<1&&now-(TUT.fitT||0)>400){TUT.fitT=now;fitHole('lin')}  // the camera follows you down the hole, as it does on GPS
+    if(k>=1){clearInterval(TUT.walk);TUT.walking=false;TUT.fitT=0;TUT.upT=0;update();fitHole(true)}},16);
 }
 /* the camera: frame just what a step is about (the arcs, a hazard, the putt), inside the clear area */
 const tutPts=g=>g?g.getLayers().flatMap(l=>l.getLatLngs?l.getLatLngs().flat(3):l.getLatLng?[l.getLatLng()]:[]):[];
-function tutCam(pts,pad=.12,maxZ=19){pts=(pts||[]).filter(Boolean);if(!map||pts.length<2)return;fitPts(pts,pad,maxZ,fitPad(),true)}
+function tutCam(pts,pad=.12,maxZ=19){pts=(pts||[]).filter(Boolean);if(!map||pts.length<2)return;const o=fitPad();
+  // the tip sits at the bottom on these steps: frame the map above it, so it never covers what we're showing
+  const wr=map.getContainer().parentElement.getBoundingClientRect(),tt=TUT?.tip?.getBoundingClientRect().top;
+  if(tt>wr.top&&tt<wr.bottom){const top=o.paddingTopLeft[1];o.paddingBottomRight=[14,Math.max(o.paddingBottomRight[1],Math.min(wr.bottom-tt+12,wr.height-top-160))]}
+  fitPts(pts,pad,maxZ,o,true)}
 const camArcs=()=>[playerPos(),...tutPts(L_.arcs)];
 /* where each step expects you to be; a tap that leaves it shows a way back (v1.37.1: tapping the
    score opened the card and the tour sat stuck over it) */
@@ -3019,27 +3136,26 @@ const TUT_STEPS=[
   {sec:T2,...onHole(1),ov:true,title:'The round screen',body:'This is where you’ll spend your round: the hole on a map with you on it. How far you have sits at the top, your score and the shot buttons at the bottom, and it all updates as you walk. Here’s each part.',next:'Next'},
   {sec:T2,...onHole(1),t:'.hbar',title:'The top bar',body:'Hole 1 is a par 4, and this is its length. When you walk onto the next tee, Carry moves to that hole by itself, so you rarely need the arrows.',next:'Next'},
   {sec:T2,...onHole(1),t:'#yd',title:'Your yardages',body:'The front, middle and back of the green from where you stand, with the club for the middle underneath. The grey dot is you. On a real course it follows your GPS.',next:'Next'},
-  {sec:T2,...onHole(1),cam:()=>[camArcs(),.1,18],t:tutArcs,title:'Swing arcs',body:'Each arc shows how far a club carries from where you stand. The solid one is the club Carry suggests, and the dashed ones are a club more and a club less. They use your bag’s distances, then your real averages once you’ve marked some shots.',next:'Next'},
-  {sec:T2,...onHole(1),cam:()=>[(courseOf(cur())?.holes[0]?.haz||[]).slice(0,2).flatMap(z=>z.p),.15,18],t:'#haz',title:'Hazards',body:'Each hazard ahead, which side it’s on, and two numbers: the yards to reach it and the yards to carry it. The map has moved in on the water and the fairway bunker they’re about.',next:'Next'},
-  {sec:T2,...onHole(1),enter:()=>{target=tutLL(-6,165);update()},leave:()=>{target=null;if(map&&cur())update()},cam:()=>{const P=playerPos(),t=target,g=greenOf(0).center;return[[midpt(P,t),t,midpt(t,g)],.35,18]},t:tutMeasure,title:'Measure any spot',body:'Press and hold anywhere on the map to see how far it is, and how far is left from there to the green. Here it’s a lay-up short of the water.',next:'Next'},
+  {sec:T2,...onHole(1),cam:()=>[camArcs(),.2,18],t:tutArcs,title:'Swing arcs',body:'Each arc shows how far a club carries from where you stand. The solid one is the club Carry suggests, and the dashed ones are a club more and a club less. They use your bag’s distances, then your real averages once you’ve marked some shots.',next:'Next'},
+  {sec:T2,...onHole(1),cam:()=>[(courseOf(cur())?.holes[0]?.haz||[]).slice(0,2).flatMap(z=>z.p),.15,18],t:()=>tutU([...document.querySelectorAll('#haz .chip')]),title:'Hazards',body:'Each hazard ahead, which side it’s on, and two numbers: the yards to reach it and the yards to carry it. The map has moved in on the water and the fairway bunker they’re about.',next:'Next'},
+  {sec:T2,...onHole(1),enter:()=>{target=tutLL(-6,165);update()},leave:()=>{target=null;if(map&&cur())update()},cam:()=>{const P=playerPos(),t=target,g=greenOf(0).center;return[[midpt(P,t),t,midpt(t,g)],.35,18]},t:tutMeasure,free:true,title:'Measure any spot',body:'Press and hold anywhere on the map to see how far it is, and how far is left from there to the green. Here it’s a lay-up short of the water. Drag the yellow ring to try another spot.',next:'Next'},
   {sec:T2,...onHole(1),t:'#menu',title:'Round menu',body:'The whole-course map, the scorecard, your stats, your bag and Finish round are all in here.',next:'Next'},
   {sec:T2,...onHole(1),t:'.ctrl',title:'Score, putts and penalties',body:'Your score adds itself up from the shots you mark. Pen adds a penalty stroke, and Undo takes back the last thing you added.',next:'Next'},
   /* playing hole 1 */
-  {sec:T3,...onHole(1),t:tutClubs,title:'Mark your tee shot',body:()=>tutOpen()?'Pick the club you hit. Carry uses it to learn how far you hit each club.':'Before you hit, tap Mark shot where you’re standing. Pressing and holding it adds a stroke without a club.',done:()=>tutHole(1)?.shots.length>=1&&!tutOpen()},
+  {sec:T3,...onHole(1),t:tutClubs,title:'Mark your tee shot',body:()=>tutOpen()?'Carry saved this spot the moment you tapped Mark shot. Now hit, then pick the club you used. Carry uses it to learn how far you hit each club.':'Tap Mark shot where you’re standing, before you swing. Pressing and holding it adds a stroke without a club.',done:()=>tutHole(1)?.shots.length>=1&&!tutOpen()},
   {sec:T3,...onHole(1),enter:()=>tutWalk(1,TUT_SPOT.drive,7000),t:'#yd',clear:true,at:'bottom',wait:true,next:'Next',title:'Walk to your ball',body:()=>TUT.walking?'The grey dot is you, walking down the fairway. Watch the yardages count down and the swing arcs move with you. The map follows along too.':'This is the heart of Carry. On the course you just walk, and everything on screen updates for where you’re standing.'},
   {sec:T3,...onHole(1),t:'#ls',title:'How far you hit it',body:'Carry measures from where you marked your tee shot to where you are now. That’s your drive, saved with the club you picked.',next:'Next'},
   {sec:T3,...onHole(1),cam:()=>[camArcs(),.1,19],t:tutArcs,title:'Arcs from the fairway',body:'Now the solid arc is the club that gets you to the middle of the green, with a club more and a club less either side.',next:'Next'},
-  {sec:T3,...onHole(1),t:tutClubs,title:'Mark your approach',body:()=>tutOpen()?'Pick the club for your approach.':'Tap Mark shot before you hit your approach.',done:()=>tutHole(1)?.shots.length>=2&&!tutOpen()},
+  {sec:T3,...onHole(1),t:tutClubs,title:'Mark your approach',body:()=>tutOpen()?'Spot saved. After you swing, pick the club you used.':'Same again: tap Mark shot at your ball, then swing.',done:()=>tutHole(1)?.shots.length>=2&&!tutOpen()},
   {sec:T3,...onHole(1),t:'#fw',title:'Fairway hit',body:'Carry saw that you marked your second shot in the fairway, so it counted your drive as a fairway hit. Tap it to change it if it’s wrong.',next:'Next'},
-  {sec:T3,...onHole(1),enter:()=>tutWalk(1,TUT_SPOT.green1,5000),t:'#yd',clear:true,at:'bottom',wait:true,next:'Next',title:'Walk to the green',body:()=>TUT.walking?'Your approach found the green, off to the right. Watch what happens as you walk onto it.':'You stepped onto the green, so Carry switched to putting by itself: the map zoomed in on the green and the swing arcs went away. Here’s how the green works.'},
-  {sec:T3,...onHole(1),t:'#yd',title:'Feet to the middle',body:'On the green everything is in feet. This number is how far you are from the middle of the green, the red dot on the map. The hole itself is usually somewhere else.',next:'Next'},
-  {sec:T3,...onHole(1),enter:()=>{target=tutLL(...TUT_SPOT.cut1);update()},leave:()=>{target=null;if(map&&cur())update()},cam:()=>[[playerPos(),target],.6,20],t:tutMeasure,title:'Your real putt',body:'Today the hole is cut at the back left. Press and hold where the flag is, and Carry shows your exact putt in feet, like this.',next:'Next'},
+  {sec:T3,...onHole(1),enter:()=>tutWalk(1,TUT_SPOT.green1,5000),t:'#yd',clear:true,at:'bottom',wait:true,next:'Next',title:'Walk to the green',body:()=>TUT.walking?'Your approach found the green, off to the right. Watch what happens as you walk onto it.':'You stepped onto the green, so Carry switched to putting by itself: the map zoomed in on the green, and the swing arcs and yardages went away. Here’s how the green works.'},
+  {sec:T3,...onHole(1),enter:()=>{target=tutLL(...TUT_SPOT.cut1);update()},leave:()=>{target=null;if(map&&cur())update()},cam:()=>[[playerPos(),target],.6,20],t:tutMeasure,free:true,title:'Your real putt',body:'Today the hole is cut at the back left. If you ever want a putt’s length, press and hold where the flag is and Carry shows it in feet, like this. Drag the yellow ring to try it.',next:'Next'},
   {sec:T3,...onHole(1),t:'#pvx',title:'See the whole hole',body:'Putting view keeps the green big. Tap Show whole hole to zoom back out.',done:()=>PV.off},
   {sec:T3,...onHole(1),t:'#pvx',title:'Back to the green',body:'Now tap Putting view to zoom back in on the green.',done:()=>PV.on&&!PV.off},
-  {sec:T3,...onHole(1),t:'#mark',title:'Mark each putt',body:'On the green, Mark shot becomes Mark putt. Tap it when you hit a putt that doesn’t drop. Carry counts it and keeps where your first putt started, so your stats know how close your approach finished.',done:()=>tutHole(1)?.putts>=1},
-  {sec:T3,...onHole(1),enter:()=>tutWalk(1,TUT_SPOT.tap1,2500),t:'#yd',clear:true,at:'bottom',wait:true,next:'Next',title:'Walk up to it',body:()=>TUT.walking?'Your first putt stopped just short. Walk up to your ball.':'A tap-in left. The number up top is still to the middle of the green, so the hole can be closer than it says.'},
+  {sec:T3,...onHole(1),t:'#mark',title:'Mark each putt',body:'On the green, Mark shot becomes Mark putt. Tap it after each putt you hit that doesn’t drop. Carry counts it and keeps where your first putt started, so your stats know how close your approach finished.',done:()=>tutHole(1)?.putts>=1},
+  {sec:T3,...onHole(1),enter:()=>tutWalk(1,TUT_SPOT.tap1,2500),t:'#yd',clear:true,at:'bottom',wait:true,next:'Next',title:'Walk up to it',body:()=>TUT.walking?'Your first putt stopped just short. Walk up to your ball.':'A tap-in left, and you’re standing right by the hole.'},
   {sec:T3,...onHole(1),t:()=>$('#pt')?.parentElement,title:'Fixing the count',body:'Forgot to mark a putt, or marked one too many? The − and + change your putts at any time.',next:'Next'},
-  {sec:T3,...onHole(1),t:'#fin',title:'Holed it',body:'When the ball drops, tap Mark hole. It counts that last putt, keeps where the hole was cut, and takes you to the next tee.',done:()=>cur()?.hole===1},
+  {sec:T3,...onHole(1),t:'#fin',title:'Holed it',body:'Putts are always marked after you hit them. Mark hole is the last one: tap it while you’re standing at the hole, so Carry knows where the hole was actually cut. It counts that final putt and takes you to the next tee.',done:()=>cur()?.hole===1},
   /* hole 2 */
   {sec:T3,...onHole(2),enter:()=>tutWalk(2,[50,365],3500),t:'#yd',clear:true,at:'bottom',wait:true,next:'Next',title:'On to hole 2',body:()=>TUT.walking?'Carry moved to hole 2 for you. Here’s the walk to the next tee.':'On the tee, the yardages are to the new green and the arcs are back for your tee shot.'},
   {sec:T3,on:()=>tab==='card'||tab==='play'&&cur()?.hole===1,fix:onHole(2).fix,t:'#topar',title:'Your score',body:'Your score against par so far. Tap it to open the scorecard.',done:()=>tab==='card'},
@@ -3049,9 +3165,9 @@ const TUT_STEPS=[
   {sec:T3,...onHole(2),t:'#mmap',title:'Open the map',body:'Tap Map.',done:()=>!!$('.cmapv')},
   {sec:T3,...onHole(2),ov:true,at:'bottom',title:'The whole course',body:'Every hole, numbered, with the one you’re playing standing out. It helps you find the next tee or see where a hole goes, and tapping a number takes you to that hole.',next:'Next'},
   {sec:T3,...onHole(2),t:'#cmback',title:'Back to your hole',body:'Tap the arrow at the top left to go back to the hole you’re playing.',done:()=>!$('.cmapv')},
-  {sec:T3,...onHole(2),cam:()=>[camArcs(),.1,19],t:tutClubs,title:'Hole 2 is a par 3',body:()=>tutOpen()?'Pick the club you hit.':'From this tee the solid arc is the club that reaches the green. Tap Mark shot.',done:()=>tutHole(2)?.shots.length>=1&&!tutOpen()},
-  {sec:T3,...onHole(2),enter:()=>tutWalk(2,TUT_SPOT.green2,6000),t:'#yd',clear:true,at:'bottom',wait:true,next:'Next',title:'Onto the green',body:()=>TUT.walking?'Your tee shot finished on the green. Follow the dot as it walks there.':'On the green again, off to the left this time, so Carry is back in putting view with distances in feet.'},
-  {sec:T3,on:()=>tab==='card'||tab==='play'&&cur()?.hole===1,fix:onHole(2).fix,t:'#fin',title:'Finish the hole',body:'Tap Mark hole when the putt drops. After the last hole Carry opens the scorecard.',done:()=>tab==='card'},
+  {sec:T3,...onHole(2),cam:()=>[camArcs(),.1,19],t:tutClubs,title:'Hole 2 is a par 3',body:()=>tutOpen()?'Spot saved. Hit, then pick the club you used.':'From this tee the solid arc is the club that reaches the green. Tap Mark shot, then swing.',done:()=>tutHole(2)?.shots.length>=1&&!tutOpen()},
+  {sec:T3,...onHole(2),enter:()=>tutWalk(2,TUT_SPOT.green2,6000),t:'#yd',clear:true,at:'bottom',wait:true,next:'Next',title:'Onto the green',body:()=>TUT.walking?'Your tee shot finished on the green. Follow the dot as it walks there.':'On the green again, off to the left this time, so Carry is back in putting view.'},
+  {sec:T3,on:()=>tab==='card'||tab==='play'&&cur()?.hole===1,fix:onHole(2).fix,t:'#fin',title:'Finish the hole',body:'When the putt drops, tap Mark hole while you’re at the hole. After the last hole Carry opens the scorecard.',done:()=>tab==='card'},
   /* after the round */
   {sec:T4,on:()=>tab==='card'||tab==='stats',fix:onCard.fix,t:'#fin',title:'Finish the round',body:'That’s the round. Tap Finish round to save it to your stats.',done:()=>tab==='stats'},
   {sec:T4,on:()=>tab==='stats'||tab==='play',fix:onTab('stats').fix,t:'#tabs [data-tab=play]',title:'The tab bar',body:'With the round finished, the tab bar is back. It’s how you get around Carry, and you’ll try each tab now. Tap Play.',done:()=>tab==='play'},
@@ -3118,18 +3234,19 @@ function tutDraw(){
     const nx=tip.querySelector('#tut-next'),sk=tip.querySelector('#tut-skip'),bk=tip.querySelector('#tut-back');
     if(nx)nx.onclick=lost?()=>{st.fix();TUT&&tutDraw()}:tutNext;if(sk)sk.onclick=()=>tutEnd();if(bk)bk.onclick=tutBack;
   }
-  dim.classList.toggle('clear',!lost&&!!(st.clear||st.ov));
+  const free=!lost&&!!st.free,atB=!lost&&(st.at==='bottom'||!!st.cam);
+  dim.classList.toggle('clear',!lost&&!!(st.clear||st.ov||st.free));dim.classList.toggle('free',free);
   // a step you only read (it has Next): the highlighted part is for looking, not tapping
-  ring.style.pointerEvents=st.done?'none':'auto';
+  ring.style.pointerEvents=st.done||free?'none':'auto';
   const W=innerWidth,H=innerHeight,w=Math.min(360,W-24);
   tip.style.width=w+'px';
   const th=tip.offsetHeight||150;
-  if(!R){dim.style.clipPath='';ring.style.opacity='0';tip.style.left=(W-w)/2+'px';tip.style.top=(st.at==='bottom'&&!lost?H-th-24:Math.max(12,(H-th)/2))+'px';return}
+  if(!R){dim.style.clipPath='';ring.style.opacity='0';tip.style.left=(W-w)/2+'px';tip.style.top=(atB?H-th-24:Math.max(12,(H-th)/2))+'px';return}
   const p=6,l=Math.max(0,R.left-p),t=Math.max(0,R.top-p),r=Math.min(W,R.right+p),b=Math.min(H,R.bottom+p);
   dim.style.clipPath=`polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,${l}px ${t}px,${r}px ${t}px,${r}px ${b}px,${l}px ${b}px,${l}px ${t}px)`;
   Object.assign(ring.style,{opacity:'1',left:l+'px',top:t+'px',width:(r-l)+'px',height:(b-t)+'px'});
   const below=b+12+th<=H-12;
-  tip.style.top=(st.at==='bottom'?H-th-24:below?b+12:Math.max(12,t-12-th))+'px';
+  tip.style.top=(atB?H-th-24:below?b+12:Math.max(12,t-12-th))+'px';
   tip.style.left=Math.min(W-12-w,Math.max(12,(l+r)/2-w/2))+'px';
 }
 function tutEnd(done){
@@ -3144,6 +3261,25 @@ function tutEnd(done){
 }
 document.addEventListener('keydown',e=>{if(TUT&&e.key==='Escape')tutEnd()});
 /* a brand-new phone is offered the practice round once, the first time Carry opens */
+/* Starting distances (v1.37.4): one number most golfers know, the 7 iron, sets the rest of the
+   bag from the usual gaps (the default bag scaled). Not sure? Three rough presets. Marked shots
+   take over club by club after TRACK_MIN of them, as before. */
+function setFrom7(y){const i7=S.bag.find(b=>b.n==='7i'),base=i7&&i7.d>0?i7.d:135,f=y/base;
+  S.bag.forEach(b=>{if(clubKind(b.n)!=='putter'&&b.d>0)b.d=Math.max(20,Math.min(400,Math.round(b.d*f)))});
+  if(i7)i7.d=y;S.settings.distSet=true;save()}
+function distSetup(then){
+  sheet(`<div id="ds-a"><h3>How far do you hit a 7 iron?</h3><p class="small muted" style="margin:-4px 0 12px;line-height:1.5">Carry sets your other clubs from it, then switches each club to your real distance once you’ve marked a few shots with it.</p>
+    <div class="field"><label for="ds7">7 iron carry, in yards</label><input id="ds7" type="number" inputmode="numeric" min="50" max="250" placeholder="e.g. 140" enterkeyhint="done"></div>
+    <div class="tut-offer"><button class="btn pri" id="ds-ok">Use this</button><button class="btn ghost" id="ds-unsure">I’m not sure</button></div></div>
+    <div id="ds-b" hidden><h3>Which sounds most like you?</h3><p class="small muted" style="margin:-4px 0 12px;line-height:1.5">A rough start is fine. Your marked shots correct it as you play.</p>
+    <div class="tut-offer"><button class="btn ghost" data-ds="110">Newer golfer · 7 iron about 110</button><button class="btn ghost" data-ds="135">Average · 7 iron about 135</button><button class="btn ghost" data-ds="160">Long hitter · 7 iron about 160</button></div></div>`,el=>{
+    const close=el.remove;el.remove=()=>{close();if(then){const f=then;then=null;setTimeout(f,350)}};
+    const done=y=>{setFrom7(y);toast('Distances set from a '+y+' yard 7 iron');el.remove();if(tab==='bag')renderBag()};
+    el.querySelector('#ds-ok').onclick=()=>{const y=Math.round(+el.querySelector('#ds7').value);if(!(y>=50&&y<=250)){toast('Enter a 7 iron distance between 50 and 250 yards');return}done(y)};
+    el.querySelector('#ds7').onkeydown=e=>{if(e.key==='Enter')el.querySelector('#ds-ok').click()};
+    el.querySelector('#ds-unsure').onclick=()=>{el.querySelector('#ds-a').hidden=true;el.querySelector('#ds-b').hidden=false};
+    el.querySelectorAll('[data-ds]').forEach(b=>b.onclick=()=>done(+b.dataset.ds))});
+}
 function tutOffer(){
   sheet(`<h3>New to Carry?</h3><p style="margin:0 0 6px;line-height:1.5">Play two practice holes and see how a round works, from setting up the course to the last putt. No GPS needed, and nothing is saved. You can always find it again in Settings › Practice round.</p>
     <div class="spin tut-offer"><button class="btn pri" id="tut-go">Show me</button><button class="btn ghost" id="tut-no">Not now</button></div>`,el=>{
@@ -3172,7 +3308,7 @@ go('play');
 setTimeout(checkWhatsNew,700);
 setTimeout(runQueue,1500);
 window.__yb={ // hooks for automated tests only; nothing in the app calls these
-  get S(){return S},get map(){return map},get tut(){return TUT},tutBack,get tab(){return tab},go,tutStart,tutEnd,tutNext,ROT,turn,courseOf,cur,screenPt,playerPos,greenOf,buildCourse,fmb,frontCarry,handicap,clubAverages,setPreview(p){preview=true;previewPos=p;update()},holeAt,autoHole,PV,AH,setLive(p,a){me=p;acc=a??5;preview=false;previewWhy=null;forceLive=true;onGPS()}};
+  get S(){return S},get map(){return map},get target(){return target},get tut(){return TUT},tutBack,get tab(){return tab},go,tutStart,tutEnd,tutNext,ROT,turn,courseOf,cur,screenPt,playerPos,greenOf,buildCourse,fmb,frontCarry,handicap,clubAverages,setPreview(p){preview=true;previewPos=p;update()},holeAt,autoHole,PV,AH,setLive(p,a){me=p;acc=a??5;preview=false;previewWhy=null;forceLive=true;onGPS()}};
 }
 </script>
 </body>
