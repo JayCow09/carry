@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.37.6">
+<html lang="en" data-version="v1.37.7">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -2276,12 +2276,24 @@ function drawShots(){
 }
 // clubs in the bag, shortest first, each at its average from marked shots (3+) or its Bag distance
 /* The driver is a tee club: once the hole's first stroke is in, it's left out of the
-   suggestion and the arcs (fairway woods and hybrids stay in). */
+   suggestion and the arcs. Fairway woods need a clean lie, so after the first stroke they're only
+   suggested from a fairway or a tee box; from the rough, a bunker or off the hole Carry picks a
+   hybrid, iron or wedge (v1.37.7, Jason's ask). */
 function offTee(){const r=cur(),rh=r&&r.holes.find(h=>h.n===r.hole+1);return!!rh&&(rh.shots.length+rh.putts>0)}
+/* Is P on short grass? Inside a mapped fairway or tee box (not in a hole cut out of it). A course
+   with no fairways mapped falls back to within 14 m (about 15 yd) of the hole's centre line. */
+function cleanLie(P){
+  const r=cur(),c=courseOf(r),h=c?.holes?.[r.hole];if(!P||!c)return true;
+  const inA=a=>(a||[]).some(([o,...holes])=>inPoly(P,o)&&!holes.some(q=>inPoly(P,q)));
+  const fw=c.art?.fw||[];
+  if(inA(fw)||inA(c.art?.tee))return true;
+  if(!fw.length)return!!h?.line&&distToLine(P,h.line)<14;
+  return false;
+}
 function bagByDist(){
-  const avgs=clubAverages(),noDr=offTee();
+  const avgs=clubAverages(),noDr=offTee(),noW=noDr&&!cleanLie(playerPos());
   const all=S.bag.filter(b=>b.on&&clubYd(b,avgs)>0).map(b=>({n:b.n,d:clubYd(b,avgs)})).sort((a,b)=>a.d-b.d);
-  const out=noDr?all.filter(b=>clubKind(b.n)!=='driver'):all;
+  const out=noDr?all.filter(b=>{const k=clubKind(b.n);return k!=='driver'&&!(noW&&k==='wood')}):all;
   return out.length?out:all;
 }
 function recClub(dist){
@@ -3003,7 +3015,9 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
-  {v:'v1.37.6',date:'2026-12-16',
+  {v:'v1.37.7',date:'2026-12-16',
+ changed:['Fairway woods are only suggested off the tee or from the fairway. From the rough, a bunker or off the hole, Carry suggests the hybrid, iron or wedge that fits the distance. On a course with no fairways on the map, within about 15 yards of the middle of the hole counts as the fairway.']},
+{v:'v1.37.6',date:'2026-12-16',
     changed:['While the map glides in or out, lines, arcs and dots keep their size the whole way instead of stretching and snapping back at the end.','Course search has a clear button inside the box.','A course’s page has more room under Add tees, and Play and Save for later are the same size.'],
     fixed:['Practice round, hole 2: the camera frames the hole properly, and the tip moves to the top so Mark shot stays in view.','In preview, the hole notice that shows when you move to the next hole is a small banner again, not a big dark panel.']},
   {v:'v1.37.5',date:'2026-12-16',
