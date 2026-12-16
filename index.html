@@ -599,6 +599,11 @@ nav.tabs button[aria-current=true] .ti-f{display:block}
 .csheet .cs-stats{margin:0 0 14px;line-height:1.45}
 .csheet .row .btn{flex:1}
 .loc-act{margin-top:10px;width:100%}
+.stor{margin:14px 0 12px;padding:14px;border-radius:16px;background:var(--panel)}.stor p{margin:8px 0 0}
+.stor-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.stor-h span{font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+.stor-bar{display:flex;height:12px;margin:10px 0 8px;border-radius:6px;overflow:hidden;background:color-mix(in srgb,var(--mute) 22%,transparent)}
+.stor-bar i,.stor-k i{display:block}.stor .sr{background:#2f8f55}.stor .sc{background:#4a7fd6}.stor .so{background:#c9922e}
+.stor-k{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--mute)}.stor-k span{display:inline-flex;align-items:center;gap:6px}.stor-k i{width:10px;height:10px;border-radius:5px}
 .locbox{padding:16px;border-radius:16px;background:var(--panel);line-height:1.45}.locbox p{margin:6px 0 0}.locbox ol{margin:10px 0 0;padding-left:20px;display:grid;gap:6px}
 .tdot{display:inline-block;vertical-align:-2px;margin-right:6px}.tees button .tdot{margin-right:0}
 .teetab tbody th{font-size:15px;color:var(--ink);font-weight:650;white-space:nowrap;padding-right:8px}
@@ -2604,6 +2609,7 @@ function renderSettings(){
       <button class="btn ghost" id="wnb" style="width:100%;margin-top:8px">What’s new</button></div>
     <div class="sec"><h2>Your data</h2>
       <p class="small muted">Everything is stored on this phone only. Export now and then as a backup, or to move to a new phone.</p>
+      <div class="stor" id="stor" aria-live="polite"></div>
       <div class="row"><button class="btn" id="exp" style="flex:1">Copy backup</button><button class="btn" id="dlb" style="flex:1">Download backup</button></div>
       <textarea id="imp" placeholder="Paste a backup here to restore it" style="margin-top:10px"></textarea>
       <button class="btn ghost" id="doimp" style="width:100%;margin-top:8px">Restore from pasted backup</button></div>
@@ -2618,6 +2624,7 @@ function renderSettings(){
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
   $('#refc').onclick=refreshSaved;
+  fillStorage();
   $('#keepc').onchange=e=>{S.settings.keepCourses=e.target.checked;save();refreshLaterViews()};
   document.querySelectorAll('[data-course]').forEach(b=>b.onclick=()=>courseSheet(b.dataset.course));
   const sl=$('.scl');if(sl)swipeTiles(sl,t=>deleteSaved(t.dataset.id,t));
@@ -2634,13 +2641,33 @@ function renderSettings(){
 }
 
 
+/* Storage on this phone (v1.35.0, #75). GitHub Pages only serves the app's files; your rounds,
+   courses and bag live in this browser's local storage, which Safari and Chrome cap at about 5 MB
+   per site. That cap is the one that matters, so the bar shows it, split into rounds, courses and
+   the rest. Offline maps and app files sit in a separate, much larger cache (navigator.storage). */
+const fmtBytes=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(n<10240?1:0)+' KB':(n/1048576).toFixed(1)+' MB';
+async function fillStorage(){
+  const el=$('#stor');if(!el)return;
+  const sz=v=>new Blob([JSON.stringify(v)??'']).size,LIM=5*1048576;
+  const all=new Blob([localStorage.getItem(KEY)||'']).size,rd=sz(S.rounds),cs=sz(S.courses),ot=Math.max(0,all-rd-cs);
+  const pc=v=>Math.max(v?0.6:0,v/LIM*100).toFixed(2)+'%';
+  const nC=Object.keys(S.courses).length,nR=S.rounds.length;
+  let est=null;try{est=await navigator.storage?.estimate?.()}catch(e){}
+  if(!$('#stor'))return;
+  el.innerHTML=`<div class="stor-h"><b>Your data</b><span>${fmtBytes(all)} of about 5 MB</span></div>
+    <div class="stor-bar" role="img" aria-label="${Math.round(all/LIM*100)} percent of the space for your data is used"><i class="sr" style="width:${pc(rd)}"></i><i class="sc" style="width:${pc(cs)}"></i><i class="so" style="width:${pc(ot)}"></i></div>
+    <div class="stor-k small"><span><i class="sr"></i>Rounds ${fmtBytes(rd)} · ${nR}</span><span><i class="sc"></i>Courses ${fmtBytes(cs)} · ${nC}</span><span><i class="so"></i>Bag and settings ${fmtBytes(ot)}</span></div>
+    ${est&&est.usage!=null?`<p class="small muted">Offline maps and app files: ${fmtBytes(Math.max(0,est.usage-all))}${est.quota?`, with room for about ${fmtBytes(est.quota)}`:''}.</p>`:''}
+    <p class="small muted">Nothing is stored on GitHub Pages: it only sends the app to your phone.${all>LIM*.8?' You’re close to the limit, so download a backup and delete courses you no longer play.':''}</p>`;
+}
+
 /* ================= What's new =================
    RELEASES is the release-notes log, newest first. Each weekly release adds one entry at the TOP:
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
   {v:'v1.35.0',date:'2026-12-16',
-    added:['Save for later holds as many courses as you like. With two or more, the Play screen opens a list to pick from.','Rating and slope for each set of tees. Pick your tees on setup and they’re remembered for next time.','A Courses list in Settings: every course on your phone, with its tees, your scores there, and Play, Save for later and Delete.','A setting to keep courses after a round, or remove them when you finish (unless they’re saved for later).'],
+    added:['Save for later holds as many courses as you like. With two or more, the Play screen opens a list to pick from.','Rating and slope for each set of tees. Pick your tees on setup and they’re remembered for next time.','A Courses list in Settings: every course on your phone, with its tees, your scores there, and Play, Save for later and Delete.','A setting to keep courses after a round, or remove them when you finish (unless they’re saved for later).','A storage bar in Settings › Your data: how much of the space on your phone your rounds and courses use.'],
     fixed:['Finding courses near you now asks for your location when you tap Use my location, and says how to turn it on for your iPad, iPhone or Mac if it’s blocked.','When the precise location is slow, Carry tries again with a rough one instead of saying location is off.'],
     changed:['Courses are no longer listed on the Stats page. Choose a course now shows only your Saved for later list.','Rounds on Stats show which tees you played.']},
   {v:'v1.34.0',date:'2026-12-16',
