@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.33.0">
+<html lang="en" data-version="v1.34.0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -43,6 +43,20 @@ input,select{font-size:16px;padding:10px 12px;border:1px solid var(--line);borde
 .hide{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 :root.calm *,:root.calm *::before,:root.calm *::after{animation:none!important;transition:none!important}
+/* What's new (v1.34.0): shown once after an update, and from Settings */
+.wn h3{margin:0 0 2px}
+.wn .wn-ver{margin:0 0 14px;color:var(--mute);font-size:14px}
+.wn .wn-rel+.wn-rel{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.wn .wn-rel>h4{margin:0 0 8px;font-size:14px;font-weight:700;color:var(--mute)}
+.sheet.wn-sheet>div{background:light-dark(#fff,#1c1c1e)}
+:root[data-theme=sun] .sheet.wn-sheet>div{background:#fff}
+.wn .wn-grp{display:flex;gap:12px;align-items:flex-start;margin:0 0 12px}
+.wn .wn-ic{flex:none;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:#fff;background:var(--acc)}
+.wn .wn-ic svg{width:18px;height:18px}
+.wn .wn-grp.fixed .wn-ic{background:#2f6fb0}.wn .wn-grp.changed .wn-ic{background:#b5791d}
+.wn .wn-grp b{display:block;font-size:15px;margin:2px 0 4px}
+.wn ul{margin:0;padding:0 0 0 16px}.wn li{margin:0 0 5px;line-height:1.4;font-size:15px}
+.wn .btn{width:100%;margin-top:8px;background:var(--acc);color:#fff}
 </style>
 </head>
 <body>
@@ -2414,7 +2428,8 @@ function renderSettings(){
     <div class="sec"><h2>Ideas &amp; problems</h2>
       <p class="small muted">Have an idea for Carry? Send it as a feature request. Errors are logged on this phone, and you can send them, with a note, so they can be fixed. Both open a filled-in GitHub issue.</p>
       <button class="btn" id="feat" style="width:100%">Request a feature</button>
-      <button class="btn ghost" id="rep" style="width:100%;margin-top:8px">Report a problem</button></div>
+      <button class="btn ghost" id="rep" style="width:100%;margin-top:8px">Report a problem</button>
+      <button class="btn ghost" id="wnb" style="width:100%;margin-top:8px">What’s new</button></div>
     <div class="sec"><h2>Your data</h2>
       <p class="small muted">Everything is stored on this phone only. Export now and then as a backup, or to move to a new phone.</p>
       <div class="row"><button class="btn" id="exp" style="flex:1">Copy backup</button><button class="btn" id="dlb" style="flex:1">Download backup</button></div>
@@ -2424,11 +2439,12 @@ function renderSettings(){
       <p class="small muted">Get the newest OpenStreetMap data for every course saved on this phone (holes, greens, hazards). Your set greens, rating and slope are kept.</p>
       <button class="btn ghost" id="refc" style="width:100%">Refresh saved courses</button></div>
     <div class="sec"><h2>About</h2><p class="small muted">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p></div>
-    <p class="note">Carry v1.33.0</p>
+    <p class="note">Carry v1.34.0</p>
   </section>`;
   $('#wk').onchange=e=>{S.settings.wake=e.target.checked;save()};
   $('#ah').onchange=e=>{S.settings.autoHole=e.target.checked;save()};
   $('#refc').onclick=refreshSaved;
+  $('#wnb').onclick=()=>whatsNew(RELEASES.slice(0,3),false);
   $('#calm').onchange=e=>{S.settings.calm=e.target.checked;save();applyTheme()};
   document.querySelectorAll('[data-meas]').forEach(b=>b.onclick=()=>{S.settings.measure=b.dataset.meas;save();renderSettings()});
   document.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{S.settings.mapUp=b.dataset.up;save();renderSettings()});
@@ -2438,6 +2454,44 @@ function renderSettings(){
   $('#exp').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S));toast('Backup copied')}catch(e){$('#imp').value=JSON.stringify(S);toast('Copy the text in the box')}};
   $('#dlb').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='carry-backup-'+new Date().toLocaleDateString('en-CA')+'.json';a.click()};
   $('#doimp').onclick=()=>{try{const d=JSON.parse($('#imp').value);if(!d.rounds||!d.bag)throw 0;confirm2('Replace everything on this phone with the backup?',()=>{S=d;save();load();toast('Restored');renderSettings()})}catch(e){toast('That doesn’t look like a Carry backup')}};
+}
+
+
+/* ================= What's new =================
+   RELEASES is the release-notes log, newest first. Each weekly release adds one entry at the TOP:
+   {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
+   v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
+const RELEASES=[
+  {v:'v1.34.0',date:'2026-12-16',
+    added:['A “What’s new” card like this one, shown once after each update. Open it again any time from Settings.'],
+    changed:['Carry now updates in a weekly batch, built from your feature requests and problem reports.']},
+  {v:'v1.33.0',date:'2026-12-15',
+    changed:['One Save for later button on setup. It also saves the satellite map, so the course plays with no signal.','Refresh saved courses moved to Settings.']},
+  {v:'v1.32.1',date:'2026-12-15',changed:['Final putt is now called Mark hole.']},
+  {v:'v1.32.0',date:'2026-12-15',added:['Save for later on setup, and a one-tap quick launch card on the welcome screen.']},
+];
+const verNum=v=>(String(v||'').match(/\d+/g)||[]).slice(0,3).map(Number);
+const verCmp=(a,b)=>{const x=verNum(a),y=verNum(b);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
+const WN_GRP=[['added','Added','<path d="M12 5v14M5 12h14"/>'],['fixed','Fixed','<path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L4 16.8 7.2 20l5.3-5.3a4 4 0 0 0 5.2-5.4l-2.4 2.4-2.6-.6-.6-2.6z"/>'],['changed','Changed','<path d="M4 9h13l-3-3M20 15H7l3 3"/>']];
+function whatsNew(list,auto){
+  if(!list.length)return;
+  const rel=r=>WN_GRP.filter(([k])=>r[k]?.length).map(([k,n,ic])=>`<div class="wn-grp ${k}"><span class="wn-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${ic}</svg></span><div><b>${n}</b><ul>${r[k].map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div></div>`).join('');
+  const one=list.length===1;
+  sheet(`<div class="wn"><p class="eyebrow">${auto?'Just updated':'Release notes'}</p><h3>What’s new</h3>
+    <p class="wn-ver">${one?'Carry '+list[0].v:'Since your last update'}</p>
+    ${list.map(r=>one?rel(r):`<div class="wn-rel"><h4>${r.v}</h4>${rel(r)}</div>`).join('')}
+    <button class="btn" onclick="this.closest('.sheet').remove()">${auto?'Let’s go':'Done'}</button></div>`,el=>el.classList.add('wn-sheet'));
+}
+/* once per update: notes for every release since the one this phone last saw.
+   A brand-new phone (no rounds, no courses) just records the version. Waits until no round is in play. */
+function checkWhatsNew(){
+  const mine=document.documentElement.dataset.version,seen=S.settings.seenVer;
+  if(seen===mine)return;
+  if(!seen&&!S.rounds.length&&!Object.keys(S.courses).length){S.settings.seenVer=mine;save();return}
+  if(S.cur||document.querySelector('.sheet'))return;
+  const list=RELEASES.filter(r=>verCmp(r.v,mine)<=0&&(seen?verCmp(r.v,seen)>0:r.v===mine)).slice(0,4);
+  S.settings.seenVer=mine;save();
+  whatsNew(list,true);
 }
 
 /* ================= boot ================= */
@@ -2457,8 +2511,9 @@ async function checkUpdate(){
   }catch(e){}
 }
 setTimeout(checkUpdate,1500);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){checkUpdate();checkWhatsNew()}});
 go('play');
+setTimeout(checkWhatsNew,700);
 setTimeout(runQueue,1500);
 window.__yb={ // hooks for automated tests only; nothing in the app calls these
   get S(){return S},get map(){return map},ROT,turn,courseOf,cur,screenPt,playerPos,greenOf,buildCourse,fmb,frontCarry,handicap,clubAverages,setPreview(p){preview=true;previewPos=p;update()},holeAt,autoHole,PV,AH,setLive(p,a){me=p;acc=a??5;preview=false;previewWhy=null;forceLive=true;onGPS()}};
