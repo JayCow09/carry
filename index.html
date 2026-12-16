@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.36.4">
+<html lang="en" data-version="v1.37.0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -345,6 +345,17 @@ textarea{width:100%;min-height:120px;font:13px ui-monospace,monospace;padding:10
 .view.play.putt .step:has(#pt){outline:3px solid var(--acc2);background:color-mix(in srgb,var(--acc2) 14%,var(--panel))}
 .view.play.putt .step:has(#pt) button{width:56px;height:56px;font-size:28px}
 .view.play.putt .step:has(#pt) b{font-size:24px}
+.tut-dim{position:fixed;inset:0;z-index:2500;background:rgba(0,0,0,.52);transition:clip-path .28s ease}
+.tut-ring{position:fixed;z-index:2501;border-radius:14px;box-shadow:0 0 0 3px var(--acc),0 0 0 8px rgba(255,255,255,.28);pointer-events:none;opacity:0;transition:left .28s ease,top .28s ease,width .28s ease,height .28s ease,opacity .2s}
+.tut-tip{position:fixed;z-index:2502;background:var(--bg);color:var(--ink);border-radius:18px;padding:14px 16px 12px;box-shadow:0 10px 34px rgba(0,0,0,.35);transition:top .28s ease,left .28s ease}
+.tut-tip h4{margin:0 0 4px;font-size:17px}.tut-tip p{margin:0;line-height:1.45}
+.tut-tip .tut-k{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--acc);margin-bottom:4px}
+.tut-b{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:12px}
+.tut-b .btn{min-height:40px;padding:8px 18px}
+.tut-skip{background:none;border:0;color:var(--mute,#8a8f98);font-weight:600;padding:8px 4px;margin-right:auto}
+.tut-offer{display:grid;gap:8px}.tut-offer .btn{width:100%}
+.wn-foot .btn.wn-alt{background:none;color:var(--acc);margin-top:6px}
+body.tut-calm .tut-dim,body.tut-calm .tut-ring,body.tut-calm .tut-tip{transition:none}
 .toast{position:fixed;left:50%;bottom:calc(80px + var(--safe-b));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:700;z-index:3000;font-size:14px}
 .leaflet-container{font-family:"Public Sans",sans-serif}
 .leaflet-control-attribution{font-size:9px!important}
@@ -719,7 +730,7 @@ function load(){
     if(!S.queue.some(q=>q.id===c.id))S.queue.push({id:c.id,name:c.name,pos:c.pos,bb:c.bb||null,tries:0,next:0,refresh:true});
   }
 }
-function save(){avgCache=null;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Storage full — export your data')}}
+function save(){avgCache=null;if(TUT)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Storage full — export your data')}}
 let avgCache=null;
 /* dark theme in use: Dark chosen, or Auto with the phone in dark mode (Sun is always light) */
 function darkUI(){const t=S?.settings?.theme;return t==='dark'||(t!=='sun'&&matchMedia('(prefers-color-scheme: dark)').matches)}
@@ -1160,7 +1171,7 @@ async function fillWelcomeWx(){
    how it plays on this hole (tee to green): helping, into, or across */
 function bearing(a,b){const f1=a[0]*RAD,f2=b[0]*RAD,dl=(b[1]-a[1])*RAD;return(Math.atan2(Math.sin(dl)*Math.cos(f2),Math.cos(f1)*Math.sin(f2)-Math.sin(f1)*Math.cos(f2)*Math.cos(dl))/RAD+360)%360}
 async function renderWind(){
-  const r=cur(),c=courseOf(r);if(!c||!$('#wind'))return;
+  const r=cur(),c=courseOf(r);if(!c||!$('#wind')||c.demo)return;
   const w=await getWx(c.pos||me);const el=$('#wind');if(!el)return;
   if(!w||w.ws==null){el.classList.add('hide');return}
   const h=c.holes[r.hole],g=greenOf(r.hole),tee=h?.tee;
@@ -1412,7 +1423,7 @@ function preload(c){
 }
 async function runQueue(){
   clearTimeout(qTimer);
-  if(qBusy||!S.queue.length)return;
+  if(qBusy||TUT||!S.queue.length)return;
   const now=Date.now(),job=S.queue.filter(x=>x.next<=now).sort((a,b)=>a.next-b.next)[0];
   if(!job){qTimer=setTimeout(runQueue,Math.max(1000,Math.min(...S.queue.map(x=>x.next))-now));return}
   if(!navigator.onLine){qTimer=setTimeout(runQueue,10000);return}
@@ -1540,6 +1551,7 @@ async function quickCourse(){
 /* holeCount(c): how many holes the course has (OSM holes tag, else highest hole number), null if unknown */
 const holeCount=c=>c?.nHoles||(c?.holes?.length?(c.holes.length>9?18:9):null);
 function holeChoices(c){
+  if(c?.demo)return[['demo',c.holes.length+' holes']];
   return holeCount(c)===9?[['9f','9 holes'],['9x2','18 (play the 9 twice)']]:[['18','18 holes'],['9f','Front 9'],['9b','Back 9']];
 }
 /* Settings > Refresh saved courses (v1.33.0): reload every saved mapped course from OSM, one at a time,
@@ -1565,11 +1577,11 @@ function startRound(c,nh){
 }
 function beginRound(c,nh){
   c.lastHoles=nh;
-  const twice=nh==='9x2',range=nh==='9f'?[0,9]:nh==='9b'?[9,18]:[0,18];
+  const twice=nh==='9x2',range=c.demo?[0,c.holes.length]:nh==='9f'?[0,9]:nh==='9b'?[9,18]:[0,18];
   const r={id:'r'+Date.now(),courseId:c.id,course:c.name,date:new Date().toLocaleDateString('en-CA'),rating:c.rating,slope:c.slope,...(c.tee?{tee:c.tee}:{}),holes:[],hole:range[0],start:range[0],done:false,...(twice?{twice:true}:{})};
   const v=courseOf(r)||c;
   for(let i=range[0];i<range[1];i++){const h=v.holes[i];r.holes.push({n:i+1,par:h?.par||4,hcp:h?.hcp||null,shots:[],putts:0,pen:0,fw:null})}
-  c.last=Date.now();S.rounds.push(r);S.cur=r.id;save();pstep='welcome';preview=false;previewWhy=null;forceLive=false;previewPos=null;M.dir='m-tee';teeAnimUntil=RM()?0:Date.now()+1100;renderPlay();keepAwake();
+  c.last=Date.now();S.rounds.push(r);S.cur=r.id;save();pstep='welcome';preview=!!TUT;previewWhy=TUT?'tut':null;forceLive=false;previewPos=null;M.dir='m-tee';teeAnimUntil=RM()?0:Date.now()+1100;renderPlay();keepAwake();
 }
 /* ===== tees (v1.35.0, #72): each course keeps a rating and slope per set of tees, c.tees =
    {Blue:{rating,slope}, ...}; c.tee is the tees you last played. c.rating / c.slope still hold the
@@ -1747,7 +1759,7 @@ function renderHole(){
     toastUndo(`Hole ${rh.n}: ${sc}, ${word}`,()=>{rh.putts--;delete rh.pin;if(!hadOn)delete rh.on;r.hole=at;S.cur=r.id;save();go('play')})};
   $('#undo').onclick=()=>{if(rh.putts){if(!--rh.putts)delete rh.on}else if(rh.shots.length){rh.shots.pop()}else if(rh.pen){rh.pen--}save();refreshCtrl();drawShots()};
   buildMap();renderWind();
-  startGPS();keepAwake();
+  if(!TUT)startGPS();keepAwake();
   update();
   fitHole();               // again, now the yardage box and chips are in place to keep clear of
 }
@@ -1921,7 +1933,7 @@ function holdMeasure(keep){
 /* Drawn map: the course's OSM areas painted as simple textures (patterns in #arts) instead of
    satellite photos. Works offline and reads well in sun. Satellite stays one tap away. */
 const hasArt=c=>!!(c?.art&&(c.art.fw?.length||c.art.green?.length));
-const mapStyle=c=>hasArt(c)&&S.settings.mapStyle!=='sat'?'drawn':'sat';
+const mapStyle=c=>hasArt(c)&&(c.demo||S.settings.mapStyle!=='sat')?'drawn':'sat';
 function mapPane(n,z){let p=map.getPane(n);if(!p){p=map.createPane(n);p.style.zIndex=z;p.style.pointerEvents='none'}return n}
 /* "fog of war": everything outside this hole's corridor (tee, fairway line, green, plus a margin)
    sits under a soft dark veil, so the hole you're on stands out. Between the course art and
@@ -2179,11 +2191,12 @@ function update(err){
   // gps chip
   const gp=[];
   // only show GPS status when something needs attention: preview, no fix yet, or a poor fix
-  if(preview){gp.push(previewWhy==='denied'?`<button class="chip warn" id="lochelp">Location blocked · How to fix</button>`:`<span class="chip warn">${`Preview · ${(away/1609).toFixed(1)} mi away`}</span>`);
+  if(preview&&previewWhy==='tut')gp.push(`<span class="chip">Practice round</span>`);
+  else if(preview){gp.push(previewWhy==='denied'?`<button class="chip warn" id="lochelp">Location blocked · How to fix</button>`:`<span class="chip warn">${`Preview · ${(away/1609).toFixed(1)} mi away`}</span>`);
     if(!PVHINT){PVHINT=1;toast('Preview: drag the grey dot to try distances')}}
   else if(!me)gp.push(err?`<button class="chip warn" id="lochelp">GPS off · How to fix</button>`:`<span class="chip warn">Waiting for GPS…</span>`);
   else if((acc||0)*YD>12)gp.push(`<span class="chip warn">Weak GPS ±${Math.round(acc*YD)} yd</span>`);
-  if(me&&preview)gp.push(`<button class="chip" id="live">Use GPS</button>`);
+  if(me&&preview&&!TUT)gp.push(`<button class="chip" id="live">Use GPS</button>`);
   else if(me&&forceLive&&away>3000)gp.push(`<button class="chip" id="pvon">Preview mode</button>`);
   if(!g.center||setGreenMode)gp.push(`<button class="chip warn" id="sg">${setGreenMode?'Tap the green centre…':'Set green'}</button>`);
   else if(!g.poly)gp.push(`<button class="chip" id="sg">Move green</button>`);
@@ -2703,6 +2716,7 @@ const SET_IC={
   display:['var(--acc)','<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'],
   courses:['var(--acc)','<path d="M4 6h16M4 12h16M4 18h10"/>'],
   data:['var(--acc)','<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>'],
+  tut:['var(--acc)','<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/>'],
   news:['var(--acc)','<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.3l6-.7z"/>'],
   ideas:['var(--acc)','<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V16h8v-1.3A7 7 0 0 0 12 2z"/>'],
   about:['var(--acc)','<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>']};
@@ -2755,7 +2769,7 @@ function renderSettings(){
   const main=`<div class="vhead"><h1>Settings</h1></div>
     <div class="sgrp">${setRow('course','On the course')}${setRow('map','Map',mup)}${setRow('display','Display',thm)}</div>
     <div class="sgrp">${setRow('courses','Courses',String(nC))}${setRow('data','Your data',fmtBytes(kb))}</div>
-    <div class="sgrp">${setRow('news','What’s new','',false)}${setRow('ideas','Ideas & problems')}${setRow('about','About')}</div>
+    <div class="sgrp">${setRow('news','What’s new','',false)}${setRow('tut','Practice round','',false)}${setRow('ideas','Ideas & problems')}${setRow('about','About')}</div>
 `;
   const sub=p&&page[p]?`<div class="snav"><button class="sback" id="sback" aria-label="Back to Settings"><span aria-hidden="true">‹</span> Settings</button></div>
     <div class="vhead"><h1>${esc(SET_PAGES[p])}</h1></div>${page[p]()}`:null;
@@ -2765,6 +2779,7 @@ function renderSettings(){
   document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>setOpen(b.dataset.sp));
   on('#sback','onclick',()=>setOpen(null));
   on('#sr-news','onclick',()=>whatsNew(RELEASES.slice(0,3),false));
+  on('#sr-tut','onclick',()=>tutStart());
   on('#wk','onchange',e=>{S.settings.wake=e.target.checked;save()});
   on('#ah','onchange',e=>{S.settings.autoHole=e.target.checked;save()});
   on('#calm','onchange',e=>{S.settings.calm=e.target.checked;save();applyTheme()});
@@ -2812,6 +2827,8 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.37.0',date:'2026-12-16',tut:true,
+    added:['A practice round: two made-up holes that walk you through picking tees, teeing off, marking shots and clubs, putting, finishing a round, and where Stats and your Bag are.','It needs no GPS and saves nothing, so your own rounds, courses and stats stay exactly as they are. Find it any time in Settings › Practice round.','The first time Carry opens on a new phone, it offers the practice round.']},
   {v:'v1.36.4',date:'2026-12-16',
     changed:['Settings looks calmer, like the iPhone’s: every icon is Carry green, rows sit on white cards over a light grey page, with thin lines and slightly shorter rows. The pages inside Settings match.','The version number shows only in About now, not under the Settings menu.','Your data is tidier: the space used, rounds and courses each have their own line, big sizes show in GB, and the restore box is smaller with its own Restore button.','Every pop-up sheet now has a close button at the top right, and What’s new keeps its Got it button pinned to the bottom, outside the part that scrolls.'],
     fixed:['The Add a club row in your Bag is tidy: the + sits inside the field, lined up with the Add button.']},
@@ -2854,18 +2871,124 @@ function whatsNew(list,auto){
   sheet(`<div class="wn"><p class="eyebrow">${auto?'Just updated':'Release notes'}</p><h3>What’s new</h3>
     <p class="wn-ver">${one?'Carry '+list[0].v:'Since your last update'}</p>
     ${list.map(r=>one?rel(r):`<div class="wn-rel"><h4>${r.v}</h4>${rel(r)}</div>`).join('')}
-    </div><div class="wn-foot spin"><button class="btn" onclick="this.closest('.sheet').remove()">${auto?'Let’s go':'Got it'}</button></div>`,el=>el.classList.add('wn-sheet'));
+    </div><div class="wn-foot spin"><button class="btn" onclick="this.closest('.sheet').remove()">${auto?'Let’s go':'Got it'}</button>${list.some(r=>r.tut)?'<button class="btn wn-alt" id="wn-tut">Try the practice round</button>':''}</div>`,el=>{el.classList.add('wn-sheet');const b=el.querySelector('#wn-tut');if(b)b.onclick=()=>{el.remove();tutStart()}});
 }
 /* once per update: notes for every release since the one this phone last saw.
    A brand-new phone (no rounds, no courses) just records the version. Waits until no round is in play. */
 function checkWhatsNew(){
+  if(TUT)return;
   const mine=document.documentElement.dataset.version,seen=S.settings.seenVer;
   if(seen===mine)return;
-  if(!seen&&!S.rounds.length&&!Object.keys(S.courses).length){S.settings.seenVer=mine;save();return}
+  if(!seen&&!S.rounds.length&&!Object.keys(S.courses).length){S.settings.seenVer=mine;save();if(!S.cur&&!document.querySelector('.sheet'))tutOffer();return}
   if(S.cur||document.querySelector('.sheet'))return;
   const list=RELEASES.filter(r=>verCmp(r.v,mine)<=0&&(seen?verCmp(r.v,seen)>0:r.v===mine)).slice(0,4);
   S.settings.seenVer=mine;save();
   whatsNew(list,true);
+}
+
+/* ================= practice round (v1.37.0, Jason's ask) =================
+   Two made-up holes that walk you through the real controls: tees, Tee off, yardages, marking
+   shots and clubs, putting, Mark hole, the scorecard, Finish, Stats and Bag. No GPS: the grey
+   preview dot stands in for you and the tutorial moves it. While it runs, S is a sandbox copy
+   (your bag and settings, the practice course, no rounds) and save() writes nothing, so your
+   own rounds, courses and stats are never touched. Ending or skipping puts your S back. */
+let TUT=null;
+const TUT_O=[38.5,-45];   // somewhere in the Atlantic: the course is made up
+const tutLL=(x,y)=>[+(TUT_O[0]+y/111320).toFixed(7),+(TUT_O[1]+x/(111320*Math.cos(TUT_O[0]*RAD))).toFixed(7)];
+const tutRing=pts=>{const r=pts.map(([x,y])=>tutLL(x,y));r.push(r[0]);return r};
+const tutOval=(cx,cy,rx,ry,n=20)=>tutRing([...Array(n)].map((_,i)=>{const a=i/n*2*Math.PI;return[cx+rx*Math.cos(a),cy+ry*Math.sin(a)]}));
+const TUT_SPOT={drive:[2,240],green1:[6,335],green2:[190,385]};
+function tutCourse(){
+  const g1=tutOval(6,335,14,17),g2=tutOval(190,385,13,15),w1=tutOval(62,170,22,44),w2=tutOval(118,352,26,13),
+    b1=tutOval(-17,330,6,9),b2=tutOval(28,232,7,12),b3=tutOval(170,377,6,5),
+    fw1=tutRing([[-22,70],[18,70],[16,150],[12,215],[22,280],[20,305],[-6,306],[-12,280],[-26,215],[-30,150]]),
+    ap=tutRing([[150,372],[176,374],[178,394],[150,394]]),
+    t1=tutRing([[-6,-9],[6,-9],[6,9],[-6,9]]),t2=tutRing([[42,358],[58,358],[58,372],[42,372]]);
+  const hole=(n,par,hcp,tee,line,green,center,haz)=>({n,par,hcp,tee:tutLL(...tee),line:line.map(p=>tutLL(...p)),green,center:tutLL(...center),haz});
+  return{id:'xdemo',demo:true,name:'Practice Links',pos:tutLL(60,200),bb:null,nHoles:2,clubhouse:null,rating:null,slope:null,loaded:Date.now(),fmt:8,
+    tees:{White:{rating:33.1,slope:116,color:'white'},Blue:{rating:34.2,slope:121,color:'blue'}},
+    holes:[hole(1,4,1,[0,0],[[0,0],[-8,215],[6,335]],g1,[6,335],[{k:'water',p:w1},{k:'bunker',p:b2},{k:'bunker',p:b1}]),
+      hole(2,3,2,[50,365],[[50,365],[190,385]],g2,[190,385],[{k:'water',p:w2},{k:'bunker',p:b3}])],
+    art:{rough:[[tutRing([[-130,-40],[250,-40],[260,430],[-130,430]])]],wood:[[tutOval(-80,160,32,95)],[tutOval(120,250,40,55)]],
+      fw:[[fw1],[ap]],tee:[[t1],[t2]],green:[[g1],[g2]],water:[[w1],[w2]],bunker:[[b1],[b2],[b3]]}};
+}
+/* the sandbox: your bag and settings (copies), the practice course, nothing else */
+function tutState(real){const cp=x=>JSON.parse(JSON.stringify(x)),c=tutCourse();
+  return{bag:cp(real.bag),courses:{[c.id]:c},rounds:[],cur:null,settings:{...cp(real.settings),keepCourses:true,autoHole:true},queue:[],later:[]}}
+const tutHole=n=>cur()?.holes.find(h=>h.n===n);
+const tutOpen=()=>!!$('.sheet:not(.m-gone)');
+const tutClubs=()=>$('.sheet:not(.m-gone) .clubs')||$('#mark');
+/* walk the grey dot to a spot on hole n */
+function tutMove(n,xy){const r=cur();if(!r||r.hole!==n-1)return;preview=true;previewWhy='tut';previewPos=tutLL(...xy);if(L_.drag)L_.drag.setLatLng(previewPos);update();fitHole()}
+const TUT_STEPS=[
+  {title:'A practice round',body:'Two made-up holes to learn the buttons. No GPS needed, and nothing you do here is saved to your rounds or stats.',next:'Start',
+    enter:()=>{pcourse=S.courses.xdemo;pstep='setup';go('play')}},
+  {t:'#tees',title:'Pick your tees',body:'Each set of tees keeps its own course rating and slope from the scorecard. They feed your handicap.',next:'Next',done:()=>!!$('#tees [aria-pressed=true]')},
+  {t:'#tee',title:'Tee off',body:'Tap Tee off to start the round.',done:()=>!!cur()},
+  {t:'#yd',title:'Your yardages',body:'Front, middle and back of the green from where you stand. The grey dot is you. On a real course it follows your GPS.',next:'Next'},
+  {t:tutClubs,title:'Mark your tee shot',body:()=>$('.sheet:not(.m-gone) .clubs')?'Pick the club you hit.':'Tap Mark shot where you hit from.',done:()=>tutHole(1)?.shots.length>=1&&!tutOpen()},
+  {enter:()=>tutMove(1,TUT_SPOT.drive),t:tutClubs,title:'Walk to your ball',body:()=>$('.sheet:not(.m-gone) .clubs')?'Pick the club for your approach.':'You walked down the fairway. Tap Mark shot again, and Carry measures your drive from the two spots.',done:()=>tutHole(1)?.shots.length>=2&&!tutOpen()},
+  {enter:()=>tutMove(1,TUT_SPOT.green1),t:()=>$('#pt')?.parentElement,title:'On the green',body:'Carry switched to putting. Tap Mark putt for each putt, or fix the count here with − and +.',next:'Next'},
+  {t:'#fin',title:'Holed it',body:'When the ball drops, tap Mark hole. It counts that putt and takes you to the next tee.',done:()=>cur()?.hole===1},
+  {t:'#topar',title:'Your score',body:'Your score against par so far. Tap it any time to see the scorecard.',next:'Next'},
+  {t:tutClubs,title:'Hole 2 is a par 3',body:()=>$('.sheet:not(.m-gone) .clubs')?'Pick the club you hit.':'Mark your tee shot.',done:()=>tutHole(2)?.shots.length>=1&&!tutOpen()},
+  {enter:()=>tutMove(2,TUT_SPOT.green2),t:'#fin',title:'Finish the hole',body:'You hit the green. Tap Mark hole when the putt drops.',done:()=>tab==='card'},
+  {t:'#fin',title:'Your scorecard',body:'Every hole at a glance. Tap Finish round to save it.',done:()=>tab==='stats'},
+  {t:'#tabs [data-tab=stats]',title:'Stats',body:'Scoring, fairways, greens and putts build up here from your rounds. Your handicap shows after 3 finished 18-hole rounds.',next:'Next'},
+  {enter:()=>go('bag'),t:'#tabs [data-tab=bag]',title:'Your bag',body:'Your clubs and how far you hit each one. Carry learns your real distances from the shots you mark.',next:'Next'},
+  {title:'You’re all set',body:'Your own rounds and courses are just as you left them. You can replay this any time from Settings › Practice round.',next:'Done',last:true}];
+function tutStart(){
+  if(TUT)return;
+  document.querySelectorAll('.sheet').forEach(s=>s.remove());
+  TUT={real:S,from:tab==='set'?'set':'play',i:-1,key:''};S=tutState(TUT.real);avgCache=null;
+  destroyMap();preview=false;previewWhy=null;previewPos=null;forceLive=false;target=null;lastView=null;PV.on=false;PV.off=false;PV.left=false;setPage=null;
+  const dim=document.createElement('div');dim.className='tut-dim';
+  const ring=document.createElement('div');ring.className='tut-ring';
+  const tip=document.createElement('div');tip.className='tut-tip';tip.setAttribute('role','dialog');tip.setAttribute('aria-live','polite');
+  document.body.append(dim,ring,tip);Object.assign(TUT,{dim,ring,tip});
+  document.body.classList.toggle('tut-calm',RM());
+  TUT.iv=setInterval(tutTick,140);
+  tutShow(0);
+}
+function tutShow(i){if(!TUT)return;TUT.i=i;const st=TUT_STEPS[i];st.enter&&st.enter();if(TUT)tutDraw()}
+function tutNext(){if(!TUT)return;if(TUT.i>=TUT_STEPS.length-1)return tutEnd();tutShow(TUT.i+1)}
+function tutTick(){if(!TUT)return;const st=TUT_STEPS[TUT.i];if(st.done&&st.done())return tutNext();tutDraw()}
+const tutVal=v=>typeof v==='function'?v():v;
+function tutDraw(){
+  const st=TUT_STEPS[TUT.i],{dim,ring,tip}=TUT;
+  let el=st.t?(typeof st.t==='function'?st.t():$(st.t)):null,R=el&&el.getBoundingClientRect();
+  if(R&&!(R.width||R.height))el=R=null;
+  const title=tutVal(st.title),body=tutVal(st.body),key=TUT.i+'|'+title+'|'+body;
+  if(key!==TUT.key){TUT.key=key;
+    tip.innerHTML=`${st.last||!TUT.i?'':`<p class="tut-k">Step ${TUT.i} of ${TUT_STEPS.length-2}</p>`}<h4>${esc(title)}</h4><p>${esc(body)}</p>
+      <div class="tut-b">${st.last?'':`<button class="tut-skip" id="tut-skip">${TUT.i?'End practice':'Not now'}</button>`}${st.next?`<button class="btn pri" id="tut-next">${esc(st.next)}</button>`:''}</div>`;
+    const nx=tip.querySelector('#tut-next'),sk=tip.querySelector('#tut-skip');
+    if(nx)nx.onclick=tutNext;if(sk)sk.onclick=tutEnd;
+  }
+  const W=innerWidth,H=innerHeight,w=Math.min(360,W-24);
+  tip.style.width=w+'px';
+  if(!R){dim.style.clipPath='';ring.style.opacity='0';tip.style.left=(W-w)/2+'px';tip.style.top=Math.max(12,(H-tip.offsetHeight)/2)+'px';return}
+  const p=6,l=Math.max(0,R.left-p),t=Math.max(0,R.top-p),r=Math.min(W,R.right+p),b=Math.min(H,R.bottom+p);
+  dim.style.clipPath=`polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,${l}px ${t}px,${r}px ${t}px,${r}px ${b}px,${l}px ${b}px,${l}px ${t}px)`;
+  Object.assign(ring.style,{opacity:'1',left:l+'px',top:t+'px',width:(r-l)+'px',height:(b-t)+'px'});
+  const th=tip.offsetHeight||150,below=b+12+th<=H-12;
+  tip.style.top=(below?b+12:Math.max(12,t-12-th))+'px';
+  tip.style.left=Math.min(W-12-w,Math.max(12,(l+r)/2-w/2))+'px';
+}
+function tutEnd(){
+  if(!TUT)return;const t=TUT;TUT=null;clearInterval(t.iv);[t.dim,t.ring,t.tip].forEach(x=>x&&x.remove());
+  document.querySelectorAll('.sheet,.toast').forEach(x=>x.remove());
+  destroyMap();S=t.real;avgCache=null;
+  preview=false;previewWhy=null;previewPos=null;forceLive=false;target=null;lastView=null;PV.on=false;PV.off=false;PV.left=false;
+  pstep='welcome';pcourse=null;setPage=null;applyTheme();M.dir='m-f';
+  go(t.from);setTimeout(runQueue,800);
+}
+document.addEventListener('keydown',e=>{if(TUT&&e.key==='Escape')tutEnd()});
+/* a brand-new phone is offered the practice round once, the first time Carry opens */
+function tutOffer(){
+  sheet(`<h3>New to Carry?</h3><p style="margin:0 0 6px;line-height:1.5">Play two practice holes to learn the buttons. No GPS needed, and nothing is saved. You can always find it later in Settings › Practice round.</p>
+    <div class="spin tut-offer"><button class="btn pri" id="tut-go">Show me</button><button class="btn ghost" id="tut-no">Not now</button></div>`,el=>{
+    el.querySelector('#tut-go').onclick=()=>{el.remove();tutStart()};el.querySelector('#tut-no').onclick=()=>el.remove()});
 }
 
 /* ================= boot ================= */
@@ -2890,7 +3013,7 @@ go('play');
 setTimeout(checkWhatsNew,700);
 setTimeout(runQueue,1500);
 window.__yb={ // hooks for automated tests only; nothing in the app calls these
-  get S(){return S},get map(){return map},ROT,turn,courseOf,cur,screenPt,playerPos,greenOf,buildCourse,fmb,frontCarry,handicap,clubAverages,setPreview(p){preview=true;previewPos=p;update()},holeAt,autoHole,PV,AH,setLive(p,a){me=p;acc=a??5;preview=false;previewWhy=null;forceLive=true;onGPS()}};
+  get S(){return S},get map(){return map},get tut(){return TUT},tutStart,tutEnd,tutNext,ROT,turn,courseOf,cur,screenPt,playerPos,greenOf,buildCourse,fmb,frontCarry,handicap,clubAverages,setPreview(p){preview=true;previewPos=p;update()},holeAt,autoHole,PV,AH,setLive(p,a){me=p;acc=a??5;preview=false;previewWhy=null;forceLive=true;onGPS()}};
 }
 </script>
 </body>
