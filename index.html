@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.37.2">
+<html lang="en" data-version="v1.37.3">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -2864,6 +2864,8 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.37.3',date:'2026-12-16',tut:true,
+    changed:['The practice round no longer mentions Save for offline when you pick a course. Save for later on the next screen covers it.']},
   {v:'v1.37.2',date:'2026-12-16',tut:true,
     changed:['The map now glides as you walk down a hole, onto the green and back, instead of jumping from one zoom to the next. This works in real rounds too.','In the practice round the camera moves in on what each tip is about, like the swing arcs, the hazards and your putt.','On the green you land off to one side of the middle, and the tour shows how greens work: feet to the middle, measuring to the hole, the putting view, marking each putt and fixing the count.','The practice round shows you how to open the whole-course map from the round menu.','After the round you tap through Play, Stats, Bag and Settings yourself.','The link under Start a round goes away once you’ve played the practice round to the end or finished a real round. Settings › Practice round still has it.'],
     fixed:['On the green, the hint under your distance now says to press and hold on the hole for an exact distance. A tap never did it.']},
@@ -3005,7 +3007,7 @@ const TUT_STEPS=[
   {sec:T1,...onPlay('welcome'),ov:true,title:'Your home screen',body:'Every round begins here. You start a round from this screen, and courses you’ve saved for later wait here, ready to tee off in one tap.',next:'Next'},
   {sec:T1,...onPlay('welcome'),t:'#start',title:'Start a round',body:'Tap Start a round to pick a course.',done:()=>pstep==='find'},
   {sec:T1,...onPlay('find'),ov:true,at:'bottom',title:'Choose a course',body:'This screen finds the course you’re playing: the courses closest to you, a search for any course by name, and a way to play without a map.',next:'Next'},
-  {sec:T1,...onPlay('find'),t:'[data-cid=xdemo]',title:'Pick Practice Links',body:'Each course comes with its map from OpenStreetMap, and Save for offline keeps it on your phone for when there’s no signal. Tap Practice Links.',done:()=>pstep==='setup'},
+  {sec:T1,...onPlay('find'),t:'[data-cid=xdemo]',title:'Pick Practice Links',body:'Each course comes with its map from OpenStreetMap, so Carry knows every hole before you get there. Tap Practice Links.',done:()=>pstep==='setup'},
   {sec:T1,...onPlay('setup'),ov:true,at:'bottom',title:'Round setup',body:'A few quick choices before you tee off: how many holes, which tees, and the numbers for your handicap.',next:'Next'},
   {sec:T1,...onPlay('setup'),t:'.cinfo',title:'The course map',body:'Carry reads every hole from the map: tees, fairways, greens, water and bunkers. All your yardages come from it.',next:'Next'},
   {sec:T1,...onPlay('setup'),t:'.seg',title:'How many holes',body:'On a real course you pick all 18, the front 9 or the back 9. Practice Links only has 2.',next:'Next'},
