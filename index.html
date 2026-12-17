@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.40.0">
+<html lang="en" data-version="v1.41.0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -72,6 +72,9 @@ input,select{font-size:16px;padding:10px 12px;border:1px solid var(--line);borde
 body.inround nav.tabs{display:none}
 #rbar{display:none;align-items:center;justify-content:center;gap:8px;min-height:58px;padding:0 16px var(--safe-b);background:var(--acc);color:var(--on-acc);font-weight:800;font-size:17px;width:100%}
 body.inround:not(.onplay) #rbar{display:flex}
+/* v1.41.0 (Jason: "In most of the in game interfaces the return to hole button is on the bottom and
+   green"): the course map gets the same green bar at the bottom as the scorecard */
+.cmgo{position:absolute;left:14px;right:14px;bottom:calc(6px + var(--safe-b));z-index:700;display:flex;align-items:center;justify-content:center;min-height:56px;padding:0 18px;border-radius:30px;background:var(--acc);color:var(--on-acc);font-weight:800;font-size:17px;box-shadow:var(--gshadow)}
 #main{min-height:0;overflow:hidden}
 .view{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(16px + var(--safe-t)) 16px 24px}
 .view.play{padding:0;overflow:hidden;display:grid;grid-template-rows:auto 1fr auto}
@@ -204,7 +207,7 @@ body.focus nav.tabs{display:none}
 
 <style>
 /* hole view */
-.hbar{display:grid;grid-template-columns:44px 44px 1fr 44px 44px;align-items:center;padding:calc(10px + var(--safe-t)) 8px 8px;background:var(--acc);color:var(--on-acc)}
+.hbar{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;padding:calc(10px + var(--safe-t)) 8px 8px;background:var(--acc);color:var(--on-acc)}
 .hbar button{height:44px;width:44px;border-radius:10px;color:inherit;font-size:24px;font-weight:700}
 .hbar .t{text-align:center}
 .hbar .t h2{font-size:24px}
@@ -222,11 +225,12 @@ body.focus nav.tabs{display:none}
 .arcl div i{font-style:normal;color:var(--mute);font-weight:600}
 /* v1.40.0: a pointer on each label points back at its arc end (placed by arcLabels) */
 .arcl div{position:relative;box-shadow:none;filter:drop-shadow(0 1px 3px rgba(0,0,0,.4))}
-.arcl div.lt::after,.arcl div.rt::after,.arcl div.up::after,.arcl div.dn::after{content:"";position:absolute;width:0;height:0;border:6px solid transparent}
-.arcl div.rt::after{right:100%;top:calc(var(--tp,50%) - 6px);border-right-color:var(--bg);border-left-width:0}
-.arcl div.lt::after{left:100%;top:calc(var(--tp,50%) - 6px);border-left-color:var(--bg);border-right-width:0}
-.arcl div.up::after{top:100%;left:calc(50% - 6px);border-top-color:var(--bg);border-bottom-width:0}
-.arcl div.dn::after{bottom:100%;left:calc(50% - 6px);border-bottom-color:var(--bg);border-top-width:0}
+.arcl div.lt::after,.arcl div.rt::after,.shl div.lt::after,.shl div.rt::after{content:"";position:absolute;width:0;height:0;border:6px solid transparent}
+/* v1.41.0: a longer pointer (Jason: they "look a little funky with the rounded corners") */
+.arcl div.rt::after,.shl div.rt::after{right:calc(100% - 1px);top:calc(var(--tp,50%) - 6px);border-right:10px solid var(--bg);border-left-width:0}
+.arcl div.lt::after,.shl div.lt::after{left:calc(100% - 1px);top:calc(var(--tp,50%) - 6px);border-left:10px solid var(--bg);border-right-width:0}
+.shl div{position:relative}
+.arcl .ld,.shl .ld{position:absolute;height:1.5px;margin-top:-.75px;background:var(--bg);transform-origin:0 50%;pointer-events:none}
 .arcl.on div{font-size:13px;font-weight:800;opacity:1}
 #map.rot .arcl div{transform:rotate(var(--unrot)) translate(6px,-50%)}
 .arcr div{transform:translate(calc(-100% - 6px),-50%)}
@@ -269,16 +273,22 @@ body.focus nav.tabs{display:none}
 /* v1.40.0: the bar shows only the score and Mark shot; the rest sits in a panel that a swipe up opens */
 .ctrl{touch-action:none}
 .ctrl .main{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center}
-.grab{justify-self:center;width:72px;height:16px;margin:-6px 0 -6px;padding:0;display:grid;place-items:center;background:none;border:0}
+.grab{justify-self:center;width:96px;height:22px;margin:-9px 0 -8px;padding:0;display:grid;place-items:center;background:none;border:0}
 .grab i{display:block;width:40px;height:5px;border-radius:3px;background:var(--mute);opacity:.5;transition:opacity .2s}
 .ctrl.open .grab i{opacity:.8}
 .more{display:grid;gap:8px;max-height:0;opacity:0;overflow:hidden;visibility:hidden;margin-bottom:-8px;transition:max-height .32s var(--ease-out),opacity .2s,visibility 0s .32s,margin .32s var(--ease-out)}
 .ctrl.open .more{max-height:240px;opacity:1;visibility:visible;margin-bottom:0;transition:max-height .32s var(--ease-out),opacity .25s .05s,visibility 0s,margin .32s var(--ease-out)}
-.more .mrow{display:flex;gap:8px;align-items:stretch}
-.more .mrow>.step{flex:1;justify-content:space-between;min-height:52px;padding-right:4px}
-.more .mrow>.step b{font-size:20px;min-width:28px;margin-left:auto}
-.more #penstep b{margin-right:2px}
-.more #undo{flex:none;min-width:92px}
+/* v1.41.0: Putts, Penalty and Undo share one row; each stepper is only as wide as its − count +
+   with its name on top (Jason: the Pen box was "so long for no good reason") */
+.more .mrow{display:flex;gap:8px;align-items:stretch;min-width:0}
+.more .mrow>.step{flex:none;display:grid;grid-template-columns:40px 28px 40px;grid-template-rows:auto 40px;align-items:center;justify-items:center;gap:0;padding:4px 4px 2px}
+.more .mrow>.step label{grid-column:1/-1;padding:0;font-size:11px;letter-spacing:.02em;white-space:nowrap}
+.more .mrow>.step button{width:40px;height:40px}
+.more .mrow>.step b{font-size:20px;min-width:0}
+.more #undo{flex:1;min-width:76px}
+.more .ctop{justify-content:flex-start}
+.more .ctop>*{max-width:100%;min-width:0}
+.ctrl.drag .more{transition:none}
 .score{font-family:Newsreader;font-size:34px;font-weight:600;min-width:48px;text-align:center;line-height:1}
 .score small{display:block;font:600 11px "Public Sans",system-ui,sans-serif;color:var(--mute)}
 .step{display:flex;align-items:center;gap:4px;background:var(--panel);border-radius:12px}
@@ -347,6 +357,11 @@ body.focus nav.tabs{display:none}
 /* card + stats */
 .vhead{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:14px}
 .vhead h1{font-size:34px}
+/* v1.41.0 (Jason: make the total "stand out with some contrasting green" like the score badge in the
+   round, in the same spot): the scorecard total sits in a green block, its to-par on one line */
+.vhead .cscore{flex:none;align-self:flex-start;background:var(--acc);color:var(--on-acc);border-radius:18px;padding:10px 14px 9px;min-width:78px;font:700 34px/1 var(--sysd);font-variant-numeric:tabular-nums}
+.vhead .cscore small{color:var(--on-acc);opacity:.92;white-space:nowrap;margin-top:4px;font-size:12px;font-weight:700}
+.vhead .cscore.none{background:var(--panel);color:var(--mute)}
 table.sc{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}
 .sc th,.sc td{padding:8px 4px;text-align:center;border-bottom:1px solid var(--line)}
 .sc th{font-size:12px;color:var(--mute);font-weight:700}
@@ -418,9 +433,22 @@ body.inround .toast.autonote,.toast.autonote{bottom:auto;height:auto}
 /* putting view: no distance card. It can only measure to the green's middle, and nobody plays the green by yardage */
 .view.play.hov .ovl,.view.play.hov>.ctrl{display:none}
 .hovc{position:absolute;left:12px;right:12px;bottom:calc(14px + var(--safe-b));z-index:600;background:var(--glass);border:1px solid var(--glass-hi);box-shadow:var(--gshadow);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-radius:24px;padding:14px 16px 14px;animation:m-toast .4s var(--spring) both}
-.hovc .hv-t{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.hovc .hv-t span{font-size:15px;font-weight:700;color:var(--mute)}
-.hovc .hv-t b{font:600 38px/1 Newsreader,serif;font-variant-numeric:tabular-nums}.hovc .hv-t em{font:800 15px/1 "Public Sans",sans-serif;font-style:normal;margin-left:8px;color:var(--acc)}
-.hovc .hv-s{font-size:14px;font-weight:600;color:var(--mute);margin:4px 0 12px}
+.hovc .hv-t{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 2px 14px}
+.hovc h3{font-size:21px}
+.hovc .hv-s{font-size:13px;font-weight:600;color:var(--mute);margin-top:3px}
+/* the score as the bottom bar shows it: the number, its word underneath (v1.41.0: one type family, Jason) */
+.hovc .hv-sc{text-align:center;min-width:56px}
+.walk{position:absolute;inset:0;z-index:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:calc(40px + var(--safe-t)) 24px calc(28px + var(--safe-b));background:var(--bg);color:var(--ink);animation:m-toast .4s var(--spring) both}
+.walk .wk-k{font:700 13px var(--sys);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.wk-a{width:min(58vw,240px);aspect-ratio:1;margin:18px 0 10px;transition:transform .35s var(--ease-out),opacity .3s}
+.wk-a svg{width:100%;height:100%;fill:var(--acc);filter:drop-shadow(0 6px 14px rgba(0,0,0,.18))}
+.wk-a.wait{opacity:.28}
+.walk .wk-d{font:800 64px/1 var(--sysd);letter-spacing:-2px;font-variant-numeric:tabular-nums}
+.walk .wk-d small{font-size:22px;font-weight:700;letter-spacing:0;margin-left:4px;color:var(--mute)}
+.walk .wk-s{font:600 17px var(--sys);color:var(--mute);min-height:24px;text-align:center}
+.walk #wkx{margin-top:auto;min-width:200px;min-height:52px}
+.hovc .hv-sc b{display:block;font:700 34px/1 var(--sysd);font-variant-numeric:tabular-nums}
+.hovc .hv-sc em{display:block;font:700 12px var(--sys);font-style:normal;color:var(--acc);margin-top:2px;text-transform:capitalize}
 .hovc .hv-b{display:flex;gap:10px}.hovc .hv-b .btn{flex:1;min-height:52px}.hovc .hv-b .btn.pri{flex:2}
 .view.play.putt .ovl #yd:not(.slr){display:none}
 .view.play.putt .ovl #yd.slr{width:auto;max-width:200px;padding:10px 12px}
@@ -1880,7 +1908,10 @@ let map=null,L_={},target=null;
 function destroyMap(){stopGlide(false);if(map){map.remove();map=null;L_={}}}
 let lastView=null;
 function renderHole(){
-  fwOpen=false;HOV=null;MORE=false;
+  // the panel under the bar stays as you left it while you play the hole (v1.41.0, Jason: "if the user
+  // expanded this menu, don’t close it for them"); a new hole or round starts with it tucked away
+  {const r=cur(),k=r?r.id+'#'+r.hole:'';if(k!==MOREH)MORE=false;MOREH=k}
+  fwOpen=false;HOV=null;
   /* a new round or hole: drop the tap-to-measure spot, the preview dot and putting state, so a
      spot from another course (or hole) never stays on the map (Jason saw a 5508 yd line) */
   {const r0=cur(),k=r0&&r0.id+':'+r0.hole;if(k!==lastView){if(!lastView||lastView.split(':')[0]!==r0?.id)previewPos=null;target=null;PV.on=false;PV.off=false;PV.left=false;lastView=k}}
@@ -1890,9 +1921,9 @@ function renderHole(){
   const par=rh.par;
   $('#main').innerHTML=`<section class="view play">
     <div class="mapwrap"><div id="map"></div></div>
-    <header class="hbar"><button id="menu" aria-label="Round menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button id="prev" aria-label="Previous hole">‹</button>
+    <header class="hbar"><button id="menu" aria-label="Round menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
       <div class="t"><h2>Hole ${hi+1}</h2><span>Par <b id="par">${par}</b>${rh.hcp?` · Difficulty ${rh.hcp}`:''}${ch.line?` · ${Math.round(yd(ch.tee,ch.center))} yd`:''}</span></div>
-      <button id="next" aria-label="Next hole">›</button><button id="topar" aria-label="Score to par, open scorecard">${toParText(r)}</button></header>
+      <button id="topar" aria-label="Score to par, open scorecard">${toParText(r)}</button></header>
     <div class="ovl">
       <div class="yd" id="yd"></div>
       <div class="rcol"><div class="gps" id="gps"></div><button class="chip wind hide" id="wind"></button><button class="chip mstyle hide" id="mstyle"></button><button class="chip recenter hide" id="recenter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Recenter</button><div class="gps" id="gpsb"></div></div>
@@ -1904,7 +1935,7 @@ function renderHole(){
         <div class="ctop"><div class="fw fwc hide" id="fw"></div><div class="lastshot hide" id="ls"><span class="lschip" id="lsv"></span></div></div>
         <div class="mrow">
           <div class="step" id="ptstep"><label>Putts</label><button data-p="-1" aria-label="Fewer putts">−</button><b id="pt">${rh.putts}</b><button data-p="1" aria-label="More putts">+</button></div>
-          <div class="step" id="penstep"><label>Pen</label><b id="pn">${rh.pen}</b><button data-pen aria-label="Add penalty">+</button></div>
+          <div class="step" id="penstep"><label>Penalty</label><button data-pen="-1" aria-label="Take off a penalty">−</button><b id="pn">${rh.pen}</b><button data-pen="1" aria-label="Add a penalty">+</button></div>
           <button class="btn" id="undo">Undo</button>
         </div>
       </div>
@@ -1916,11 +1947,11 @@ function renderHole(){
   $('#menu').onclick=roundMenu;
   ['touchstart','touchmove','pointerdown','pointermove','mousedown','wheel'].forEach(t=>$('#haz').addEventListener(t,e=>e.stopPropagation(),{passive:true})); // swiping the hazard chips never pans the map
   $('#topar').onclick=()=>go('card');
-  $('#prev').onclick=()=>moveHole(-1);
-  $('#next').onclick=()=>moveHole(1);
+  // no ‹ › hole arrows since v1.41.0 (Jason): holes switch on the course map, and the top bar gets the room
   $('#par').parentElement.onclick=()=>{const v=prompt2('Par for this hole',par,[3,4,5,6],n=>{rh.par=n;save();renderHole()})};
   document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{rh.putts=Math.max(0,rh.putts+ +b.dataset.p);save();refreshCtrl();drawShots()});
-  $('[data-pen]').onclick=()=>{rh.pen=(rh.pen+1)%4;save();refreshCtrl()};puttsSlot(rh);
+  // v1.41.0: penalties count up with no cap and come off with −; they used to wrap back to 0 after 3 (Jason)
+  document.querySelectorAll('[data-pen]').forEach(b=>b.onclick=()=>{rh.pen=Math.max(0,rh.pen+ +b.dataset.pen);save();refreshCtrl()});puttsSlot(rh);
   // Tap: mark the shot where you stand. Hold: count a stroke without a spot (replaces the old + Stroke button).
   const mk=$('#mark');let hold=null,held=false;
   const endHold=()=>{clearTimeout(hold);hold=null;mk.classList.remove('holding')};
@@ -1937,7 +1968,7 @@ function renderHole(){
   mk.addEventListener('pointerdown',()=>{held=false;mk.classList.add('holding');hold=setTimeout(()=>{held=true;endHold();navigator.vibrate&&navigator.vibrate(30);guard(rh,()=>{if(puttHere(rh))return;rh.shots.push({club:null,pos:null});save();refreshCtrl();toast('Stroke added')})},500)});
   ['pointerup','pointerleave','pointercancel'].forEach(e=>mk.addEventListener(e,endHold));
   mk.addEventListener('contextmenu',e=>e.preventDefault());
-  mk.onclick=()=>{if(held){held=false;return}setMore(false);const moved=autoHole(playerPos(),'mark'),r2=cur(),h2=moved?r2.holes.find(h=>h.n===r2.hole+1):rh;guard(h2,()=>{if(!puttHere(h2))clubSheet(h2)})};
+  mk.onclick=()=>{if(held){held=false;return}const moved=autoHole(playerPos(),'mark'),r2=cur(),h2=moved?r2.holes.find(h=>h.n===r2.hole+1):rh;guard(h2,()=>{if(!puttHere(h2))clubSheet(h2)})};
   /* Mark hole closes the hole (v1.39.4, Jason: Mark putt counts every putt, the one that drops too;
      Mark hole adds no stroke). It keeps where the hole was cut (rh.pin), the end of the ball's path,
      then shows the hole overview (v1.39.6), and Next hole goes to the next tee */
@@ -1946,7 +1977,7 @@ function renderHole(){
     const sc=holeScore(rh),d=sc-rh.par,word=d===0?'par':d<0?(d===-1?'birdie':d===-2?'eagle':`${d}`):(d===1?'bogey':d===2?'double bogey':`+${d}`);
     holeOverview(r,rh,word,()=>{delete rh.pin;delete rh.done;if(!hadOn)delete rh.on;r.hole=at;S.cur=r.id;save();go('play')})};
   $('#undo').onclick=()=>{if(rh.putts){if(!--rh.putts)delete rh.on}else if(rh.shots.length){rh.shots.pop()}else if(rh.pen){rh.pen--}save();refreshCtrl();drawShots()};
-  wireMore();
+  wireMore();setMore(MORE);
   buildMap();renderWind();
   if(!TUT)startGPS();keepAwake();
   update();
@@ -1961,15 +1992,60 @@ let HOV=null;
    lower bar have a swipe up action to expand for buttons such as adding a penalty stroke and undo",
    to give the map more room). Swipe up on the bar, or tap its handle, for the last shot, fairway,
    putts, Pen and Undo; swipe down or tap again to tuck them away. A new hole starts it closed. */
-let MORE=false;
+let MORE=false,MOREH='';
+/* Find the tee (v1.41.0, Jason: "when they press next hole if they aren't at the tee box yet bring up a
+   simple interface that is similar to apple's find my with air tags that points them in the direction").
+   A big arrow turns toward the next tee, with the yards to it underneath. It uses the phone's compass
+   when the phone shares it; otherwise the way you're walking, so it asks you to start walking first.
+   It closes by itself about 25 yd from the tee, or with Show the map. */
+let WALK=null;
+const onOri=e=>{if(!WALK)return;const h=e.webkitCompassHeading!=null?e.webkitCompassHeading:e.absolute&&e.alpha!=null?360-e.alpha:null;if(h!=null)WALK.cmp=(h+(screen.orientation?.angle||0))%360};
+function walkCompass(){   // called straight from the tap: iPhone only asks for motion access inside one
+  const D=window.DeviceOrientationEvent;if(!D)return;
+  const on=()=>{addEventListener('deviceorientationabsolute',onOri);addEventListener('deviceorientation',onOri)};
+  if(typeof D.requestPermission==='function')D.requestPermission().then(r=>{if(r==='granted')on()}).catch(()=>{});else on();
+}
+function walkOpen(n){
+  walkClose();const v=$('.view.play'),h=courseOf(cur())?.holes?.[n],tee=h?.tee||h?.line?.[0];if(!v||!tee)return false;
+  v.insertAdjacentHTML('beforeend',`<div class="walk" id="walk" role="dialog" aria-label="Find the hole ${n+1} tee"><div class="wk-k">Hole ${n+1} tee</div>
+    <div class="wk-a wait" id="wka"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 6 84 86 50 68 16 86Z"/></svg></div>
+    <div class="wk-d" id="wkd">–</div><div class="wk-s" id="wks"></div><button class="btn" id="wkx">Show the map</button></div>`);
+  v.classList.add('walking');WALK={n,tee,last:null,hd:null,cmp:null,ang:0,t:setInterval(walkTick,250)};
+  $('#wkx').onclick=()=>walkClose();walkTick();return true;
+}
+function walkClose(arrived){
+  if(!WALK)return;clearInterval(WALK.t);const n=WALK.n;WALK=null;
+  removeEventListener('deviceorientationabsolute',onOri);removeEventListener('deviceorientation',onOri);
+  $('#walk')?.remove();$('.view.play')?.classList.remove('walking');
+  if(arrived&&tab==='play'){toast(`You’re at the hole ${n+1} tee`);if(map)fitHole(true)}
+}
+function walkTick(){
+  const W=WALK;if(!W)return;if(!$('#walk')||tab!=='play'){walkClose();return}
+  const P=playerPos();if(!P)return;const m=hav(P,W.tee);
+  if(m<23){walkClose(true);return}
+  if(!W.last)W.last=P;else if(hav(W.last,P)>=3){W.hd=bearing(W.last,P);W.last=P}   // the way you're walking
+  const hd=W.cmp!=null?W.cmp:W.hd,a=$('#wka');
+  setH($('#wkd'),`${Math.round(m*1.0936)}<small>yd</small>`);
+  if(hd==null){a.classList.add('wait');setH($('#wks'),'Start walking and the arrow points the way');return}
+  const want=((bearing(P,W.tee)-hd)%360+540)%360-180;W.ang+=((want-W.ang)%360+540)%360-180;   // turn the short way round
+  a.classList.remove('wait');a.style.transform=`rotate(${W.ang.toFixed(1)}deg)`;
+  setH($('#wks'),Math.abs(want)<20?'Straight ahead':Math.abs(want)>150?'Behind you':want>0?'To your right':'To your left');
+}
 function setMore(on){MORE=!!on;const c=$('.view.play>.ctrl');if(!c)return;c.classList.toggle('open',MORE);$('#grab')?.setAttribute('aria-expanded',MORE)}
+/* v1.41.0 (Jason: "when i press and hold the drag bar it doesn't really drag"): the panel follows your
+   finger as you drag, and snaps open or shut when you let go, by how far you dragged and how fast */
 function wireMore(){
-  const c=$('.view.play>.ctrl');if(!c)return;let y0=null,x0=0;
-  c.addEventListener('pointerdown',e=>{y0=e.clientY;x0=e.clientX});
-  c.addEventListener('pointermove',e=>{if(y0!=null&&Math.abs(e.clientY-y0)>12)$('#mark')?.dispatchEvent(new Event('pointercancel'))}); // a swipe over Mark shot is no hold
-  c.addEventListener('pointerup',e=>{if(y0==null)return;const dy=e.clientY-y0,dx=e.clientX-x0;y0=null;
+  const c=$('.view.play>.ctrl'),mo=$('#more');if(!c||!mo)return;let D=null;
+  const clear=()=>{mo.style.maxHeight=mo.style.opacity=mo.style.visibility=mo.style.marginBottom='';c.classList.remove('drag')};
+  c.addEventListener('pointerdown',e=>{D={y0:e.clientY,x0:e.clientX,t0:Date.now(),live:false,full:mo.scrollHeight||200,h:0}});
+  c.addEventListener('pointermove',e=>{if(!D)return;const dy=e.clientY-D.y0,dx=e.clientX-D.x0;
+    if(!D.live){if(Math.abs(dy)<8||Math.abs(dy)<Math.abs(dx))return;D.live=true;c.classList.add('drag');$('#mark')?.dispatchEvent(new Event('pointercancel'));try{c.setPointerCapture(e.pointerId)}catch(_){}}  // a drag over Mark shot is no hold
+    const h0=MORE?D.full:0;D.h=Math.max(0,Math.min(D.full,h0-dy));D.dy=dy;D.t1=Date.now();
+    mo.style.maxHeight=D.h+'px';mo.style.opacity=Math.min(1,D.h/D.full*1.6);mo.style.visibility='visible';mo.style.marginBottom=(D.h/D.full*8-8)+'px'});
+  c.addEventListener('pointerup',e=>{if(!D)return;const d=D,dy=e.clientY-d.y0,dx=e.clientX-d.x0;D=null;
+    if(d.live){const v=dy/Math.max(1,Date.now()-d.t0),open=v<-.5?true:v>.5?false:d.h>d.full/2;c._sw=Date.now();clear();setMore(open);return}
     if(Math.abs(dy)>28&&Math.abs(dy)>Math.abs(dx)*1.3){c._sw=Date.now();setMore(dy<0)}});
-  c.addEventListener('pointercancel',()=>{y0=null});
+  c.addEventListener('pointercancel',()=>{if(D?.live){clear();setMore(MORE)}D=null});
   c.addEventListener('click',e=>{if(Date.now()-(c._sw||0)<450){e.stopPropagation();e.preventDefault()}},true); // a swipe that ends on a button isn't a tap
   $('#grab').onclick=()=>setMore(!MORE);
 }
@@ -1982,16 +2058,43 @@ function holeOverview(r,rh,word,undo){
   const c=courseOf(r),h=c.holes[rh.n-1]||{},g=greenOf(rh.n-1),pin=rh.pin||g.center,shots=rh.shots.filter(x=>x.pos).map(x=>x.pos);
   if(rh.on&&pin&&hav(rh.on,pin)>.5)L.polyline([rh.on,pin],{color:'#fff',weight:2.5,opacity:.95,dashArray:'2 6',lineCap:'round'}).addTo(L_.shots);
   if(pin)L.circleMarker(pin,{radius:6,color:'#fff',weight:2.5,fillColor:'#161314',fillOpacity:1}).addTo(L_.shots);
+  // a clear dot where each stroke was played; its label points to it (v1.41.0)
+  shots.forEach(p=>L.circleMarker(p,{radius:5,color:'#161314',weight:2,fillColor:'#fff',fillOpacity:1,interactive:false}).addTo(L_.shots));
+  map.off('moveend',spreadShots);map.on('moveend',spreadShots);
   const last=r.holes.map(x=>x.n).indexOf(rh.n)===r.holes.length-1,sc=holeScore(rh),W=word[0].toUpperCase()+word.slice(1);
   const st=[`${rh.shots.length} ${rh.shots.length===1?'shot':'shots'}`,`${rh.putts} ${rh.putts===1?'putt':'putts'}`];if(rh.pen)st.push(`${rh.pen} pen`);
-  v.insertAdjacentHTML('beforeend',`<div class="hovc" id="hovc"><div class="hv-t"><span>Hole ${rh.n} · Par ${rh.par}</span><b>${sc||'–'}${sc?`<em>${esc(W)}</em>`:''}</b></div>
-    <div class="hv-s">${st.join(' · ')}</div><div class="hv-b"><button class="btn ghost" id="hvundo">Undo</button><button class="btn pri" id="hvnext">${last?'Scorecard ›':'Next hole ›'}</button></div></div>`);
-  $('#hvnext').onclick=()=>{HOV=null;moveHole(1)};$('#hvundo').onclick=()=>{HOV=null;undo()};
+  v.insertAdjacentHTML('beforeend',`<div class="hovc" id="hovc"><div class="hv-t"><div><h3>Hole ${rh.n}</h3><div class="hv-s">Par ${rh.par} · ${st.join(' · ')}</div></div><div class="hv-sc"><b>${sc||'–'}</b><em>${sc?esc(W):'score'}</em></div></div><div class="hv-b"><button class="btn pri" id="hvnext">${last?'Scorecard ›':'Next hole ›'}</button></div></div>`);
+  $('#hvnext').onclick=()=>{HOV=null;const live=!preview&&!!me;moveHole(1);const rr=cur();
+    // on the course and not at the next tee yet: point the way there (v1.41.0)
+    if(live&&tab==='play'&&rr){const h=courseOf(rr)?.holes?.[rr.hole],t=h?.tee||h?.line?.[0],P=playerPos(),m=t&&P?hav(P,t):0;if(m>37&&m<2000){walkCompass();walkOpen(rr.hole)}}};   // no Undo here since v1.41.0 (Jason): it reopened the hole without the putting buttons; the − and Undo under the bar still fix a hole
   const pts=[...(h.line||[]),...(g.poly||[g.center]),...shots,...(pin?[pin]:[]),...(rh.on?[rh.on]:[])].filter(Boolean);
   if(pts.length){const wr=map.getContainer().parentElement.getBoundingClientRect(),hb=$('.view.play>.hbar')?.getBoundingClientRect(),cd=$('#hovc').getBoundingClientRect();
-    const top=Math.max(14,(hb?.bottom||0)-wr.top+14),bot=Math.max(14,wr.bottom-(cd.top||wr.bottom)+14);
+    // room for the shot labels, which sit above their spots (the tee's was under the card, v1.41.0)
+    const top=Math.max(14,(hb?.bottom||0)-wr.top+40),bot=Math.max(14,wr.bottom-(cd.top||wr.bottom)+44);
     const fv=fitView(pts,.06,19,{animate:false,paddingTopLeft:[18,top],paddingBottomRight:[18,bot]});map.setMinZoom(Math.max(12,fv.z-2));moveTo(fv.c,fv.z,true)}
 }
+/* Hole overview shot labels (v1.41.0, Jason: "apply that same tail effect on this screen so the
+   different club strokes don't overlap" and "make it clearer where the stroke happened"): each shot
+   gets a dot on its spot, and its label sits beside the dot with a pointer to it, like the arc labels.
+   Labels that would land on each other spread up and down, with a thin line back to their dot.
+   Runs when the map stops, and only on the overview; elsewhere the labels sit above their spots. */
+function spreadShots(){
+  const ds=[...document.querySelectorAll('#map .leaflet-marker-pane .shl>div')];
+  ds.forEach(d=>{d.classList.remove('lt','rt');d.style.transform=d.style.transformOrigin='';d.style.removeProperty('--tp');d.querySelector('.ld')?.remove()});
+  if(!HOV||!map)return;
+  const wr=map.getContainer().parentElement.getBoundingClientRect();if(!wr.width)return;
+  const Q=ds.map(d=>{const a=d.parentElement.getBoundingClientRect();return{d,x:a.left,y:a.top,w:d.offsetWidth,h:d.offsetHeight}}).filter(q=>q.w);
+  if(!Q.length)return;
+  const G=16,GAP=5,mx=Q.reduce((s,q)=>s+q.x,0)/Q.length,k0=mx<wr.left+wr.width/2?1:-1;   // the side with more room
+  const P=Q.map(q=>{let k=k0;if(k>0&&q.x+G+q.w>wr.right-6)k=-1;else if(k<0&&q.x-G-q.w<wr.left+6)k=1;return{q,k,l:k>0?q.x+G:q.x-G-q.w,t:q.y-q.h/2}}).sort((a,b)=>a.q.y-b.q.y);
+  const over=(A,B)=>A.l<B.l+B.q.w+4&&A.l+A.q.w>B.l-4;
+  for(let n=0;n<40;n++){let moved=false;
+    for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){const A=P[i],B=P[j];if(!over(A,B))continue;const o=A.t+A.q.h+GAP-B.t;if(o>.5){A.t-=o/2;B.t+=o/2;moved=true}}
+    if(!moved)break}
+  P.forEach(p=>{const{q}=p,tp=Math.max(7,Math.min(q.h-7,q.y-p.t));q.d.classList.add(p.k>0?'rt':'lt');q.d.style.setProperty('--tp',tp+'px');
+    const tx=p.k>0?-9:q.w+9,dx=q.x-p.l-tx,dy=q.y-p.t-tp,len=Math.hypot(dx,dy);
+    if(len>2)q.d.insertAdjacentHTML('beforeend',`<span class="ld" style="left:${tx}px;top:${tp}px;width:${len.toFixed(1)}px;transform:rotate(${(Math.atan2(dy,dx)*180/Math.PI).toFixed(1)}deg)"></span>`);
+    q.d.style.transformOrigin='0 0';q.d.style.transform=`${ROT.a?`rotate(${-ROT.a}deg) `:''}translate(${p.l-q.x}px,${p.t-q.y}px)`})}
 function prompt2(title,val,opts,cb){sheet(`<h3>${esc(title)}</h3><div class="clubs">${opts.map(o=>`<button data-o="${o}">${o}</button>`).join('')}</div>`,el=>el.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{cb(+b.dataset.o);el.remove()}))}
 function moveHole(d){
   const r=cur(),ns=r.holes.map(h=>h.n-1),i=ns.indexOf(r.hole)+d;
@@ -2076,6 +2179,7 @@ function renderCourseMap(){
   $('#main').innerHTML=`<section class="view play cmapv">
     <div class="mapwrap"><div id="map"></div></div>
     <header class="hbar cmh"><button id="cmback" aria-label="Back to the hole">‹</button><div class="t"><h2>${esc(c.name)}</h2><span>Tap a hole to go there</span></div><span></span></header>
+    <button class="cmgo" id="cmgo">‹ Back to hole ${r.hole+1}</button>
   </section>`;
   const hb=$('.hbar').getBoundingClientRect(),wr=$('.cmapv .mapwrap'),all=[];
   c.holes.forEach(h=>h?.line&&all.push(...h.line));if(c.clubhouse)all.push(c.clubhouse);
@@ -2094,9 +2198,10 @@ function renderCourseMap(){
   let ch=null;
   if(c.clubhouse){ch=L.marker(c.clubhouse,{interactive:false,zIndexOffset:-100,icon:L.divIcon({className:'chouse',html:`<span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9H3z"/><path d="M10 20v-5h4v5"/></svg>Clubhouse</span>`,iconSize:[0,0]})}).addTo(map);ch._home=L.latLng(c.clubhouse)}
   const P=playerPos();if(P&&!preview)L.circleMarker(P,{radius:8,color:'#fff',weight:3,fillColor:'#2b7cff',fillOpacity:1}).addTo(map);
-  if(all.length)fitPts(all,.04,19,{paddingTopLeft:[14,hb.bottom+14],paddingBottomRight:[14,24]});else map.setView(c.pos,16);
+  const gb=$('#cmgo').getBoundingClientRect(),gp=gb.height?Math.max(24,innerHeight-gb.top+14):24;   // clear of the Back to hole button
+  if(all.length)fitPts(all,.04,19,{paddingTopLeft:[14,hb.bottom+14],paddingBottomRight:[14,gp]});else map.setView(c.pos,16);
   spreadLabels(ms,ch,lines);map.on('zoomend',()=>spreadLabels(ms,ch,lines));
-  $('#cmback').onclick=()=>renderPlay();
+  $('#cmback').onclick=$('#cmgo').onclick=()=>renderPlay();
 }
 /* tab bar during a round: hidden everywhere; off the round screen a bar leads back to it */
 function syncChrome(){
@@ -2227,7 +2332,7 @@ function drawCourseFog(c,W=45){
     for(const[cx,cy,r]of discs)m=Math.min(m,Math.hypot(x-cx,y-cy)-r);F[j*nx+i]=m}
   const rings=(thr,sh=[0,0])=>fieldRings(F,box,step,thr).map(r=>smooth(r,true,2).map(q=>ll([q[0]+sh[0],q[1]+sh[1]])));
   const d=.08,outer=[[o[0]-d,o[1]-d*1.4],[o[0]-d,o[1]+d*1.4],[o[0]+d,o[1]+d*1.4],[o[0]+d,o[1]-d*1.4]];
-  const R=L.svg({padding:.6,pane:mapPane('fog',395)}),dk=darkUI(),hole=rings(0);
+  const R=L.svg({padding:FOGPAD,pane:mapPane('fog',395)}),dk=darkUI(),hole=rings(0);
   L.polygon([outer,...hole],{renderer:R,interactive:false,stroke:false,fillRule:'evenodd',fillColor:dk?'#1b1d1c':'#eceeeb',fillOpacity:1}).addTo(map);
   const t=(ROT.a||0)*Math.PI/180,dn=[Math.sin(t),Math.cos(t)]; // screen-down in x east / y south metres
   [[2,2],[5,3],[8,4],[11,5],[14,6],[18,7]].forEach(([e,s])=>L.polygon([...rings(e,[dn[0]*s,dn[1]*s]),...hole],{renderer:R,interactive:false,stroke:false,fillRule:'evenodd',fillColor:'#000',fillOpacity:dk?.09:.035}).addTo(map));
@@ -2261,10 +2366,15 @@ function bestTurn(pts,W,H){
     const sc=Math.min(W/(Math.max(...X)-Math.min(...X)||1e-9),H/(Math.max(...Y)-Math.min(...Y)||1e-9))*(a?1:1.15);if(sc>best[1])best=[a,sc]}
   return best[0]>90?best[0]-180:best[0];
 }
+/* v1.41.0 (Jason: "when the hole finishes and the screen is panning out" the white edge came in late
+   and a green wedge showed): Leaflet only redraws the fog when a zoom ends, and mid-zoom it shrinks
+   the last drawing. Drawing it three screens past every edge keeps it covering the view through a
+   zoom out of about three steps, which is more than the hole overview pans out. */
+const FOGPAD=3;
 function drawFog(h,g,drawn){
   if(!h?.line||h.line.length<2)return;
   const o=h.line[0],d=.08,outer=[[o[0]-d,o[1]-d*1.4],[o[0]-d,o[1]+d*1.4],[o[0]+d,o[1]+d*1.4],[o[0]+d,o[1]-d*1.4]];
-  const R=L.svg({padding:.6,pane:mapPane('fog',395)}),dk=darkUI(),hole=holeCorridor(h,g);
+  const R=L.svg({padding:FOGPAD,pane:mapPane('fog',395)}),dk=darkUI(),hole=holeCorridor(h,g);
   map.getPane('fog').classList.add('fog');
   // opaque fog with the hole cut out (evenodd), plain fills only: SVG filters on a path this big
   // stall iOS Safari and drop the cutout, so no filter here
@@ -2413,7 +2523,7 @@ function drawShots(){
   // once you're putting, the last shot's line runs on to the green
   const end=pts.length&&rh.putts>0&&holeEnd(r,courseOf(r),rh);if(end)pts.push(end);
   if(pts.length>1)L.polyline(pts,{color:'#8fd3ff',weight:2.5,opacity:.95}).addTo(L_.shots);
-  rh.shots.forEach((s,i)=>{if(s.pos)L.marker(s.pos,{icon:L.divIcon({className:'tgt',html:`<div>${i+1}${s.club?' · '+esc(s.club):''}</div>`,iconSize:[0,0]})}).addTo(L_.shots).on('click',ev=>L.DomEvent.stop(ev))});
+  rh.shots.forEach((s,i)=>{if(s.pos)L.marker(s.pos,{icon:L.divIcon({className:'tgt shl',html:`<div>${i+1}${s.club?' · '+esc(s.club):''}</div>`,iconSize:[0,0]})}).addTo(L_.shots).on('click',ev=>L.DomEvent.stop(ev))});
 }
 // clubs in the bag, shortest first, each at its average from marked shots (3+) or its Bag distance
 /* The driver is a tee club: once the hole's first stroke is in, it's left out of the
@@ -2721,7 +2831,7 @@ function clubArcs(P,aim,dist){
   if(L_.arcs)L_.arcs.clearLayers();else{L_.arcs=L.layerGroup().addTo(map);map.on('zoomend',()=>L_.arcArgs&&clubArcs(...L_.arcArgs));map.on('moveend',()=>L_.arcItems&&arcLabels(L_.arcItems))}
   L_.arcArgs=[P,aim,dist];L_.arcItems=null;
   const A=arcSet(P,aim,dist);if(!A)return;const{show,rec,at,bear}=A;
-  const placed=[],items=[];
+  const items=[];
   // which way is "outward" from an arc end on screen (the map may be turned hole-up)
   const sx=(e,m)=>{const a=map.latLngToContainerPoint(m),b=map.latLngToContainerPoint(e);return turn(b.x-a.x,b.y-a.y).x};
   show.forEach(b=>{
@@ -2729,42 +2839,58 @@ function clubArcs(P,aim,dist){
     for(let k=-12;k<=12;k++)pts.push(at(m,bear+span*k/12));
     L.polyline(pts,{color:'#000',weight:mine?6:4.5,opacity:.28,interactive:false}).addTo(L_.arcs);
     L.polyline(pts,{color:'#fff',weight:mine?3:2,opacity:mine?.95:.7,dashArray:mine?null:'2 6',lineCap:'round',interactive:false}).addTo(L_.arcs);
-    // arcs close together on screen (zoomed out) would stack their labels: keep the recommended one
-    const end=at(m,bear+span),px=map.latLngToContainerPoint(end);
-    if(placed.some(q=>q.distanceTo(px)<19))return;placed.push(px);const mid=at(m,bear);
-    items.push({mine,sx:sx(end,mid),m:L.marker(end,{icon:L.divIcon({className:'tgt arcl'+(mine?' on':''),html:`<div><span class="ci">${clubIcon(clubKind(b.n))}</span>${esc(b.n)} <i>${Math.round(b.d)}</i></div>`,iconSize:[0,0]}),interactive:false}).addTo(L_.arcs)});
+    // v1.41.0: every shown arc keeps its labels at any zoom (Jason: "even when you are zoomed out you can
+    // still see all 3 arcs and there associated numbers"); arcLabels fans crowded ones out with leads
+    const end=at(m,bear+span),mid=at(m,bear);
+    items.push({mine,m:L.marker(end,{icon:L.divIcon({className:'tgt arcl'+(mine?' on':''),html:`<div><span class="ci">${clubIcon(clubKind(b.n))}</span>${esc(b.n)} <i>${Math.round(b.d)}</i></div>`,iconSize:[0,0]}),interactive:false}).addTo(L_.arcs),far:m,sx:sx(end,mid)});
     // the real ground distance at the other end, when plays-like moved the arc (Jason, v1.39.0).
     // v1.39.2: the club end shows just the club's own distance and this end says how far it really
     // reaches here; "Dr plays 165" read as if the driver itself had changed
-    if(two){const e2=at(m,bear-span),p2=map.latLngToContainerPoint(e2);if(!placed.some(q=>q.distanceTo(p2)<19)){placed.push(p2);
-      items.push({mine,sx:sx(e2,mid),m:L.marker(e2,{icon:L.divIcon({className:'tgt arcl arcr'+(mine?' on':''),html:`<div><i>reaches</i> ${Math.round(b.raw)} <i>yd</i></div>`,iconSize:[0,0]}),interactive:false}).addTo(L_.arcs)})}}
+    if(two){const e2=at(m,bear-span);
+      items.push({mine,far:m,sx:sx(e2,mid),m:L.marker(e2,{icon:L.divIcon({className:'tgt arcl arcr'+(mine?' on':''),html:`<div><i>reaches</i> ${Math.round(b.raw)} <i>yd</i></div>`,iconSize:[0,0]}),interactive:false}).addTo(L_.arcs)})}
   });
   L_.arcItems=items;arcLabels(items);
 }
 /* Arc labels keep clear of each other and of everything drawn over the map (v1.40.0, Jason: "enforce
    padding between the markers for the distance arcs, use little triangular leads like you see in apple
-   maps to help point to the associated arc"). Each label tries beside its arc end on the outer side,
-   nudged up or down a little, then above or below the end, then the inner side. A small pointer on the
-   label points back at the end of its arc. The suggested club's label always shows; another club's is
-   left off when there's no clear spot. Runs again whenever the map stops moving. */
+   maps to help point to the associated arc"). v1.41.0 (Jason: "all of them should be on either the left
+   side or right side of the arcs and the bottom and top one just move slightly up or down"): every club
+   label sits in one column on one side and every "reaches" label in a column on the other, just past
+   the widest arc so no label covers another club's arc. Crowded labels spread up and down, never
+   sideways, and a pointer with a thin lead runs back to the end of its own arc. The two sides swap
+   if that keeps more labels clear of the pills; a label for another club that still can't be shown
+   clearly is left off. Runs again whenever the map stops moving. */
 function arcLabels(items){
   const wr=map.getContainer().parentElement.getBoundingClientRect();if(!wr.width)return;
   const box=b=>({l:b.left,t:b.top,r:b.right,b:b.bottom});
   const obs=[...document.querySelectorAll('.view.play>.hbar, .view.play .ovl #yd, .view.play .ovl .rcol>*:not(.hide):not(#gps):not(#gpsb), .view.play .ovl #gps>*, .view.play .ovl #gpsb>*, .view.play .ovl #haz>*, .view.play>.ctrl, #hovc')]
     .map(e=>e.getBoundingClientRect()).filter(b=>b.width&&b.height).map(box);
-  const hit=(a,b,p)=>a.l<b.r+p&&a.r>b.l-p&&a.t<b.b+p&&a.b>b.t-p,used=[],G=8,DY=[0,-14,14,-28,28,-42,42];
-  items.forEach(it=>{const ic=it.m._icon,d=ic?.firstElementChild;if(!d)return;
-    ic.style.display='';d.classList.remove('lt','rt','up','dn');d.style.transform='';d.style.removeProperty('--tp');
-    const a=ic.getBoundingClientRect(),w=d.offsetWidth,h=d.offsetHeight;if(!w||!h)return;   // nothing to measure: the plain CSS spot
-    const x=a.left,y=a.top,s=it.sx<0?-1:1;
-    const side=k=>DY.map(dy=>({k:k>0?'rt':'lt',l:k>0?x+G:x-G-w,t:y-h/2+dy}));
-    const C=[...side(s),{k:'up',l:x-w/2,t:y-h-G},{k:'dn',l:x-w/2,t:y+G},...side(-s)];
-    const fits=c=>{const b={l:c.l,t:c.t,r:c.l+w,b:c.t+h};return b.l>=wr.left+4&&b.r<=wr.right-4&&b.t>=wr.top+2&&b.b<=wr.bottom-2&&!obs.some(o=>hit(b,o,4))&&!used.some(o=>hit(b,o,5))};
-    let c=C.find(fits);
-    if(!c){if(!it.mine){ic.style.display='none';return}c=C.find(c=>!used.some(o=>hit({l:c.l,t:c.t,r:c.l+w,b:c.t+h},o,5)))||C[0]}
-    used.push({l:c.l,t:c.t,r:c.l+w,b:c.t+h});d.classList.add(c.k);
-    if(c.k==='lt'||c.k==='rt')d.style.setProperty('--tp',Math.max(7,Math.min(h-7,y-c.t))+'px');  // the pointer stays level with the arc end
-    d.style.transformOrigin='0 0';d.style.transform=`${ROT.a?`rotate(${-ROT.a}deg) `:''}translate(${c.l-x}px,${c.t-y}px)`;
+  const hit=(a,b,p)=>a.l<b.r+p&&a.r>b.l-p&&a.t<b.b+p&&a.b>b.t-p,G=14,GAP=6;
+  const L=items.map(it=>{const ic=it.m._icon,d=ic?.firstElementChild;if(!d)return null;
+    ic.style.display='';d.classList.remove('lt','rt','up','dn');d.style.transform='';d.style.removeProperty('--tp');d.querySelector('.ld')?.remove();
+    const a=ic.getBoundingClientRect();return{it,ic,d,x:a.left,y:a.top,w:d.offsetWidth,h:d.offsetHeight,club:!it.m.options.icon.options.className.includes('arcr')}}).filter(Boolean);
+  if(!L.length||!L[0].w)return;   // nothing to measure: the plain CSS spot
+  const rec=L.find(q=>q.club&&q.it.mine)||L.find(q=>q.club)||L[0],s0=rec.it.sx<0?-1:1;
+  // lay out one choice of sides: clubs on side sc, reaches on the other
+  const plan=sc=>{const out=[];let bad=0;
+    for(const k of[sc,-sc]){const g=L.filter(q=>(q.club?sc:-sc)===k);if(!g.length)continue;
+      const col=k>0?Math.max(...g.map(q=>q.x))+G:Math.min(...g.map(q=>q.x))-G;   // just past the widest arc
+      // top to bottom by where each arc ends; arcs that end in the same spot (zoomed out) go longest first
+      const P=g.map(q=>({q,k,l:k>0?col:col-q.w,t:q.y-q.h/2})).sort((a,b)=>Math.abs(a.q.y-b.q.y)>3?a.q.y-b.q.y:b.q.it.far-a.q.it.far);
+      for(let n=0;n<30;n++){let moved=false;for(let i=1;i<P.length;i++){const A=P[i-1],B=P[i],o=A.t+A.q.h+GAP-B.t;if(o>.5){A.t-=o/2;B.t+=o/2;moved=true}}if(!moved)break}
+      // the whole column slides up or down, never sideways, to keep clear of the pills and the edges
+      const cost=dy=>P.reduce((c,p)=>{const b={l:p.l,t:p.t+dy,r:p.l+p.q.w,b:p.t+dy+p.q.h};return c+(b.l<wr.left+4||b.r>wr.right-4||b.t<wr.top+2||b.b>wr.bottom-2||obs.some(o=>hit(b,o,4))?(p.q.it.mine?3:1):0)},0);
+      let best=0,bc=cost(0);for(let d=8;d<=160&&bc;d+=8)for(const dy of[-d,d]){const c=cost(dy);if(c<bc){bc=c;best=dy}}
+      P.forEach(p=>{p.t+=best;const b={l:p.l,t:p.t,r:p.l+p.q.w,b:p.t+p.q.h};p.bad=b.l<wr.left+4||b.r>wr.right-4||b.t<wr.top+2||b.b>wr.bottom-2||obs.some(o=>hit(b,o,4));if(p.bad)bad+=p.q.it.mine?3:1;out.push(p)})}
+    return{out,bad}};
+  const A=plan(s0),B=plan(-s0),{out}=B.bad<A.bad?B:A;
+  out.forEach(p=>{const{q}=p;
+    if(p.bad&&!q.it.mine&&(p.t+q.h<wr.top||p.t>wr.bottom)){q.ic.style.display='none';return}   // only one pushed right off the map goes
+    const tp=Math.max(7,Math.min(q.h-7,q.y-p.t));q.d.classList.add(p.k>0?'rt':'lt');q.d.style.setProperty('--tp',tp+'px');
+    // the lead: from the pointer's tip back to the arc end, when the label sits away from it
+    const tx=p.k>0?-9:q.w+9,ax=q.x-p.l,ay=q.y-p.t,dx=ax-tx,dy=ay-tp,len=Math.hypot(dx,dy);
+    if(len>2)q.d.insertAdjacentHTML('beforeend',`<span class="ld" style="left:${tx}px;top:${tp}px;width:${len.toFixed(1)}px;transform:rotate(${(Math.atan2(dy,dx)*180/Math.PI).toFixed(1)}deg)"></span>`);
+    q.d.style.transformOrigin='0 0';q.d.style.transform=`${ROT.a?`rotate(${-ROT.a}deg) `:''}translate(${p.l-q.x}px,${p.t-q.y}px)`;
   });
 }
 function onGPS(err){if(tab==='play'&&map)update(err);else if($('#gpsc'))paintWelcomeGps()}
@@ -3094,7 +3220,7 @@ function renderCard(){
   const tot=r.holes.reduce((s,h)=>s+holeScore(h),0),par=r.holes.filter(played).reduce((s,h)=>s+h.par,0),toPar=tot-par;
   $('#main').innerHTML=`<section class="view">
     <div class="vhead"><div><h1>${esc(r.course)}</h1><span class="muted small">${esc(r.date)}${r.done?' · finished':' · in progress'}</span></div>
-    <div class="score">${tot||'–'}<small>${tot?(toPar>0?'+':'')+(toPar||'E')+' to par':''}</small></div></div>
+    <div class="score cscore${tot?'':' none'}">${tot||'–'}<small>${tot?(toPar>0?'+':'')+(toPar||'E')+' to par':''}</small></div></div>
     ${tot?nt?`<div class="netl"><span>Net <b>${nt.net}</b> · ${tp(nt.toPar)} net to par</span><span class="muted small">Course handicap ${nt.ch}${nt.rough?' · no rating/slope, so rough':''} · dots mark your strokes</span></div>`
       :`<p class="small muted netl0">Net score shows once you have a handicap (3 finished 18-hole rounds).</p>`:''}
     <table class="sc"><thead><tr><th>Hole</th><th>Par</th><th>Score</th><th>Putts</th><th>FW</th><th>GIR</th></tr></thead><tbody>
@@ -3486,6 +3612,19 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.41.0',date:'2026-12-17',
+    added:['After Next hole, if you are not at the next tee yet, a big arrow points the way there with the yards to go, like finding an AirTag. It closes by itself at the tee.',
+      'The practice round shows the arrow on the walk to hole 2.'],
+    changed:['The hole overview card uses the same type as the rest of the app.',
+      'The ‹ › hole arrows are gone from the top bar. Switch holes on the course map.',
+      'The panel under the bottom bar follows your finger as you drag it, and its buttons no longer crowd each other.',
+      'Putts, Penalty and Undo sit in one short row, and Penalty has a − button.',
+      'The hole overview marks each shot with a dot, and its label points to it so labels never pile up. It has no Undo now; Undo under the bar still fixes a hole.',
+      'The panel under the bar stays open while you play the hole if you opened it.',
+      'The scorecard total stands out in green, with its to-par on one line.',
+      'The course map has a green Back to hole button at the bottom, like the scorecard.',
+      'Swing arc labels line up: club names on one side, reaches on the other, spread up or down when they crowd, with longer pointers and a thin line back to their arc. Every arc keeps its labels when you zoom out.'],
+    fixed:['Penalties no longer go back to 0 after 3.','The edge of the hole no longer flashes green while the map pans out after Mark hole.','The tee shot label no longer hides under the overview card.']},
   {v:'v1.40.0',date:'2026-12-17',
     added:['Swipe up on the bottom bar for the last shot, putts, Pen and Undo.'],
     changed:['The bottom bar keeps just your score and Mark shot, so the map gets more room.',
@@ -3698,7 +3837,7 @@ const TUT_STEPS=[
   {sec:T1,...onPlay('setup'),t:'#tee',title:'Tee off',body:'Tap Tee off to start the round.',done:()=>!!cur()},
   /* the round screen, standing on the first tee */
   {sec:T2,...onHole(1),ov:true,title:'The round screen',body:'Your hole on a map, with you on it. Yardages sit at the top, your score and shot buttons at the bottom, and it all updates as you walk.',next:'Next'},
-  {sec:T2,...onHole(1),t:'.hbar',title:'The top bar',body:'Hole 1 is a par 4, and this is its length. When you walk onto the next tee, Carry moves to that hole by itself, so you rarely need the arrows.',next:'Next'},
+  {sec:T2,...onHole(1),t:'.hbar',title:'The top bar',body:'Hole 1 is a par 4, and this is its length. When you walk onto the next tee, Carry moves to that hole by itself. To jump to another hole, tap it on the course map in the round menu.',next:'Next'},
   {sec:T2,...onHole(1),t:'#satc',title:'GPS signal',body:'This shows how good your GPS fix is. Four bars is good. With one bar or less it turns orange and shows how far off your yardages could be. This one is a sample.',next:'Next'},
   {sec:T2,...onHole(1),t:'#yd',title:'Your yardages',body:'The back, middle and front of the green from where you stand, with the club for the middle underneath. The grey dot is you; on the course it follows your GPS.',next:'Next'},
   {sec:T2,...onHole(1),t:()=>$('#yd .pl')?tutU([$('#yd .rec'),$('#yd .pl')]):$('#yd'),title:'Plays like',body:()=>{const pl=($('#yd .pl')?.textContent||'').replace(/[▲▼]/g,'').trim(),cn=$('#yd .rec .cn')?.textContent?.trim();
@@ -3710,7 +3849,7 @@ const TUT_STEPS=[
   {sec:T2,...onHole(1),t:'#menu',title:'Round menu',body:'The whole-course map, the scorecard, your stats, your bag and Finish round are all in here.',next:'Next'},
   {sec:T2,...onHole(1),enter:()=>setMore(false),t:'.ctrl',title:'Your score',body:'Your score adds itself up from the shots you mark. The bar keeps just that and Mark shot, so the map gets the room.',next:'Next'},
   {sec:T2,...onHole(1),t:'.ctrl',title:'More under the bar',body:'Swipe up on the bar, or tap the little handle on top, to open the rest.',done:()=>MORE},
-  {sec:T2,...onHole(1),enter:()=>setMore(true),leave:()=>setMore(false),t:'#more',title:'Penalties and Undo',body:'Pen adds a penalty stroke, and Undo takes back the last thing you added. Swipe down to tuck them away.',next:'Next'},
+  {sec:T2,...onHole(1),enter:()=>setMore(true),leave:()=>setMore(false),t:'#more',title:'Penalties and Undo',body:'Penalty + adds a penalty stroke and − takes one off. Undo takes back the last thing you added. Swipe down to tuck them away.',next:'Next'},
   /* playing hole 1 */
   {sec:T3,...onHole(1),t:tutClubs,title:'Mark your tee shot',body:()=>tutOpen()?'Carry saved this spot the moment you tapped Mark shot. Now hit, then pick the club you used. The three big clubs at the top are the ones on your swing arcs, and the rest of your bag sits below. Carry uses your pick to learn how far you hit each club.':'Tap Mark shot where you’re standing, before you swing. Pressing and holding it adds a stroke without a club.',done:()=>tutHole(1)?.shots.length>=1&&!tutOpen()},
   {sec:T3,...onHole(1),enter:()=>tutWalk(1,TUT_SPOT.drive,7000),t:'#yd',clear:true,at:'bottom',wait:true,next:'Next',title:'Walk to your ball',body:()=>TUT.walking?'The grey dot is you, walking down the fairway. Watch the yardages count down and the swing arcs move with you. The map follows along too.':'This is the heart of Carry. On the course you just walk, and everything on screen updates for where you’re standing.'},
@@ -3727,16 +3866,18 @@ const TUT_STEPS=[
   {sec:T3,...onHole(1),t:'#mark',title:'The tap-in',body:'A tap-in is a putt too, so tap Mark putt before you hit it.',done:()=>tutHole(1)?.putts>=2},
   {sec:T3,...onHole(1),enter:()=>setMore(true),leave:()=>setMore(false),t:()=>$('#pt')?.parentElement,title:'Fixing the count',body:'Forgot to mark a putt, or marked one too many? Under the bar, the − and + change your putts at any time.',next:'Next'},
   {sec:T3,...onHole(1),t:'#fin',title:'Holed it',body:'It dropped. Tap Mark hole standing at the hole. It adds no stroke: it marks where the hole was cut and closes the hole.',done:()=>!!HOV||cur()?.hole===1},
-  {sec:T3,...onHole(1),t:'#hovc',title:'How the hole went',body:'The map pans out to the whole hole as you played it, with your score. Tap Next hole to walk to the next tee, or Undo to reopen it.',done:()=>cur()?.hole===1},
+  {sec:T3,...onHole(1),t:'#hovc',title:'How the hole went',body:'The map pans out to the whole hole as you played it: a dot where each shot was, with its club, and your score. Tap Next hole to move on.',done:()=>cur()?.hole===1},
   /* hole 2 */
-  {sec:T3,...onHole(2),enter:()=>tutWalk(2,[50,365],3500),t:'#yd',clear:true,at:'bottom',wait:true,next:'Next',title:'On to hole 2',body:()=>TUT.walking?'Carry moved to hole 2 for you. Here’s the walk to the next tee.':'On the tee, the yardages are to the new green and the arcs are back for your tee shot.'},
+  /* v1.41.0: the walk to the next tee shows the Find the tee arrow, so it can be seen before a real round */
+  {sec:T3,...onHole(2),enter:()=>{previewPos=tutLL(...TUT_SPOT.tap1);preview=true;previewWhy='tut';walkOpen(1);tutWalk(2,[50,365],7000)},leave:()=>walkClose(),t:()=>$('#walk .wk-a')||$('#yd'),clear:true,at:'bottom',wait:true,next:'Next',title:'Find the next tee',body:()=>$('#walk')?'Not at the next tee yet? Carry points the way, like finding an AirTag. The arrow turns toward the tee and the yards count down.':'It closed by itself when you reached the tee. On the course the arrow uses your phone’s compass, or the way you’re walking.'},
+  {sec:T3,...onHole(2),t:'#yd',title:'On to hole 2',body:'On the tee, the yardages are to the new green and the arcs are back for your tee shot.',next:'Next'},
   {sec:T3,on:()=>tab==='card'||tab==='play'&&cur()?.hole===1,fix:onHole(2).fix,t:'#topar',title:'Your score',body:'Your score against par so far. Tap it to open the scorecard.',done:()=>tab==='card'},
   {sec:T3,...onCard,t:'.sc',title:'The scorecard',body:'Every hole with your score, putts, fairway and green. In a real round you can tap a hole here to go back and fix it.',next:'Next'},
   {sec:T3,...onCard,t:'#rbar',title:'Back to the round',body:'Tap Back to round to carry on.',done:()=>tab==='play'},
   {sec:T3,...onHole(2),t:'#menu',title:'The course map',body:'You can see the whole course at any time during a round. Tap the round menu.',done:()=>!!$('.sheet:not(.m-gone) #mmap')},
   {sec:T3,...onHole(2),t:'#mmap',title:'Open the map',body:'Tap Map.',done:()=>!!$('.cmapv')},
   {sec:T3,...onHole(2),ov:true,at:'bottom',title:'The whole course',body:'Every hole, numbered, with the one you’re playing standing out. It helps you find the next tee or see where a hole goes, and tapping a number takes you to that hole.',next:'Next'},
-  {sec:T3,...onHole(2),t:'#cmback',title:'Back to your hole',body:'Tap the arrow at the top left to go back to the hole you’re playing.',done:()=>!$('.cmapv')},
+  {sec:T3,...onHole(2),t:'#cmgo',title:'Back to your hole',body:'Tap Back to hole at the bottom to go back to the hole you’re playing.',done:()=>!$('.cmapv')},
   {sec:T3,...onHole(2),cam:()=>[camArcs(),.1,19],t:tutClubs,title:'Hole 2 is a par 3',body:()=>tutOpen()?'Spot saved. Hit, then pick the club you used.':'From this tee the solid arc is the club that reaches the green. Tap Mark shot, then swing.',done:()=>tutHole(2)?.shots.length>=1&&!tutOpen()},
   {sec:T3,...onHole(2),enter:()=>tutWalk(2,TUT_SPOT.green2,6000),t:'#yd',clear:true,at:'bottom',wait:true,next:'Next',title:'Onto the green',body:()=>TUT.walking?'Your tee shot finished on the green. Follow the dot as it walks there.':'On the green again, off to the left this time, so Carry is back in putting view.'},
   {sec:T3,...onHole(2),t:'#mark',title:'One putt to go',body:'Tap Mark putt for this one, and it drops.',done:()=>tutHole(2)?.putts>=1},
@@ -3906,7 +4047,7 @@ go('play');
 setTimeout(checkWhatsNew,700);
 setTimeout(runQueue,1500);
 window.__yb={ // hooks for automated tests only; nothing in the app calls these
-  get S(){return S},get map(){return map},slopeArrows,slopeRead,slopeSteep,slopeWords,gpsLevel,playsLike,plWhy,get target(){return target},get tut(){return TUT},tutBack,get tab(){return tab},go,tutStart,tutEnd,tutNext,ROT,turn,courseOf,cur,screenPt,playerPos,greenOf,buildCourse,fmb,frontCarry,handicap,clubAverages,setPreview(p){preview=true;previewPos=p;update()},holeAt,autoHole,PV,AH,setLive(p,a){me=p;acc=a??5;preview=false;previewWhy=null;forceLive=true;onGPS()}};
+  get S(){return S},get map(){return map},slopeArrows,slopeRead,slopeSteep,slopeWords,walkOpen,walkClose,get walk(){return WALK},gpsLevel,playsLike,plWhy,get target(){return target},get tut(){return TUT},tutBack,get tab(){return tab},go,tutStart,tutEnd,tutNext,ROT,turn,courseOf,cur,screenPt,playerPos,greenOf,buildCourse,fmb,frontCarry,handicap,clubAverages,setPreview(p){preview=true;previewPos=p;update()},holeAt,autoHole,PV,AH,setLive(p,a){me=p;acc=a??5;preview=false;previewWhy=null;forceLive=true;onGPS()}};
 }
 </script>
 </body>
