@@ -1807,10 +1807,70 @@ function teeTag(n,c,col){const k=teeCol(c,n,col).split('/').filter(Boolean).map(
 const num=(v,f)=>{const x=f(v);return isFinite(x)&&x>0?x:null};
 /* store rating/slope for tee t (blank both to forget them); c.rating/slope follow the tees in use */
 function setTee(c,t,rating,slope,color){
-  if(t){c.tees=c.tees||{};const col=color||c.tees[t]?.color;if(rating||slope)c.tees[t]={rating,slope,...(col?{color:col}:{})};else delete c.tees[t];c.tee=t}
+  if(t){c.tees=c.tees||{};const col=color||c.tees[t]?.color;if(rating||slope)c.tees[t]={...c.tees[t],rating,slope,...(col?{color:col}:{})};else delete c.tees[t];c.tee=t}
   else c.tee=null;
   c.rating=rating;c.slope=slope;
 }
+/* ===== tees from GolfCourseAPI, through Carry's own Cloudflare Worker (worker/ in the repo), which
+   keeps the API key off this public site and remembers every course it looks up. Off until TEE_API
+   holds the Worker's address. It adds tees you haven't saved and fills blanks in ones you have; it
+   never changes a rating or slope you entered. */
+const TEE_API_URL='';   // the Worker's address goes here once it's set up
+const TEE_API=(()=>{try{return localStorage.getItem('carry.teeApi')||''}catch(_){return''}})()||TEE_API_URL;   // a saved address wins, for tests and for trying a Worker first
+const teeApiOn=()=>!!TEE_API&&navigator.onLine!==false;
+async function teeApi(p){const r=await fetch(TEE_API.replace(/\/+$/,'')+p);
+  if(!r.ok){const e=new Error((await r.json().catch(()=>({}))).error||'HTTP '+r.status);e.status=r.status;throw e}return r.json()}
+const nameKey=s=>String(s||'').toLowerCase().replace(/\b(golf|country|club|course|links|cc|gc|the|and|at|of)\b/g,'').replace(/[^a-z0-9]/g,'');
+const teeQ=s=>String(s||'').normalize('NFKC').replace(/[^\p{L}\p{N} &'’.,()\/-]/gu,' ').replace(/\s+/g,' ').trim().slice(0,60);
+/* the database's matches, closest first; km only where it knows where the course is. It picks one by
+   itself only when one course is within 3 km, or one of several there has this course's name */
+async function lookupTees(c){
+  const q=teeQ(c.name);if(q.length<3)return{pick:null,list:[]};
+  let list=(await teeApi('/search?q='+encodeURIComponent(q))).courses||[];
+  const short=teeQ(c.name.replace(/\b(golf\s+(course|club|links)|country\s+club|golf)\b/ig,''));
+  if(!list.length&&short.length>=3&&short!==q)list=(await teeApi('/search?q='+encodeURIComponent(short))).courses||[];
+  const m=list.map(x=>({...x,km:x.lat!=null&&x.lon!=null&&c.pos?hav(c.pos,[x.lat,x.lon])/1000:null})).sort((a,b)=>(a.km??1e9)-(b.km??1e9));
+  const near=m.filter(x=>x.km!=null&&x.km<=3),k=nameKey(c.name);
+  const named=near.filter(x=>{const a=nameKey(x.name),b=nameKey(x.club);return(a&&(k.includes(a)||a.includes(k)))||(b&&(k.includes(b)||b.includes(k)))});
+  return{pick:near.length===1?near[0]:named.length===1?named[0]:null,list:m};
+}
+/* women's tees with the same name as men's go in as "Red (W)", so both sets of numbers are kept */
+function mergeTees(c,d){
+  c.tees=c.tees||{};const have=n=>Object.keys(c.tees).find(x=>x.toLowerCase()===n.toLowerCase());let added=0,filled=0;
+  const male=d.tees?.male||[],mn=new Set(male.map(t=>String(t.name).toLowerCase()));
+  [...male.map(t=>[t,String(t.name).trim()]),...(d.tees?.female||[]).map(t=>[t,String(t.name).trim()+(mn.has(String(t.name).toLowerCase())?' (W)':'')])].forEach(([t,n])=>{
+    n=n.slice(0,20);const rating=num(t.rating,parseFloat),slope=num(t.slope,v=>parseInt(v));if(!n||!(rating||slope))return;
+    const extra={...(t.yards>0?{yards:t.yards}:{}),...(t.par>0?{par:t.par}:{})},h=have(n);
+    if(!h){const col=teeCol(null,n.replace(/ \(W\)$/,''));c.tees[n]={rating,slope,...extra,...(col?{color:col}:{})};added++;return}
+    const e=c.tees[h];let f=0;
+    if(e.rating==null&&rating){e.rating=rating;f=1}if(e.slope==null&&slope){e.slope=slope;f=1}
+    for(const x in extra)if(e[x]==null){e[x]=extra[x];f=1}filled+=f});
+  c.teeApi={id:d.id,at:Date.now()};delete c.teeMiss;
+  return{added,filled};
+}
+async function applyTees(c,id){const n=mergeTees(c,await teeApi('/course/'+encodeURIComponent(id)));save();return n}
+const teeErr=e=>e?.status===429?'Tee lookups are used up for today. Try again tomorrow.':'Couldn’t look up tees right now.';
+/* round setup: look once, by itself, for a course with no lookup yet (a miss waits 30 days) */
+function autoTees(c,after){
+  if(!teeApiOn()||!c||c.demo||c.teeApi||(c.teeMiss&&Date.now()-c.teeMiss<30*864e5))return;
+  lookupTees(c).then(async({pick})=>{if(!pick){c.teeMiss=Date.now();save();return}
+    const n=await applyTees(c,pick.id);if(n.added+n.filled)after(n)}).catch(()=>{});
+}
+/* the course sheet's Find tees online: picks by itself when it can, else lists the matches */
+async function findTees(c,b,done){
+  const t0=b.textContent;b.disabled=true;b.textContent='Looking…';
+  try{const {pick,list}=await lookupTees(c);
+    if(pick){const n=await applyTees(c,pick.id);done(n);return}
+    if(!list.length){c.teeMiss=Date.now();save();toast('No match for this course in the course database.');return}
+    sheet(`<h3>Which course is it?</h3><p class="small muted" style="margin:-4px 0 12px">Pick ${esc(c.name)} from the course database.</p>
+      <div class="list">${list.slice(0,8).map((x,i)=>`<button class="item" data-tm="${i}"><span><b>${esc(x.name&&x.club&&x.name!==x.club?`${x.club} · ${x.name}`:x.club||x.name)}</b><span class="cplace">${esc([x.city,x.state].filter(Boolean).join(', '))}${x.km!=null?` · ${x.km<10?x.km.toFixed(1):Math.round(x.km)} km away`:''}</span></span></button>`).join('')}</div>
+      <button class="btn ghost" id="tmno" style="width:100%;margin-top:8px">None of these</button>`,el=>{
+      el.querySelectorAll('[data-tm]').forEach(x=>x.onclick=async()=>{el.remove();try{done(await applyTees(c,list[+x.dataset.tm].id))}catch(e){toast(teeErr(e))}});
+      el.querySelector('#tmno').onclick=()=>{el.remove();c.teeMiss=Date.now();save()}})}
+  catch(e){toast(teeErr(e))}
+  finally{b.disabled=false;b.textContent=t0}
+}
+const teeNote=n=>n.added?`Added ${n.added} ${n.added===1?'set':'sets'} of tees from the course database. Check them against the scorecard.`:'Filled in missing numbers from the course database.';
 /* Other…: name the tees and pick their colour. done(name, colourKey) */
 function teePicker(c,taken,done){
   const used=new Set(taken.map(n=>teeCol(c,n)).filter(k=>k&&!k.includes('/')));
@@ -1867,12 +1927,13 @@ function renderSetup(){
   const fill=()=>{const v=tee&&(c.tees||{})[tee],src=v||(legacy&&(tee||!teeNames(c).length)?legacy:null)||(!tee?{rating:c.rating,slope:c.slope}:null);
     $('#cr').value=src?.rating??'';$('#sl').value=src?.slope??'';
     $('#crl').textContent=tee?`Rating and slope · ${tee} tees`:'Course rating and slope';
-    $('#crh').textContent=v?''
+    $('#crh').textContent=v?(v.yards?`${v.yards} yards${v.par?` · par ${v.par}`:''}`:'')
       :legacy&&src?(tee?`Filled in from your last round here. They'll be saved for the ${tee} tees.`:'Filled in from your last round here. Tap Add your tees to keep them with your tees.')
       :tee?`On the scorecard for the ${tee} tees, or the USGA course rating lookup. Saved with these tees for next time.`
       :teeNames(c).length?'Pick your tees, or leave them off for a rough handicap based on par.':'Tap Add your tees to save a rating and slope for each set of tees, from the scorecard or the USGA course rating lookup. Leave blank for a rough handicap based on par.'};
   const keep=()=>setTee(c,tee,num($('#cr').value,parseFloat),num($('#sl').value,v=>parseInt(v)),ecol[tee]);
   drawTees();fill();
+  autoTees(c,n=>{if(pcourse===c&&$('#tees')){drawTees();fill();toast(teeNote(n))}});
   $('#back').onclick=()=>playStep('find');
   document.querySelectorAll('[data-nh]').forEach(b=>b.onclick=()=>{nh=b.dataset.nh;document.querySelectorAll('[data-nh]').forEach(x=>x.setAttribute('aria-checked',x===b))});
   $('#comp').onchange=e=>{S.settings.comp=e.target.checked;$('#comprow').hidden=!e.target.checked;save()};
@@ -3399,18 +3460,19 @@ function courseSheet(id){
     <h4 class="lbl">Tees</h4>${legacy}
     <table class="teetab"><thead><tr><th><span class="vh">Tees</span></th><th>Rating</th><th>Slope</th></tr></thead><tbody id="tt">${teeNames(c).map(n=>row(n,c.tees[n])).join('')}</tbody></table>
     <p class="small muted" id="tnone"${teeNames(c).length?' hidden':''}>No tees saved yet. Add them here, or on round setup with Add your tees. Tees show on setup once they have a rating or slope.</p>
-    <div class="tees small" id="tadd"><button id="taddb">+ Add tees</button></div>
+    <div class="tees small" id="tadd"><button id="taddb">+ Add tees</button>${TEE_API?'<button id="tfind">Find tees online</button>':''}</div>
     <div class="row"><button class="btn pri" id="csplay" style="flex:1">Play</button><button class="btn" id="cslater" style="flex:1">${isLater(c.id)?'Remove from saved':'Save for later'}</button></div>
     <button class="btn ghost danger" id="csdel" style="width:100%;margin-top:8px">Delete course</button></div>`,el=>{
     const tb=el.querySelector('#tt');
     /* rating and slope save as you type; clearing both forgets those tees */
     const bind=tr=>tr.querySelectorAll('input').forEach(i=>i.onchange=()=>{const n=tr.dataset.t,r=num(tr.querySelector('[data-k=rating]').value,parseFloat),sl=num(tr.querySelector('[data-k=slope]').value,v=>parseInt(v));
-      c.tees=c.tees||{};const col=c.tees[n]?.color||pend[n];if(r||sl)c.tees[n]={rating:r,slope:sl,...(col?{color:col}:{})};else delete c.tees[n];
+      c.tees=c.tees||{};const col=c.tees[n]?.color||pend[n];if(r||sl)c.tees[n]={...c.tees[n],rating:r,slope:sl,...(col?{color:col}:{})};else delete c.tees[n];
       if(c.tee===n){c.rating=r;c.slope=sl;if(!r&&!sl)c.tee=null}save()});
     tb.querySelectorAll('tr').forEach(bind);
     el.querySelector('#taddb').onclick=()=>teePicker(c,[...tb.querySelectorAll('tr')].map(t=>t.dataset.t),(n,col)=>{
       const had=[...tb.querySelectorAll('tr')].find(t=>t.dataset.t===n);if(had)return had.querySelector('input').focus();
       if(col)pend[n]=col;el.querySelector('#tnone').hidden=true;tb.insertAdjacentHTML('beforeend',row(n,null));const tr=tb.lastElementChild;bind(tr);tr.querySelector('input').focus()});
+    const tf=el.querySelector('#tfind');if(tf)tf.onclick=()=>findTees(c,tf,n=>{el.remove();courseSheet(id);toast(n.added+n.filled?teeNote(n):'Your tees already have these numbers.')});
     el.querySelector('#csplay').onclick=()=>{el.remove();pcourse=c;pstep='setup';go('play')};
     el.querySelector('#cslater').onclick=()=>{if(isLater(c.id)){el.remove();removeLater(c.id)}else{addLater(c,c.lastHoles&&holeChoices(c).some(o=>o[0]===c.lastHoles)?c.lastHoles:holeChoices(c)[0][0]);el.remove();refreshLaterViews();toast('Saved for later: tee off from the Play screen')}};
     el.querySelector('#csdel').onclick=()=>confirm2(`Delete ${c.name}? Its rounds and scores are kept.`,()=>{el.remove();deleteSaved(c.id,null)});
@@ -4131,7 +4193,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 go('play');
 setTimeout(checkWhatsNew,700);
 setTimeout(runQueue,1500);
-window.__yb={ // hooks for automated tests only; nothing in the app calls these
+window.__yb={mergeTees,lookupTees, // hooks for automated tests only; nothing in the app calls these
   get S(){return S},get map(){return map},slopeArrows,slopeRead,slopeSteep,slopeWords,walkOpen,walkClose,get walk(){return WALK},gpsLevel,playsLike,plWhy,get target(){return target},get tut(){return TUT},tutBack,get tab(){return tab},go,tutStart,tutEnd,tutNext,ROT,turn,courseOf,cur,screenPt,playerPos,greenOf,buildCourse,fmb,frontCarry,handicap,clubAverages,setPreview(p){preview=true;previewPos=p;update()},holeAt,autoHole,PV,AH,setLive(p,a){me=p;acc=a??5;preview=false;previewWhy=null;forceLive=true;onGPS()}};
 }
 </script>
