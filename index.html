@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.39.6">
+<html lang="en" data-version="v1.40.0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -220,6 +220,13 @@ body.focus nav.tabs{display:none}
 #map.rot .tgt div{transform-origin:0 0;transform:rotate(var(--unrot)) translate(-50%,-130%)}
 .arcl div{transform:translate(6px,-50%);font-size:12px;font-weight:700;padding:2px 7px;opacity:.88}
 .arcl div i{font-style:normal;color:var(--mute);font-weight:600}
+/* v1.40.0: a pointer on each label points back at its arc end (placed by arcLabels) */
+.arcl div{position:relative;box-shadow:none;filter:drop-shadow(0 1px 3px rgba(0,0,0,.4))}
+.arcl div.lt::after,.arcl div.rt::after,.arcl div.up::after,.arcl div.dn::after{content:"";position:absolute;width:0;height:0;border:6px solid transparent}
+.arcl div.rt::after{right:100%;top:calc(var(--tp,50%) - 6px);border-right-color:var(--bg);border-left-width:0}
+.arcl div.lt::after{left:100%;top:calc(var(--tp,50%) - 6px);border-left-color:var(--bg);border-right-width:0}
+.arcl div.up::after{top:100%;left:calc(50% - 6px);border-top-color:var(--bg);border-bottom-width:0}
+.arcl div.dn::after{bottom:100%;left:calc(50% - 6px);border-bottom-color:var(--bg);border-top-width:0}
 .arcl.on div{font-size:13px;font-weight:800;opacity:1}
 #map.rot .arcl div{transform:rotate(var(--unrot)) translate(6px,-50%)}
 .arcr div{transform:translate(calc(-100% - 6px),-50%)}
@@ -259,20 +266,27 @@ body.focus nav.tabs{display:none}
 .tgt{background:none;border:0}
 .tgt div{background:var(--bg);color:var(--ink);font:800 14px "Public Sans",system-ui,sans-serif;padding:3px 7px;border-radius:8px;white-space:nowrap;box-shadow:0 1px 6px rgba(0,0,0,.35);transform:translate(-50%,-130%);display:inline-block}
 .ctrl{padding:8px 10px calc(8px + var(--safe-b));display:grid;gap:8px;background:var(--bg);border-top:1px solid var(--line)}
-.ctrl .top{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center}
-/* off the green Putts is hidden and Pen takes the middle: it grows to fill the row (v1.37.5) */
-.ctrl .row>#penstep{flex:1;justify-content:space-between;min-height:58px;padding:0 10px 0 6px;gap:8px}
-.ctrl .row>#penstep label{font-size:16px;padding-left:10px}
-.ctrl .row>#penstep button{width:52px;height:52px;font-size:30px;order:2}
-.ctrl .row>#penstep b{font-size:26px;min-width:34px;order:1;margin-left:auto}
+/* v1.40.0: the bar shows only the score and Mark shot; the rest sits in a panel that a swipe up opens */
+.ctrl{touch-action:none}
+.ctrl .main{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center}
+.grab{justify-self:center;width:72px;height:16px;margin:-6px 0 -6px;padding:0;display:grid;place-items:center;background:none;border:0}
+.grab i{display:block;width:40px;height:5px;border-radius:3px;background:var(--mute);opacity:.5;transition:opacity .2s}
+.ctrl.open .grab i{opacity:.8}
+.more{display:grid;gap:8px;max-height:0;opacity:0;overflow:hidden;visibility:hidden;margin-bottom:-8px;transition:max-height .32s var(--ease-out),opacity .2s,visibility 0s .32s,margin .32s var(--ease-out)}
+.ctrl.open .more{max-height:240px;opacity:1;visibility:visible;margin-bottom:0;transition:max-height .32s var(--ease-out),opacity .25s .05s,visibility 0s,margin .32s var(--ease-out)}
+.more .mrow{display:flex;gap:8px;align-items:stretch}
+.more .mrow>.step{flex:1;justify-content:space-between;min-height:52px;padding-right:4px}
+.more .mrow>.step b{font-size:20px;min-width:28px;margin-left:auto}
+.more #penstep b{margin-right:2px}
+.more #undo{flex:none;min-width:92px}
 .score{font-family:Newsreader;font-size:34px;font-weight:600;min-width:48px;text-align:center;line-height:1}
 .score small{display:block;font:600 11px "Public Sans",system-ui,sans-serif;color:var(--mute)}
 .step{display:flex;align-items:center;gap:4px;background:var(--panel);border-radius:12px}
 .step button{width:44px;height:44px;font-size:22px;font-weight:700}
 .step b{min-width:22px;text-align:center;font-variant-numeric:tabular-nums}
 .step label{font-size:12px;color:var(--mute);font-weight:700;padding-left:8px}
-.acts{display:grid;grid-template-columns:3fr 1fr;gap:8px}
-.acts.pm{grid-template-columns:1fr 1fr .7fr}
+.acts{display:grid;grid-template-columns:1fr;gap:8px}
+.acts.pm{grid-template-columns:1fr 1fr}
 #fin{white-space:nowrap;background:var(--acc);color:var(--on-acc)}
 #mark,#fin{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;transition:transform .5s,filter .5s}
 #mark small,#fin small{font-size:11px;font-weight:500;opacity:.75;margin-top:2px}
@@ -707,20 +721,21 @@ nav.tabs button[aria-current=true] svg{animation:m-tab .44s var(--spring)}
 nav.tabs button svg{width:25px;height:25px}
 nav.tabs .ti-f,nav.tabs button[aria-current=true] .ti-o{display:none}
 nav.tabs button[aria-current=true] .ti-f{display:block}
-/* weather (v1.31.0): a card on the welcome art and a wind chip on the round screen. No backdrop blur
+/* weather (v1.31.0): the welcome screen's top bar and a wind chip on the round screen. No backdrop blur
    on the welcome card: the art behind it pans, and re-blurring every frame would cost battery */
-.wx{align-self:flex-start;display:flex;align-items:center;gap:10px;margin-top:18px;padding:10px 16px 10px 12px;border-radius:22px;background:rgba(8,32,16,.5);border:1px solid rgba(255,255,255,.18);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.35)}
-.wx.hide{display:none}
-.wx .wi{width:34px;height:34px;flex:none}
-.wx .wt b{font-size:28px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-.wx .wd{display:grid;gap:1px;padding-left:10px;border-left:1px solid rgba(255,255,255,.25)}
-.wx .w1{font-size:15px;font-weight:650;white-space:nowrap}
-.wx .w2{font-size:13px;opacity:.92;font-variant-numeric:tabular-nums;white-space:nowrap}
 .wa{display:inline-block;width:13px;height:13px;vertical-align:-2px;flex:none}
-.wl-cards{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}.wl-cards .wx{margin-top:18px}
-.gpsc{gap:8px;text-align:left;font:inherit}
-.gpsc .sat-i{width:26px;height:26px;flex:none}.gpsc .sat-b{width:24px;height:20px;flex:none}
-.gpsc .gw{display:grid;font-size:15px;font-weight:800;letter-spacing:.04em;white-space:nowrap}.gpsc .gw small{font-size:12px;font-weight:600;letter-spacing:0;opacity:.88}
+/* v1.40.0: weather and GPS share one slim bar at the top of the welcome screen */
+.wl-bar{display:flex;align-items:center;gap:10px;align-self:stretch;margin-top:6px;min-height:36px;padding:4px 12px;border-radius:18px;background:rgba(8,32,16,.42);border:1px solid rgba(255,255,255,.16);color:#fff;font-size:13px;text-shadow:0 1px 2px rgba(0,0,0,.35);overflow:hidden}
+.wl-bar:not(:has(>:not(.hide))){display:none}
+.wb{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+.wb.hide{display:none}
+.wb .wi{width:20px;height:20px;flex:none}
+.wb b{font-size:14px;font-weight:750}
+.wb .w1{font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.wb .w2{opacity:.9}
+.gpsc{margin-left:auto;padding:0;background:none;border:0;color:inherit;font:inherit;text-shadow:inherit}
+.gpsc .sat-i{width:17px;height:17px;flex:none}.gpsc .sat-b{width:16px;height:13px;flex:none}
+.gpsc .gw{font-weight:700}
 .sat-b rect{fill:currentColor}.sat-b rect.off{opacity:.28}
 .gpsc.lv4 .sat-b,.gpsc.lv3 .sat-b{color:#9be37a}.gpsc.lv2 .sat-b{color:#ffd166}.gpsc.lv1 .sat-b,.gpsc.lv0 .sat-b{color:#ff9f6b}
 .chip.sat{display:flex;align-items:center;gap:4px;padding:5px 10px;color:var(--ink)}.chip.sat .sat-i{width:17px;height:17px}.chip.sat .sat-b{width:17px;height:14px;color:var(--acc2)}
@@ -1239,11 +1254,12 @@ function getWx(pos){
   }).catch(()=>w&&w.pos&&hav(w.pos,pos)<20000&&Date.now()-w.at<6*3600e3?w:null).finally(()=>{clearTimeout(tm);wxBusy=null});
   return wxBusy;
 }
-/* welcome screen: a small card under "Let's play" */
+/* welcome screen: the weather in the slim bar at the top (v1.40.0, Jason: "move to fill into a linear
+   bar at the top, i don't need them to be front and center"; a card under "Let's play" before) */
 async function fillWelcomeWx(){
   if(TUT)return;                                              // the practice round asks for no location
   const show=w=>{const el=$('#wx');if(!el||!w||w.t==null)return;const [sky,ic]=wxKind(w.code,w.day);
-    el.innerHTML=`${wxSvg(ic,'wi')}<span class="wt"><b>${w.t}°</b></span><span class="wd"><span class="w1">${esc(sky)}${w.rain!=null&&w.rain>=10?` · ${w.rain}% rain`:''}</span><span class="w2">${w.ws<3?'Calm':`${windArrow(w.wd)} ${w.ws} mph ${compass(w.wd)}${w.wg>w.ws+4?` · gusts ${w.wg}`:''}`}</span></span>`;
+    el.innerHTML=`${wxSvg(ic,'wi')}<b>${w.t}°</b><span class="w1">${esc(sky)}${w.rain!=null&&w.rain>=10?` · ${w.rain}% rain`:''}</span><span class="w2">${w.ws<3?'Calm':`${windArrow(w.wd)} ${w.ws} mph${w.wg>w.ws+4?` · gusts ${w.wg}`:''}`}</span>`;
     el.classList.remove('hide')};
   if(S.wx&&Date.now()-S.wx.at<6*3600e3)show(S.wx);           // last reading straight away
   let pos=me;
@@ -1361,11 +1377,12 @@ function renderWelcome(){
   const FLAG=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 20.5V3.5"/><path d="M7 4h9.4a.7.7 0 0 1 .55 1.13L14.6 8l2.35 2.87a.7.7 0 0 1-.55 1.13H7" fill="currentColor"/><path d="M3 20.6c1.2-.7 2.6-1 4-1s2.8.3 4 1"/></svg>`;
   $('#main').innerHTML=`<section class="view pflow welcome">
     ${welcomeArt()}
+    <div class="wl-bar"><div class="wb hide" id="wx" aria-live="polite"></div><button class="wb gpsc hide" id="gpsc"></button></div>
     <div class="wl-hero">
       <p class="eyebrow">${hi}</p>
       <h1>Let’s play</h1>
       <p class="lede">Pick a course and Carry handles the yardages and the card.</p>
-      <div class="wl-cards"><div class="wx hide" id="wx" aria-live="polite"></div><button class="wx gpsc hide" id="gpsc"></button></div></div>
+    </div>
     <div class="wl-foot">${one?`<button class="wl-quick" id="quickgo">${FLAG}<span><b>${esc(one.c.name)}</b><small>Saved for later${one.lbl?' · '+esc(one.lbl):''}${one.tee?' · '+esc(one.tee)+' tees':''} · Tee off now</small></span></button><button class="wl-qx" id="quickx" aria-label="Remove from Saved for later">×</button>`
       :L.length?`<button class="wl-quick" id="quicklist">${FLAG}<span><b>Saved for later</b><small>${L.length} courses · Pick one to tee off</small></span><i class="wl-n" aria-hidden="true">${L.length}</i></button>`:''}
       <button class="btn big wl-go" id="start">${L.length?'Choose a course':'Start a round'}</button>
@@ -1385,14 +1402,14 @@ function renderWelcome(){
 async function fillWelcomeGps(){
   const el=$('#gpsc');if(!el||TUT)return;
   const st=await locState();if(!$('#gpsc'))return;
-  if(st==='denied'){el.innerHTML=`${SAT_SVG}${gpsBars(0)}<span class="gw">Location blocked<small>Tap for how to fix</small></span>`;el.onclick=locHelpSheet;el.classList.remove('hide');return}
-  if(st==='prompt'){el.innerHTML=`${SAT_SVG}${gpsBars(0)}<span class="gw">GPS off<small>Tap to check the signal</small></span>`;el.onclick=()=>{startGPS();paintWelcomeGps()};el.classList.remove('hide');return}
+  if(st==='denied'){el.innerHTML=`${SAT_SVG}${gpsBars(0)}<span class="gw">Location blocked</span>`;el.onclick=locHelpSheet;el.classList.remove('hide');return}
+  if(st==='prompt'){el.innerHTML=`${SAT_SVG}${gpsBars(0)}<span class="gw">GPS off</span>`;el.onclick=()=>{startGPS();paintWelcomeGps()};el.classList.remove('hide');return}
   startGPS();paintWelcomeGps();
 }
 function paintWelcomeGps(){
   const el=$('#gpsc');if(!el||TUT)return;const L=gpsLevel(me?acc:null);
-  el.innerHTML=`${SAT_SVG}${gpsBars(L.b)}<span class="gw">${L.w.toUpperCase()}<small>${me?`Distances within about ${Math.round(L.y)} yd`:'Looking for a signal…'}</small></span>`;
-  el.className='wx gpsc lv'+L.b;el.onclick=()=>toast(me?'Bars come from how sure your phone is of its position. Open sky gives the best signal.':'Waiting for your phone to find its position');
+  el.innerHTML=`${SAT_SVG}${gpsBars(L.b)}<span class="gw">${me?esc(L.w):'Finding GPS'}</span>`;
+  el.className='wb gpsc lv'+L.b;el.onclick=()=>toast(me?`${L.w} · distances within about ${Math.round(L.y)} yd. Open sky gives the best signal.`:'Waiting for your phone to find its position');
 }
 /* ===== Save for later (v1.35.0): several courses, each with its holes choice; the course itself
    (map, tees, ratings) lives in S.courses whether or not it's on this list ===== */
@@ -1863,7 +1880,7 @@ let map=null,L_={},target=null;
 function destroyMap(){stopGlide(false);if(map){map.remove();map=null;L_={}}}
 let lastView=null;
 function renderHole(){
-  fwOpen=false;HOV=null;
+  fwOpen=false;HOV=null;MORE=false;
   /* a new round or hole: drop the tap-to-measure spot, the preview dot and putting state, so a
      spot from another course (or hole) never stays on the map (Jason saw a 5508 yd line) */
   {const r0=cur(),k=r0&&r0.id+':'+r0.hole;if(k!==lastView){if(!lastView||lastView.split(':')[0]!==r0?.id)previewPos=null;target=null;PV.on=false;PV.off=false;PV.left=false;lastView=k}}
@@ -1882,15 +1899,19 @@ function renderHole(){
       <div class="haz" id="haz"></div>
     </div>
     <div class="ctrl">
-      <div class="ctop"><div class="fw fwc hide" id="fw"></div><div class="lastshot hide" id="ls"><span class="lschip" id="lsv"></span></div></div>
-      <div class="top">
-        <div class="score" id="sc">${holeScore(rh)||'–'}<small>score</small></div>
-        <div class="row" style="justify-content:center">
+      <button class="grab" id="grab" aria-label="More: last shot, putts, penalty and Undo" aria-expanded="false"><i></i></button>
+      <div class="more" id="more">
+        <div class="ctop"><div class="fw fwc hide" id="fw"></div><div class="lastshot hide" id="ls"><span class="lschip" id="lsv"></span></div></div>
+        <div class="mrow">
           <div class="step" id="ptstep"><label>Putts</label><button data-p="-1" aria-label="Fewer putts">−</button><b id="pt">${rh.putts}</b><button data-p="1" aria-label="More putts">+</button></div>
+          <div class="step" id="penstep"><label>Pen</label><b id="pn">${rh.pen}</b><button data-pen aria-label="Add penalty">+</button></div>
+          <button class="btn" id="undo">Undo</button>
         </div>
-        <div class="step" id="penstep"><label>Pen</label><button data-pen aria-label="Add penalty">+</button><b id="pn">${rh.pen}</b></div>
       </div>
-      <div class="acts" id="acts"><button class="btn pri" id="mark">Mark shot<small>Hold to add a stroke only</small></button><button class="btn pri fin hide" id="fin">Mark hole<small>Next hole ›</small></button><button class="btn" id="undo">Undo</button></div>
+      <div class="main">
+        <div class="score" id="sc">${holeScore(rh)||'–'}<small>score</small></div>
+        <div class="acts" id="acts"><button class="btn pri" id="mark">Mark shot<small>Hold to add a stroke only</small></button><button class="btn pri fin hide" id="fin">Mark hole<small>Next hole ›</small></button></div>
+      </div>
     </div></section>`;
   $('#menu').onclick=roundMenu;
   ['touchstart','touchmove','pointerdown','pointermove','mousedown','wheel'].forEach(t=>$('#haz').addEventListener(t,e=>e.stopPropagation(),{passive:true})); // swiping the hazard chips never pans the map
@@ -1916,7 +1937,7 @@ function renderHole(){
   mk.addEventListener('pointerdown',()=>{held=false;mk.classList.add('holding');hold=setTimeout(()=>{held=true;endHold();navigator.vibrate&&navigator.vibrate(30);guard(rh,()=>{if(puttHere(rh))return;rh.shots.push({club:null,pos:null});save();refreshCtrl();toast('Stroke added')})},500)});
   ['pointerup','pointerleave','pointercancel'].forEach(e=>mk.addEventListener(e,endHold));
   mk.addEventListener('contextmenu',e=>e.preventDefault());
-  mk.onclick=()=>{if(held){held=false;return}const moved=autoHole(playerPos(),'mark'),r2=cur(),h2=moved?r2.holes.find(h=>h.n===r2.hole+1):rh;guard(h2,()=>{if(!puttHere(h2))clubSheet(h2)})};
+  mk.onclick=()=>{if(held){held=false;return}setMore(false);const moved=autoHole(playerPos(),'mark'),r2=cur(),h2=moved?r2.holes.find(h=>h.n===r2.hole+1):rh;guard(h2,()=>{if(!puttHere(h2))clubSheet(h2)})};
   /* Mark hole closes the hole (v1.39.4, Jason: Mark putt counts every putt, the one that drops too;
      Mark hole adds no stroke). It keeps where the hole was cut (rh.pin), the end of the ball's path,
      then shows the hole overview (v1.39.6), and Next hole goes to the next tee */
@@ -1925,6 +1946,7 @@ function renderHole(){
     const sc=holeScore(rh),d=sc-rh.par,word=d===0?'par':d<0?(d===-1?'birdie':d===-2?'eagle':`${d}`):(d===1?'bogey':d===2?'double bogey':`+${d}`);
     holeOverview(r,rh,word,()=>{delete rh.pin;delete rh.done;if(!hadOn)delete rh.on;r.hole=at;S.cur=r.id;save();go('play')})};
   $('#undo').onclick=()=>{if(rh.putts){if(!--rh.putts)delete rh.on}else if(rh.shots.length){rh.shots.pop()}else if(rh.pen){rh.pen--}save();refreshCtrl();drawShots()};
+  wireMore();
   buildMap();renderWind();
   if(!TUT)startGPS();keepAwake();
   update();
@@ -1935,6 +1957,22 @@ function renderHole(){
    whole hole with the path you played, the controls step aside, and a small card gives the score
    with Next hole (or Scorecard after the last hole) and Undo, which reopens the hole. */
 let HOV=null;
+/* The bottom bar (v1.40.0, Jason: "condense the bottom bar to the mark shot and score, making the
+   lower bar have a swipe up action to expand for buttons such as adding a penalty stroke and undo",
+   to give the map more room). Swipe up on the bar, or tap its handle, for the last shot, fairway,
+   putts, Pen and Undo; swipe down or tap again to tuck them away. A new hole starts it closed. */
+let MORE=false;
+function setMore(on){MORE=!!on;const c=$('.view.play>.ctrl');if(!c)return;c.classList.toggle('open',MORE);$('#grab')?.setAttribute('aria-expanded',MORE)}
+function wireMore(){
+  const c=$('.view.play>.ctrl');if(!c)return;let y0=null,x0=0;
+  c.addEventListener('pointerdown',e=>{y0=e.clientY;x0=e.clientX});
+  c.addEventListener('pointermove',e=>{if(y0!=null&&Math.abs(e.clientY-y0)>12)$('#mark')?.dispatchEvent(new Event('pointercancel'))}); // a swipe over Mark shot is no hold
+  c.addEventListener('pointerup',e=>{if(y0==null)return;const dy=e.clientY-y0,dx=e.clientX-x0;y0=null;
+    if(Math.abs(dy)>28&&Math.abs(dy)>Math.abs(dx)*1.3){c._sw=Date.now();setMore(dy<0)}});
+  c.addEventListener('pointercancel',()=>{y0=null});
+  c.addEventListener('click',e=>{if(Date.now()-(c._sw||0)<450){e.stopPropagation();e.preventDefault()}},true); // a swipe that ends on a button isn't a tap
+  $('#grab').onclick=()=>setMore(!MORE);
+}
 function holeOverview(r,rh,word,undo){
   const v=$('.view.play');if(!v||!map){moveHole(1);return}
   HOV={id:r.id,n:rh.n};v.classList.add('hov');target=null;
@@ -1972,12 +2010,11 @@ function refreshCtrl(){
     $('#fin').classList.toggle('hide',!pm);$('#acts').classList.toggle('pm',pm)}
   puttsSlot(rh);
 }
-/* Putts only matter on the green: off it, Pen takes the middle spot. Kept when putts are already
+/* Putts only matter on the green: off it, Pen takes the row (in the panel under the bar since v1.40.0). Kept when putts are already
    counted (a putt from the fringe) or there's no position to know where you are. */
 function puttsSlot(rh){
-  const ps=$('#ptstep'),pe=$('#penstep');if(!ps||!pe||!rh)return;
-  const show=puttMode()||rh.putts>0||!playerPos();ps.classList.toggle('hide',!show);
-  const want=show?ps.parentElement.parentElement:ps.parentElement;if(pe.parentElement!==want)want.appendChild(pe)}
+  const ps=$('#ptstep');if(!ps||!rh)return;
+  ps.classList.toggle('hide',!(puttMode()||rh.putts>0||!playerPos()))}
 /* Fairway hit or missed, worked out from where the tee shot landed (the next marked spot, or
    your first putt): inside a mapped fairway = Hit, else left or right of the hole line.
    It shows as one small chip once known; tap it to correct (one tap picks, and it folds back).
@@ -2681,10 +2718,12 @@ function arcSet(P,aim,dist){
 function arcPts(P,aim,dist){const A=arcSet(P,aim,dist);if(!A)return[];
   return A.show.flatMap(b=>{const m=b.raw/YD,s=arcSpan(m);return[-1,-.5,0,.5,1].map(k=>A.at(m,A.bear+s*k))})}
 function clubArcs(P,aim,dist){
-  if(L_.arcs)L_.arcs.clearLayers();else{L_.arcs=L.layerGroup().addTo(map);map.on('zoomend',()=>L_.arcArgs&&clubArcs(...L_.arcArgs))}
-  L_.arcArgs=[P,aim,dist];
+  if(L_.arcs)L_.arcs.clearLayers();else{L_.arcs=L.layerGroup().addTo(map);map.on('zoomend',()=>L_.arcArgs&&clubArcs(...L_.arcArgs));map.on('moveend',()=>L_.arcItems&&arcLabels(L_.arcItems))}
+  L_.arcArgs=[P,aim,dist];L_.arcItems=null;
   const A=arcSet(P,aim,dist);if(!A)return;const{show,rec,at,bear}=A;
-  const placed=[];
+  const placed=[],items=[];
+  // which way is "outward" from an arc end on screen (the map may be turned hole-up)
+  const sx=(e,m)=>{const a=map.latLngToContainerPoint(m),b=map.latLngToContainerPoint(e);return turn(b.x-a.x,b.y-a.y).x};
   show.forEach(b=>{
     const m=b.raw/YD,mine=b.n===rec,span=arcSpan(m),pts=[],two=b.pl;
     for(let k=-12;k<=12;k++)pts.push(at(m,bear+span*k/12));
@@ -2692,13 +2731,40 @@ function clubArcs(P,aim,dist){
     L.polyline(pts,{color:'#fff',weight:mine?3:2,opacity:mine?.95:.7,dashArray:mine?null:'2 6',lineCap:'round',interactive:false}).addTo(L_.arcs);
     // arcs close together on screen (zoomed out) would stack their labels: keep the recommended one
     const end=at(m,bear+span),px=map.latLngToContainerPoint(end);
-    if(placed.some(q=>q.distanceTo(px)<19))return;placed.push(px);
-    L.marker(end,{icon:L.divIcon({className:'tgt arcl'+(mine?' on':''),html:`<div><span class="ci">${clubIcon(clubKind(b.n))}</span>${esc(b.n)} <i>${Math.round(b.d)}</i></div>`,iconSize:[0,0]}),interactive:false}).addTo(L_.arcs);
+    if(placed.some(q=>q.distanceTo(px)<19))return;placed.push(px);const mid=at(m,bear);
+    items.push({mine,sx:sx(end,mid),m:L.marker(end,{icon:L.divIcon({className:'tgt arcl'+(mine?' on':''),html:`<div><span class="ci">${clubIcon(clubKind(b.n))}</span>${esc(b.n)} <i>${Math.round(b.d)}</i></div>`,iconSize:[0,0]}),interactive:false}).addTo(L_.arcs)});
     // the real ground distance at the other end, when plays-like moved the arc (Jason, v1.39.0).
     // v1.39.2: the club end shows just the club's own distance and this end says how far it really
     // reaches here; "Dr plays 165" read as if the driver itself had changed
     if(two){const e2=at(m,bear-span),p2=map.latLngToContainerPoint(e2);if(!placed.some(q=>q.distanceTo(p2)<19)){placed.push(p2);
-      L.marker(e2,{icon:L.divIcon({className:'tgt arcl arcr'+(mine?' on':''),html:`<div><i>reaches</i> ${Math.round(b.raw)} <i>yd</i></div>`,iconSize:[0,0]}),interactive:false}).addTo(L_.arcs)}}
+      items.push({mine,sx:sx(e2,mid),m:L.marker(e2,{icon:L.divIcon({className:'tgt arcl arcr'+(mine?' on':''),html:`<div><i>reaches</i> ${Math.round(b.raw)} <i>yd</i></div>`,iconSize:[0,0]}),interactive:false}).addTo(L_.arcs)})}}
+  });
+  L_.arcItems=items;arcLabels(items);
+}
+/* Arc labels keep clear of each other and of everything drawn over the map (v1.40.0, Jason: "enforce
+   padding between the markers for the distance arcs, use little triangular leads like you see in apple
+   maps to help point to the associated arc"). Each label tries beside its arc end on the outer side,
+   nudged up or down a little, then above or below the end, then the inner side. A small pointer on the
+   label points back at the end of its arc. The suggested club's label always shows; another club's is
+   left off when there's no clear spot. Runs again whenever the map stops moving. */
+function arcLabels(items){
+  const wr=map.getContainer().parentElement.getBoundingClientRect();if(!wr.width)return;
+  const box=b=>({l:b.left,t:b.top,r:b.right,b:b.bottom});
+  const obs=[...document.querySelectorAll('.view.play>.hbar, .view.play .ovl #yd, .view.play .ovl .rcol>*:not(.hide):not(#gps):not(#gpsb), .view.play .ovl #gps>*, .view.play .ovl #gpsb>*, .view.play .ovl #haz>*, .view.play>.ctrl, #hovc')]
+    .map(e=>e.getBoundingClientRect()).filter(b=>b.width&&b.height).map(box);
+  const hit=(a,b,p)=>a.l<b.r+p&&a.r>b.l-p&&a.t<b.b+p&&a.b>b.t-p,used=[],G=8,DY=[0,-14,14,-28,28,-42,42];
+  items.forEach(it=>{const ic=it.m._icon,d=ic?.firstElementChild;if(!d)return;
+    ic.style.display='';d.classList.remove('lt','rt','up','dn');d.style.transform='';d.style.removeProperty('--tp');
+    const a=ic.getBoundingClientRect(),w=d.offsetWidth,h=d.offsetHeight;if(!w||!h)return;   // nothing to measure: the plain CSS spot
+    const x=a.left,y=a.top,s=it.sx<0?-1:1;
+    const side=k=>DY.map(dy=>({k:k>0?'rt':'lt',l:k>0?x+G:x-G-w,t:y-h/2+dy}));
+    const C=[...side(s),{k:'up',l:x-w/2,t:y-h-G},{k:'dn',l:x-w/2,t:y+G},...side(-s)];
+    const fits=c=>{const b={l:c.l,t:c.t,r:c.l+w,b:c.t+h};return b.l>=wr.left+4&&b.r<=wr.right-4&&b.t>=wr.top+2&&b.b<=wr.bottom-2&&!obs.some(o=>hit(b,o,4))&&!used.some(o=>hit(b,o,5))};
+    let c=C.find(fits);
+    if(!c){if(!it.mine){ic.style.display='none';return}c=C.find(c=>!used.some(o=>hit({l:c.l,t:c.t,r:c.l+w,b:c.t+h},o,5)))||C[0]}
+    used.push({l:c.l,t:c.t,r:c.l+w,b:c.t+h});d.classList.add(c.k);
+    if(c.k==='lt'||c.k==='rt')d.style.setProperty('--tp',Math.max(7,Math.min(h-7,y-c.t))+'px');  // the pointer stays level with the arc end
+    d.style.transformOrigin='0 0';d.style.transform=`${ROT.a?`rotate(${-ROT.a}deg) `:''}translate(${c.l-x}px,${c.t-y}px)`;
   });
 }
 function onGPS(err){if(tab==='play'&&map)update(err);else if($('#gpsc'))paintWelcomeGps()}
@@ -3420,6 +3486,12 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.40.0',date:'2026-12-17',
+    added:['Swipe up on the bottom bar for the last shot, putts, Pen and Undo.'],
+    changed:['The bottom bar keeps just your score and Mark shot, so the map gets more room.',
+      'Swing arc labels keep clear of each other and the buttons, with a small pointer to their arc.',
+      'Weather and GPS sit in one slim bar at the top of the home screen.',
+      'The practice round shows the new swipe-up panel.']},
   {v:'v1.39.6',date:'2026-12-17',
  added:['Mark hole now pans out to an overview of the hole you just played: the whole hole with your shots and putts, your score, and Next hole (Scorecard after the last hole) to move on, or Undo to reopen it. Mark hole still adds no stroke.']},
   {v:'v1.39.5',date:'2026-12-17',
@@ -3636,14 +3708,16 @@ const TUT_STEPS=[
   {sec:T2,...onHole(1),cam:()=>[(courseOf(cur())?.holes[0]?.haz||[]).slice(0,2).flatMap(z=>z.p),.15,18],t:()=>tutU([...document.querySelectorAll('#haz .chip')]),title:'Hazards',body:'Each hazard ahead, which side it’s on, and two numbers: the yards to reach it and the yards to carry it. The map has moved in on the water and the fairway bunker they’re about.',next:'Next'},
   {sec:T2,...onHole(1),enter:()=>{target=tutLL(-6,165);update()},leave:()=>{target=null;if(map&&cur())update()},cam:()=>{const P=playerPos(),t=target,g=greenOf(0).center;return[[midpt(P,t),t,midpt(t,g)],.35,18]},t:tutMeasure,free:true,title:'Measure any spot',body:'Press and hold anywhere on the map to see how far it is, and how far is left from there to the green. Here it’s a lay-up short of the water. Drag the yellow ring to try another spot.',next:'Next'},
   {sec:T2,...onHole(1),t:'#menu',title:'Round menu',body:'The whole-course map, the scorecard, your stats, your bag and Finish round are all in here.',next:'Next'},
-  {sec:T2,...onHole(1),t:'.ctrl',title:'Score, putts and penalties',body:'Your score adds itself up from the shots you mark. Pen adds a penalty stroke, and Undo takes back the last thing you added.',next:'Next'},
+  {sec:T2,...onHole(1),enter:()=>setMore(false),t:'.ctrl',title:'Your score',body:'Your score adds itself up from the shots you mark. The bar keeps just that and Mark shot, so the map gets the room.',next:'Next'},
+  {sec:T2,...onHole(1),t:'.ctrl',title:'More under the bar',body:'Swipe up on the bar, or tap the little handle on top, to open the rest.',done:()=>MORE},
+  {sec:T2,...onHole(1),enter:()=>setMore(true),leave:()=>setMore(false),t:'#more',title:'Penalties and Undo',body:'Pen adds a penalty stroke, and Undo takes back the last thing you added. Swipe down to tuck them away.',next:'Next'},
   /* playing hole 1 */
   {sec:T3,...onHole(1),t:tutClubs,title:'Mark your tee shot',body:()=>tutOpen()?'Carry saved this spot the moment you tapped Mark shot. Now hit, then pick the club you used. The three big clubs at the top are the ones on your swing arcs, and the rest of your bag sits below. Carry uses your pick to learn how far you hit each club.':'Tap Mark shot where you’re standing, before you swing. Pressing and holding it adds a stroke without a club.',done:()=>tutHole(1)?.shots.length>=1&&!tutOpen()},
   {sec:T3,...onHole(1),enter:()=>tutWalk(1,TUT_SPOT.drive,7000),t:'#yd',clear:true,at:'bottom',wait:true,next:'Next',title:'Walk to your ball',body:()=>TUT.walking?'The grey dot is you, walking down the fairway. Watch the yardages count down and the swing arcs move with you. The map follows along too.':'This is the heart of Carry. On the course you just walk, and everything on screen updates for where you’re standing.'},
-  {sec:T3,...onHole(1),t:'#ls',title:'How far you hit it',body:'Carry measures from where you marked your tee shot to where you are now. That’s your drive, saved with the club you picked.',next:'Next'},
+  {sec:T3,...onHole(1),enter:()=>setMore(true),leave:()=>setMore(false),t:'#ls',title:'How far you hit it',body:'Carry measures from where you marked your tee shot to where you are now. That’s your drive, saved with the club you picked. It waits under the bar.',next:'Next'},
   {sec:T3,...onHole(1),cam:()=>[camArcs(),.1,19],t:tutArcs,title:'Arcs from the fairway',body:'Now the solid arc is the club that gets you to the middle of the green, with a club more and a club less either side.',next:'Next'},
   {sec:T3,...onHole(1),t:tutClubs,title:'Mark your approach',body:()=>tutOpen()?'Spot saved. After you swing, pick the club you used.':'Same again: tap Mark shot at your ball, then swing.',done:()=>tutHole(1)?.shots.length>=2&&!tutOpen()},
-  {sec:T3,...onHole(1),t:'#fw',title:'Fairway hit',body:'Carry saw that you marked your second shot in the fairway, so it counted your drive as a fairway hit. Tap it to change it if it’s wrong.',next:'Next'},
+  {sec:T3,...onHole(1),enter:()=>setMore(true),leave:()=>setMore(false),t:'#fw',title:'Fairway hit',body:'Carry saw that you marked your second shot in the fairway, so it counted your drive as a fairway hit. Tap it to change it if it’s wrong.',next:'Next'},
   {sec:T3,...onHole(1),enter:()=>tutWalk(1,TUT_SPOT.green1,5000),t:'#yd',clear:true,at:'bottom',wait:true,next:'Next',title:'Walk to the green',body:()=>TUT.walking?'Your approach found the green, off to the right. Watch what happens as you walk onto it.':'You stepped onto the green, so Carry switched to putting by itself: the map zoomed in on the green, and the swing arcs and yardages went away. Here’s how the green works.'},
   {sec:T3,...onHole(1),t:'#yd',title:'Green slopes',body:'On the green, the top-left box reads your putt: uphill or downhill, and which way it breaks. It comes from survey heights, so trust your eyes too.',next:'Next'},
   {sec:T3,...onHole(1),t:()=>tutU(tutLayers(L_.slope)),title:'The slope map',body:'The big arrow shows which way the whole green falls. Orange marks its steepest spots, deeper where it\'s steeper.',next:'Next'},
@@ -3651,7 +3725,7 @@ const TUT_STEPS=[
   {sec:T3,...onHole(1),t:'#mark',title:'Mark each putt',body:'On the green, Mark shot becomes Mark putt. Tap it at your ball before each putt, and every putt counts.',done:()=>tutHole(1)?.putts>=1},
   {sec:T3,...onHole(1),enter:()=>tutWalk(1,TUT_SPOT.tap1,2500),t:'#yd',clear:true,at:'bottom',wait:true,next:'Next',title:'Walk up to it',body:()=>TUT.walking?'Your first putt stopped just short. Walk up to your ball.':'A tap-in left, and you’re standing right by the hole.'},
   {sec:T3,...onHole(1),t:'#mark',title:'The tap-in',body:'A tap-in is a putt too, so tap Mark putt before you hit it.',done:()=>tutHole(1)?.putts>=2},
-  {sec:T3,...onHole(1),t:()=>$('#pt')?.parentElement,title:'Fixing the count',body:'Forgot to mark a putt, or marked one too many? The − and + change your putts at any time.',next:'Next'},
+  {sec:T3,...onHole(1),enter:()=>setMore(true),leave:()=>setMore(false),t:()=>$('#pt')?.parentElement,title:'Fixing the count',body:'Forgot to mark a putt, or marked one too many? Under the bar, the − and + change your putts at any time.',next:'Next'},
   {sec:T3,...onHole(1),t:'#fin',title:'Holed it',body:'It dropped. Tap Mark hole standing at the hole. It adds no stroke: it marks where the hole was cut and closes the hole.',done:()=>!!HOV||cur()?.hole===1},
   {sec:T3,...onHole(1),t:'#hovc',title:'How the hole went',body:'The map pans out to the whole hole as you played it, with your score. Tap Next hole to walk to the next tee, or Undo to reopen it.',done:()=>cur()?.hole===1},
   /* hole 2 */
