@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.41.2">
+<html lang="en" data-version="v1.41.3">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -440,7 +440,7 @@ body.inround .toast.autonote,.toast.autonote{bottom:auto;height:auto}
 .hovc .hv-sc{text-align:center;min-width:56px}
 .walk{position:absolute;inset:0;z-index:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:calc(40px + var(--safe-t)) 24px calc(28px + var(--safe-b));background:var(--bg);color:var(--ink);animation:m-toast .4s var(--spring) both}
 .walk .wk-k{font:700 13px var(--sys);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
-.wk-a{width:min(58vw,240px);aspect-ratio:1;margin:18px 0 10px;transition:transform .35s var(--ease-out),opacity .3s}
+.wk-a{width:min(58vw,240px);aspect-ratio:1;margin:18px 0 10px;transition:opacity .3s;will-change:transform}
 .wk-a svg{width:100%;height:100%;fill:var(--acc);filter:drop-shadow(0 6px 14px rgba(0,0,0,.18))}
 .wk-a.wait{opacity:.28}
 .walk .wk-d{font:800 64px/1 var(--sysd);letter-spacing:-2px;font-variant-numeric:tabular-nums}
@@ -753,15 +753,21 @@ nav.tabs button[aria-current=true] .ti-f{display:block}
    on the welcome card: the art behind it pans, and re-blurring every frame would cost battery */
 .wa{display:inline-block;width:13px;height:13px;vertical-align:-2px;flex:none}
 /* v1.40.0: weather and GPS share one slim bar at the top of the welcome screen */
-.wl-bar{display:flex;align-items:center;gap:10px;align-self:stretch;margin-top:6px;min-height:36px;padding:4px 12px;border-radius:18px;background:rgba(8,32,16,.42);border:1px solid rgba(255,255,255,.16);color:#fff;font-size:13px;text-shadow:0 1px 2px rgba(0,0,0,.35);overflow:hidden}
+.wl-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;row-gap:3px;align-self:stretch;margin-top:6px;min-height:36px;padding:6px 12px;border-radius:16px;background:rgba(8,32,16,.42);border:1px solid rgba(255,255,255,.16);color:#fff;font-size:13px;text-shadow:0 1px 2px rgba(0,0,0,.35);overflow:hidden}
+/* v1.41.3: two rows, so nothing is cut short: the sky on top, the wind and GPS under it */
+#wx:not(.hide){display:contents}
+.wr1,.wr2{display:flex;align-items:center;gap:6px;min-width:0}
+.wr1{grid-column:1/-1}.wr2{grid-column:1;grid-row:2;white-space:nowrap}
+#wx:not(.hide)~#gpsc{grid-column:2;grid-row:2}
+#wx.hide~#gpsc{grid-column:1/-1;justify-self:end}
 .wl-bar:not(:has(>:not(.hide))){display:none}
 .wb{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap;font-variant-numeric:tabular-nums}
 .wb.hide{display:none}
 .wb .wi{width:20px;height:20px;flex:none}
 .wb b{font-size:14px;font-weight:750}
-.wb .w1{font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.wb .w1{font-weight:600;white-space:normal;overflow-wrap:anywhere}
 .wb .w2{opacity:.9}
-.gpsc{margin-left:auto;padding:0;background:none;border:0;color:inherit;font:inherit;text-shadow:inherit}
+.gpsc{padding:0;justify-self:end;background:none;border:0;color:inherit;font:inherit;text-shadow:inherit}
 .gpsc .sat-i{width:17px;height:17px;flex:none}.gpsc .sat-b{width:16px;height:13px;flex:none}
 .gpsc .gw{font-weight:700}
 .sat-b rect{fill:currentColor}.sat-b rect.off{opacity:.28}
@@ -1287,7 +1293,7 @@ function getWx(pos){
 async function fillWelcomeWx(){
   if(TUT)return;                                              // the practice round asks for no location
   const show=w=>{const el=$('#wx');if(!el||!w||w.t==null)return;const [sky,ic]=wxKind(w.code,w.day);
-    el.innerHTML=`${wxSvg(ic,'wi')}<b>${w.t}°</b><span class="w1">${esc(sky)}${w.rain!=null&&w.rain>=10?` · ${w.rain}% rain`:''}</span><span class="w2">${w.ws<3?'Calm':`${windArrow(w.wd)} ${w.ws} mph${w.wg>w.ws+4?` · gusts ${w.wg}`:''}`}</span>`;
+    el.innerHTML=`<span class="wr1">${wxSvg(ic,'wi')}<b>${w.t}°</b><span class="w1">${esc(sky)}${w.rain!=null&&w.rain>=10?` · ${w.rain}% rain`:''}</span></span><span class="wr2 w2">${w.ws<3?'Calm':`${windArrow(w.wd)} ${w.ws} mph${w.wg>w.ws+4?` · gusts ${w.wg}`:''}`}</span>`;
     el.classList.remove('hide')};
   if(S.wx&&Date.now()-S.wx.at<6*3600e3)show(S.wx);           // last reading straight away
   let pos=me;
@@ -1965,7 +1971,7 @@ function renderHole(){
   const puttHere=h=>{const P=puttMode()&&playerPos();if(!P)return false;
     if(!h.putts&&!h.on)h.on=[+P[0].toFixed(6),+P[1].toFixed(6)];
     h.putts++;save();refreshCtrl();drawShots();toast(`Putt ${h.putts}`);return true};
-  mk.addEventListener('pointerdown',()=>{held=false;mk.classList.add('holding');hold=setTimeout(()=>{held=true;endHold();navigator.vibrate&&navigator.vibrate(30);guard(rh,()=>{if(puttHere(rh))return;rh.shots.push({club:null,pos:null});save();refreshCtrl();toast('Stroke added')})},500)});
+  mk.addEventListener('pointerdown',()=>{if(tutLocked(mk))return;held=false;mk.classList.add('holding');hold=setTimeout(()=>{held=true;endHold();navigator.vibrate&&navigator.vibrate(30);guard(rh,()=>{if(puttHere(rh))return;rh.shots.push({club:null,pos:null});save();refreshCtrl();toast('Stroke added')})},500)});
   ['pointerup','pointerleave','pointercancel'].forEach(e=>mk.addEventListener(e,endHold));
   mk.addEventListener('contextmenu',e=>e.preventDefault());
   mk.onclick=()=>{if(held){held=false;return}const moved=autoHole(playerPos(),'mark'),r2=cur(),h2=moved?r2.holes.find(h=>h.n===r2.hole+1):rh;guard(h2,()=>{if(!puttHere(h2))clubSheet(h2)})};
@@ -2000,40 +2006,72 @@ let MORE=false,MOREH='';
    It closes by itself about 25 yd from the tee, or with Show the map. */
 let WALK=null;
 const onOri=e=>{if(!WALK)return;const h=e.webkitCompassHeading!=null?e.webkitCompassHeading:e.absolute&&e.alpha!=null?360-e.alpha:null;if(h!=null)WALK.cmp=(h+(screen.orientation?.angle||0))%360};
-function walkCompass(){   // called straight from the tap: iPhone only asks for motion access inside one
-  const D=window.DeviceOrientationEvent;if(!D)return;
+/* v1.41.3: the practice round twice closed itself at Next hole after hole 1 (Jason) with nothing in the
+   error log. The compass ask now leaves a note first; if the app starts again with the note still there,
+   the ask closed it, so Carry stops asking and the next problem report says so. */
+const ORI_ASK='carry.oriAsk',ORI_BAD='carry.oriBad';
+const oriNeedsAsk=()=>typeof window.DeviceOrientationEvent?.requestPermission==='function';
+const oriBad=()=>{try{return!!localStorage.getItem(ORI_BAD)}catch(_){return false}};
+(()=>{try{if(localStorage.getItem(ORI_ASK)){localStorage.removeItem(ORI_ASK);localStorage.setItem(ORI_BAD,'1');
+  setTimeout(()=>{throw new Error('Carry closed while asking for compass access, so it no longer asks')},50)}}catch(_){}})();
+function walkCompass(){   // straight from a tap: iPhone only asks for motion access inside one
+  const D=window.DeviceOrientationEvent;if(!D||oriBad())return;
   const on=()=>{addEventListener('deviceorientationabsolute',onOri);addEventListener('deviceorientation',onOri)};
+  if(!oriNeedsAsk()){on();return}
+  try{localStorage.setItem(ORI_ASK,String(Date.now()))}catch(_){}
+  const done=()=>{try{localStorage.removeItem(ORI_ASK)}catch(_){}};
   // never let the motion prompt break what called it: some iPhones throw instead of saying no (v1.41.2)
-  try{if(typeof D.requestPermission==='function')Promise.resolve(D.requestPermission()).then(r=>{if(r==='granted')on()}).catch(()=>{});else on()}catch(_){}
+  try{Promise.resolve(D.requestPermission()).then(r=>{done();if(r==='granted')on()}).catch(done)}catch(_){done()}
 }
 function walkOpen(n,demo){
   walkClose();const v=$('.view.play'),h=courseOf(cur())?.holes?.[n],tee=h?.tee||h?.line?.[0];if(!v||!tee)return false;
   v.insertAdjacentHTML('beforeend',`<div class="walk" id="walk" role="dialog" aria-label="Find the hole ${n+1} tee"><div class="wk-k">Hole ${n+1} tee</div>
     <div class="wk-a wait" id="wka"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 6 84 86 50 68 16 86Z"/></svg></div>
     <div class="wk-d" id="wkd">–</div><div class="wk-s" id="wks"></div><button class="btn" id="wkx">Show the map</button></div>`);
-  v.classList.add('walking');WALK={n,tee,demo:!!demo,last:null,hd:null,cmp:null,ang:0,t:setInterval(walkTick,250)};
-  $('#wkx').onclick=()=>walkClose();walkTick();return true;
+  v.classList.add('walking');WALK={n,tee,demo:!!demo,last:null,hd:null,cmp:null,shown:null,want:null,me0:null,t:setInterval(walkTick,250)};WALK.raf=requestAnimationFrame(walkFrame);
+  $('#wkx').onclick=()=>walkClose();
+  if(!oriNeedsAsk())walkCompass();   // no ask needed (Android): listen straight away; an iPhone asked in the Next hole tap
+  walkTick();return true;
 }
 function walkClose(arrived){
-  if(!WALK)return;clearInterval(WALK.t);const n=WALK.n;WALK=null;
+  if(!WALK)return;clearInterval(WALK.t);cancelAnimationFrame(WALK.raf);const n=WALK.n;WALK=null;
   removeEventListener('deviceorientationabsolute',onOri);removeEventListener('deviceorientation',onOri);
   $('#walk')?.remove();$('.view.play')?.classList.remove('walking');
   if(arrived&&tab==='play'){toast(`You’re at the hole ${n+1} tee`);if(map)fitHole(true)}
 }
+// a point m metres from p along bearing brg
+const destLL=(p,brg,m)=>{const d=m/6371008.8,b=brg*RAD,f1=p[0]*RAD,l1=p[1]*RAD,f2=Math.asin(Math.sin(f1)*Math.cos(d)+Math.cos(f1)*Math.sin(d)*Math.cos(b)),
+  l2=l1+Math.atan2(Math.sin(b)*Math.sin(d)*Math.cos(f1),Math.cos(d)-Math.sin(f1)*Math.sin(f2));return[+(f2/RAD).toFixed(7),+(l2/RAD).toFixed(7)]};
+function walkHd(){const W=WALK;return W.cmp!=null?W.cmp:W.hd}
 function walkTick(){
   const W=WALK;if(!W)return;if(!$('#walk')||tab!=='play'){walkClose();return}
+  // practice round (v1.41.3, Jason: "make the numbers go down if the person decides to walk in that direction"):
+  // your real steps are copied onto the practice course, so walking the way the arrow points closes in on the tee
+  // the practice round doesn't start GPS; once location is already allowed, the walk turns it on to follow your steps
+  if(W.demo&&!me&&watchId==null&&(!W.gpsT||Date.now()-W.gpsT>4000)){W.gpsT=Date.now();locState().then(st=>{if(st==='granted'&&WALK===W&&watchId==null)startGPS()})}
+  if(W.demo&&me&&previewPos){if(!W.me0)W.me0=me;else{const d=hav(W.me0,me);if(d>=5&&d<60&&(acc==null||acc<=25)){previewPos=destLL(previewPos,bearing(W.me0,me),d);W.me0=me}else if(d>=60)W.me0=me}}
   const P=playerPos();if(!P)return;const m=hav(P,W.tee);
-  if(m<23&&!W.demo){walkClose(true);return}
-  // the practice round stands still and lets you turn the phone (v1.41.1, Jason: don't "automate the walk");
-  // with no compass to read, it pretends you face a little off to the right so the arrow still shows
+  if(m<23){walkClose(true);return}
+  // the practice round stands still until you move; with no compass to read, it pretends you face a little
+  // off to the right so the arrow still shows (v1.41.1, Jason: don't "automate the walk")
   if(W.demo&&W.cmp==null&&W.hd==null)W.hd=(bearing(P,W.tee)+65)%360;
   if(!W.last)W.last=P;else if(hav(W.last,P)>=3){W.hd=bearing(W.last,P);W.last=P}   // the way you're walking
-  const hd=W.cmp!=null?W.cmp:W.hd,a=$('#wka');
+  const hd=walkHd(),a=$('#wka');
   setH($('#wkd'),`${Math.round(m*1.0936)}<small>yd</small>`);
   if(hd==null){a.classList.add('wait');setH($('#wks'),'Start walking and the arrow points the way');return}
-  const want=((bearing(P,W.tee)-hd)%360+540)%360-180;W.ang+=((want-W.ang)%360+540)%360-180;   // turn the short way round
-  a.classList.remove('wait');a.style.transform=`rotate(${W.ang.toFixed(1)}deg)`;
+  const want=((bearing(P,W.tee)-hd)%360+540)%360-180;
+  a.classList.remove('wait');
   setH($('#wks'),Math.abs(want)<20?'Straight ahead':Math.abs(want)>150?'Behind you':want>0?'To your right':'To your left');
+}
+/* the arrow turns every frame, easing toward where the tee is the short way round, so the compass's
+   small jitters don't make it jump (v1.41.3, Jason: "apply some smoothing to the arrow rotation") */
+function walkFrame(now){
+  const W=WALK;if(!W)return;W.raf=requestAnimationFrame(walkFrame);
+  const a=$('#wka'),P=playerPos(),hd=walkHd();if(!a||!P||hd==null)return;
+  const want=bearing(P,W.tee)-hd,dt=Math.min(.1,Math.max(0,(now-(W.ft||now))/1000));W.ft=now;
+  if(W.shown==null){W.shown=((want%360)+540)%360-180}
+  const d=((want-W.shown)%360+540)%360-180;W.shown+=RM()?d:d*(1-Math.exp(-dt*6));
+  if(Math.abs(d)>.05||!a.style.transform)a.style.transform=`rotate(${W.shown.toFixed(1)}deg)`;
 }
 function setMore(on){MORE=!!on;const c=$('.view.play>.ctrl');if(!c)return;c.classList.toggle('open',MORE);$('#grab')?.setAttribute('aria-expanded',MORE)}
 /* v1.41.0 (Jason: "when i press and hold the drag bar it doesn't really drag"): the panel follows your
@@ -2082,8 +2120,7 @@ function holeOverview(r,rh,word,undo){
   const st=[`${rh.shots.length} ${rh.shots.length===1?'shot':'shots'}`,`${rh.putts} ${rh.putts===1?'putt':'putts'}`];if(rh.pen)st.push(`${rh.pen} pen`);
   v.insertAdjacentHTML('beforeend',`<div class="hovc" id="hovc"><div class="hv-t"><div><h3>Hole ${rh.n}</h3><div class="hv-s">Par ${rh.par} · ${st.join(' · ')}</div></div><div class="hv-sc"><b>${sc||'–'}</b><em>${sc?esc(W):'score'}</em></div></div><div class="hv-b"><button class="btn pri" id="hvnext">${last?'Scorecard ›':'Next hole ›'}</button></div></div>`);
   $('#hvnext').onclick=()=>{HOV=null;const live=!preview&&!!me;
-    // v1.41.2: the practice round's tee arrow asks for the compass here, inside the tap, the only place an
-    // iPhone lets it ask; asking later from the tutorial's own timer is what broke the tour after hole 1
+    // the practice round's tee arrow asks for the compass here, inside the tap, the only place an iPhone lets it ask (v1.41.2)
     if(TUT)walkCompass();
     moveHole(1);const rr=cur();
     // on the course and not at the next tee yet: point the way there (v1.41.0)
@@ -2220,7 +2257,10 @@ function renderCourseMap(){
   if(c.clubhouse){ch=L.marker(c.clubhouse,{interactive:false,zIndexOffset:-100,icon:L.divIcon({className:'chouse',html:`<span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9H3z"/><path d="M10 20v-5h4v5"/></svg>Clubhouse</span>`,iconSize:[0,0]})}).addTo(map);ch._home=L.latLng(c.clubhouse)}
   const P=playerPos();if(P&&!preview)L.circleMarker(P,{radius:8,color:'#fff',weight:3,fillColor:'#2b7cff',fillOpacity:1}).addTo(map);
   const gb=$('#cmgo').getBoundingClientRect(),gp=gb.height?Math.max(24,innerHeight-gb.top+14):24;   // clear of the Back to hole button
-  if(all.length)fitPts(all,.04,19,{paddingTopLeft:[14,hb.bottom+14],paddingBottomRight:[14,gp]});else map.setView(c.pos,16);
+  if(all.length){const v=fitPts(all,.04,19,{paddingTopLeft:[14,hb.bottom+14],paddingBottomRight:[14,gp]});
+    // zoom out only a little past the whole course, and the map stays near it (v1.41.3, Jason: "it cannot go much farther out than what's needed to have the full course on the screen")
+    map.setMinZoom(Math.max(0,v.z-.75));map.setMaxBounds(L.latLngBounds(all).pad(.6).extend(map.getBounds().pad(.5)));}
+  else map.setView(c.pos,16);
   spreadLabels(ms,ch,lines);map.on('zoomend',()=>spreadLabels(ms,ch,lines));
   $('#cmback').onclick=$('#cmgo').onclick=()=>renderPlay();
 }
@@ -2274,7 +2314,11 @@ function buildMap(){
 }
 /* Measure anywhere: press and hold the map, the distance follows your finger. Let go and it's gone
    (no leftover marks), or with keep it stays where you let go. A quick swipe still pans; two fingers still pinch. */
-const tutFree=()=>!!(TUT&&TUT_STEPS[TUT.i]?.free);  // practice steps where you move the yellow ring yourself
+const tutFree=()=>!!(TUT&&TUT_STEPS[TUT.i]?.free);
+/* v1.41.3 (Jason: "you are able to press mark shot on step 12 ... and break the tutorial"): a step that
+   shows the bar without teaching it lists what stays still, and taps there do nothing */
+const tutLocked=el=>{const k=TUT&&TUT_STEPS[TUT.i]?.lock;return!!(k&&el&&el.closest?.(k))};
+document.addEventListener('click',e=>{if(tutLocked(e.target)){e.stopPropagation();e.preventDefault()}},true);  // practice steps where you move the yellow ring yourself
 function holdMeasure(keep){
   const el=map.getContainer();let t=null,on=false,id=null,x0=0,y0=0;
   const at=e=>{const q=map.mouseEventToLatLng(e);return[q.lat,q.lng]};
@@ -3636,6 +3680,9 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.41.3',date:'2026-12-17',
+    fixed:['The practice round should no longer close at Next hole after hole 1. The tee arrow asks for compass access only when you tap Next hole.','The tee arrow turns smoothly instead of in steps.','In the practice round, Mark shot no longer works on the steps about the panel under the bar, so it can’t break the lesson.'],
+    changed:['In the practice round the yards to the next tee count down when you really walk the way the arrow points.','If Carry ever closes in the middle of the practice round, or while asking for the compass, your next problem report says where.','The weather and GPS bar on the home screen uses two rows, so the forecast is never cut short.','The course map only zooms out a little past the whole course, and stays near it.']},
   {v:'v1.41.2',date:'2026-12-17',
     fixed:['The practice round after hole 1: it now asks for the compass when you tap Next hole, the one moment an iPhone allows it, and a step that fails to open no longer stops the tour.'],
     changed:['The practice round’s top bar step is shorter. How Carry moves to the next hole now comes up when you reach the hole 2 tee, and jumping between holes is shown on the course map.']},
@@ -3877,11 +3924,11 @@ const TUT_STEPS=[
   {sec:T2,...onHole(1),cam:()=>[camArcs(),.2,18],t:tutArcs,title:'Swing arcs',body:'Each arc is how far a club carries. The solid one is the club Carry suggests, and the dashed ones are a club more and a club less.',next:'Next'},
   {sec:T2,...onHole(1),cam:()=>[camArcs(),.2,18],t:tutArcs,title:'Where the ball lands',body:'Each arc sits where the ball really lands once slope and wind are counted. The club’s own distance is at one end, and how far it reaches here is at the other.',next:'Next'},
   {sec:T2,...onHole(1),cam:()=>[(courseOf(cur())?.holes[0]?.haz||[]).slice(0,2).flatMap(z=>z.p),.15,18],t:()=>tutU([...document.querySelectorAll('#haz .chip')]),title:'Hazards',body:'Each hazard ahead, which side it’s on, and two numbers: the yards to reach it and the yards to carry it. The map has moved in on the water and the fairway bunker they’re about.',next:'Next'},
-  {sec:T2,...onHole(1),enter:()=>{target=tutLL(-6,165);update()},leave:()=>{target=null;if(map&&cur())update()},cam:()=>{const P=playerPos(),t=target,g=greenOf(0).center;return[[midpt(P,t),t,midpt(t,g)],.35,18]},t:tutMeasure,free:true,title:'Measure any spot',body:'Press and hold anywhere on the map to see how far it is, and how far is left from there to the green. Here it’s a lay-up short of the water. Drag the yellow ring to try another spot.',next:'Next'},
+  {sec:T2,...onHole(1),enter:()=>{target=tutLL(-6,165);update()},leave:()=>{target=null;if(map&&cur())update()},cam:()=>{const P=playerPos(),t=target,g=greenOf(0).center;return[[midpt(P,t),t,midpt(t,g)],.35,18]},t:tutMeasure,free:true,lock:'#mark,#fin,#undo,.more button',title:'Measure any spot',body:'Press and hold anywhere on the map to see how far it is, and how far is left from there to the green. Here it’s a lay-up short of the water. Drag the yellow ring to try another spot.',next:'Next'},
   {sec:T2,...onHole(1),t:'#menu',title:'Round menu',body:'The whole-course map, the scorecard, your stats, your bag and Finish round are all in here.',next:'Next'},
-  {sec:T2,...onHole(1),enter:()=>setMore(false),t:'.ctrl',title:'Your score',body:'Your score adds itself up from the shots you mark. The bar keeps just that and Mark shot, so the map gets the room.',next:'Next'},
-  {sec:T2,...onHole(1),t:'.ctrl',title:'More under the bar',body:'Swipe up on the bar, or tap the little handle on top, to open the rest.',done:()=>MORE},
-  {sec:T2,...onHole(1),enter:()=>setMore(true),leave:()=>setMore(false),t:'#more',title:'Penalties and Undo',body:'Penalty + adds a penalty stroke and − takes one off. Undo takes back the last thing you added. Swipe down to tuck them away.',next:'Next'},
+  {sec:T2,...onHole(1),enter:()=>setMore(false),t:'.ctrl',lock:'#mark,#fin,#undo,.more button',title:'Your score',body:'Your score adds itself up from the shots you mark. The bar keeps just that and Mark shot, so the map gets the room.',next:'Next'},
+  {sec:T2,...onHole(1),t:'.ctrl',lock:'#mark,#fin,#undo,.more button',title:'More under the bar',body:'Swipe up on the bar, or tap the little handle on top, to open the rest.',done:()=>MORE},
+  {sec:T2,...onHole(1),enter:()=>setMore(true),leave:()=>setMore(false),t:'#more',lock:'#mark,#fin,#undo,.more button',title:'Penalties and Undo',body:'Penalty + adds a penalty stroke and − takes one off. Undo takes back the last thing you added. Swipe down to tuck them away.',next:'Next'},
   /* playing hole 1 */
   {sec:T3,...onHole(1),t:tutClubs,title:'Mark your tee shot',body:()=>tutOpen()?'Carry saved this spot the moment you tapped Mark shot. Now hit, then pick the club you used. The three big clubs at the top are the ones on your swing arcs, and the rest of your bag sits below. Carry uses your pick to learn how far you hit each club.':'Tap Mark shot where you’re standing, before you swing. Pressing and holding it adds a stroke without a club.',done:()=>tutHole(1)?.shots.length>=1&&!tutOpen()},
   {sec:T3,...onHole(1),enter:()=>tutWalk(1,TUT_SPOT.drive,7000),t:'#yd',clear:true,at:'bottom',wait:true,next:'Next',title:'Walk to your ball',body:()=>TUT.walking?'The grey dot is you, walking down the fairway. Watch the yardages count down and the swing arcs move with you. The map follows along too.':'This is the heart of Carry. On the course you just walk, and everything on screen updates for where you’re standing.'},
@@ -3892,7 +3939,7 @@ const TUT_STEPS=[
   {sec:T3,...onHole(1),enter:()=>tutWalk(1,TUT_SPOT.green1,5000),t:'#yd',clear:true,at:'bottom',wait:true,next:'Next',title:'Walk to the green',body:()=>TUT.walking?'Your approach found the green, off to the right. Watch what happens as you walk onto it.':'You stepped onto the green, so Carry switched to putting by itself: the map zoomed in on the green, and the swing arcs and yardages went away. Here’s how the green works.'},
   {sec:T3,...onHole(1),t:'#yd',title:'Green slopes',body:'On the green, the top-left box reads your putt: uphill or downhill, and which way it breaks. It comes from survey heights, so trust your eyes too.',next:'Next'},
   {sec:T3,...onHole(1),t:()=>tutU(tutLayers(L_.slope)),title:'The slope map',body:'The big arrow shows which way the whole green falls. Orange marks its steepest spots, deeper where it\'s steeper.',next:'Next'},
-  {sec:T3,...onHole(1),enter:()=>{target=tutLL(...TUT_SPOT.cut1);update()},leave:()=>{target=null;if(map&&cur())update()},cam:()=>[[playerPos(),target],.6,20],t:tutMeasure,free:true,title:'Your real putt',body:'Today the hole is cut at the back left. If you ever want a putt’s length, press and hold where the flag is and Carry shows it in feet, like this. Drag the yellow ring to try it.',next:'Next'},
+  {sec:T3,...onHole(1),enter:()=>{target=tutLL(...TUT_SPOT.cut1);update()},leave:()=>{target=null;if(map&&cur())update()},cam:()=>[[playerPos(),target],.6,20],t:tutMeasure,free:true,lock:'#mark,#fin,#undo,.more button',title:'Your real putt',body:'Today the hole is cut at the back left. If you ever want a putt’s length, press and hold where the flag is and Carry shows it in feet, like this. Drag the yellow ring to try it.',next:'Next'},
   {sec:T3,...onHole(1),t:'#mark',title:'Mark each putt',body:'On the green, Mark shot becomes Mark putt. Tap it at your ball before each putt, and every putt counts.',done:()=>tutHole(1)?.putts>=1},
   {sec:T3,...onHole(1),enter:()=>tutWalk(1,TUT_SPOT.tap1,2500),t:'#yd',clear:true,at:'bottom',wait:true,next:'Next',title:'Walk up to it',body:()=>TUT.walking?'Your first putt stopped just short. Walk up to your ball.':'A tap-in left, and you’re standing right by the hole.'},
   {sec:T3,...onHole(1),t:'#mark',title:'The tap-in',body:'A tap-in is a putt too, so tap Mark putt before you hit it.',done:()=>tutHole(1)?.putts>=2},
@@ -3901,7 +3948,7 @@ const TUT_STEPS=[
   {sec:T3,...onHole(1),t:'#hovc',title:'How the hole went',body:'The map pans out to the whole hole as you played it: a dot where each shot was, with its club, and your score. Tap Next hole to move on.',done:()=>cur()?.hole===1},
   /* hole 2 */
   /* v1.41.0: the walk to the next tee shows the Find the tee arrow, so it can be seen before a real round */
-  {sec:T3,...onHole(2),enter:()=>{previewPos=tutLL(...TUT_SPOT.tap1);preview=true;previewWhy='tut';walkOpen(1,true)},leave:()=>{walkClose();tutMove(2,[50,365])},t:()=>$('#walk .wk-a')||$('#yd'),clear:true,at:'bottom',next:'Next',title:'Find the next tee',body:()=>$('#walk')?'Not at the next tee yet? Carry points the way, like finding an AirTag. Turn around with your phone and watch the arrow keep pointing at the tee. On the course the yards count down as you walk, and it closes itself at the tee. Tap Next when you’re ready.':'Tap Next to walk on to the hole 2 tee.'},
+  {sec:T3,...onHole(2),enter:()=>{previewPos=tutLL(...TUT_SPOT.tap1);preview=true;previewWhy='tut';walkOpen(1,true)},leave:()=>{walkClose();tutMove(2,[50,365])},t:()=>$('#walk .wk-a')||$('#yd'),clear:true,at:'bottom',next:'Next',title:'Find the next tee',body:()=>$('#walk')?`Not at the next tee yet? Carry points the way, like finding an AirTag. Turn around with your phone and the arrow keeps pointing at the tee. Walk the way it points and the yards count down. Tap Next when you’re ready.`:'On the course the arrow closes by itself when you reach the tee. Tap Next to go on to hole 2.'},
   {sec:T3,...onHole(2),t:'#yd',title:'On to hole 2',body:'When you walk onto the next tee, Carry moves to that hole by itself. The yardages are to the new green and the arcs are back for your tee shot.',next:'Next'},
   {sec:T3,on:()=>tab==='card'||tab==='play'&&cur()?.hole===1,fix:onHole(2).fix,t:'#topar',title:'Your score',body:'Your score against par so far. Tap it to open the scorecard.',done:()=>tab==='card'},
   {sec:T3,...onCard,t:'.sc',title:'The scorecard',body:'Every hole with your score, putts, fairway and green. In a real round you can tap a hole here to go back and fix it.',next:'Next'},
@@ -3950,7 +3997,9 @@ function tutStart(){
 // v1.41.2: a step whose opening or closing fails still lets the tour go on; the error is kept for a problem report
 const tutSafe=f=>{try{f&&f()}catch(e){setTimeout(()=>{throw e})}};
 function tutShow(i){if(!TUT)return;const old=TUT_STEPS[TUT.i];clearInterval(TUT.walk);TUT.walking=false;tutSafe(old?.leave);
-  TUT.i=i;TUT.snaps[i]=tutSnap();const st=TUT_STEPS[i];tutSafe(st.enter);if(!TUT)return;
+  TUT.i=i;TUT.snaps[i]=tutSnap();const st=TUT_STEPS[i];
+  try{localStorage.setItem('carry.tutAt',st.title)}catch(_){}   // v1.41.3: noticed at the next start if the app closes mid-round
+  tutSafe(st.enter);if(!TUT)return;
   // the camera: a step can frame what it explains; the next step without one puts the hole back
   if(st.cam)setTimeout(()=>{if(TUT&&TUT_STEPS[TUT.i]===st&&map&&!$('.cmapv'))tutCam(...st.cam())},80);
   else if(old?.cam&&map&&cur()&&tab==='play'&&!st.enter)fitHole(true);
@@ -4020,7 +4069,7 @@ function tutReveal(el,R){
   sp.scrollTop=Math.max(0,sp.scrollTop+(R.top-pr.top)-(vh-R.height)/2);return true;
 }
 function tutEnd(done){
-  if(!TUT)return;const t=TUT;TUT=null;clearInterval(t.iv);clearInterval(t.walk);[t.dim,t.ring,t.tip].forEach(x=>x&&x.remove());
+  if(!TUT)return;try{localStorage.removeItem('carry.tutAt')}catch(_){}const t=TUT;TUT=null;clearInterval(t.iv);clearInterval(t.walk);[t.dim,t.ring,t.tip].forEach(x=>x&&x.remove());
   document.querySelectorAll('.sheet,.toast').forEach(x=>x.remove());
   destroyMap();S=t.real;avgCache=null;
   if(done===true&&!S.settings.tutDone){S.settings.tutDone=true;save()}  // played to the end: the home screen link goes (Settings keeps it)
@@ -4075,6 +4124,8 @@ async function checkUpdate(){
     b.textContent='Carry '+live+' is ready · Tap to update';b.onclick=()=>location.reload();document.body.appendChild(b);
   }catch(e){}
 }
+// v1.41.3: the practice round lives only in memory, so if the app closed in the middle of it, say where in the next problem report
+try{const at=localStorage.getItem('carry.tutAt');if(at){localStorage.removeItem('carry.tutAt');setTimeout(()=>{throw new Error(`Carry restarted during the practice round, at the step “${at}”`)},60)}}catch(_){}
 setTimeout(checkUpdate,1500);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){checkUpdate();checkWhatsNew()}});
 go('play');
