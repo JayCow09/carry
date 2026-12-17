@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.39.4">
+<html lang="en" data-version="v1.39.5">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -404,7 +404,7 @@ body.inround .toast.autonote,.toast.autonote{bottom:auto;height:auto}
 /* putting view: no distance card. It can only measure to the green's middle, and nobody plays the green by yardage */
 .view.play.putt .ovl #yd:not(.slr){display:none}
 .view.play.putt .ovl #yd.slr{width:auto;max-width:200px;padding:10px 12px}
-.yd .skey{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--ink);margin-top:3px}.yd .skey i{width:14px;height:14px;border-radius:4px;background:linear-gradient(90deg,rgba(255,107,44,.35),rgba(255,107,44,.85))}
+.yd .skey{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--ink);margin-top:3px}.yd .skey i{width:14px;height:14px;border-radius:4px;background:linear-gradient(90deg,rgba(255,107,44,.5),rgba(255,107,44,.9))}
 .tut-tip.tut-hi{text-align:center;padding:22px 20px 16px}.tut-tip.tut-hi h4{font-size:24px;margin-bottom:8px}.tut-tip.tut-hi .tut-b{justify-content:center}.tut-tip.tut-hi .tut-skip{margin-right:0}
 .tut-logo{width:56px;height:56px;margin:0 auto 12px;border-radius:16px;background:var(--acc);color:var(--on-acc,#fff);display:grid;place-items:center}.tut-logo svg{width:32px;height:32px}
 .wl-tut{display:block;margin:12px auto 0;background:none;border:0;color:#fff;font:inherit;font-size:15px;font-weight:600;text-decoration:underline;text-underline-offset:3px;padding:8px 12px;opacity:.92}
@@ -494,7 +494,16 @@ body:has(.view.play)::after{display:none}
 .chip{background:var(--glass);border:1px solid var(--glass-hi);box-shadow:0 2px 10px rgba(0,0,0,.15)}
 .chip.warn{color:var(--warn)}
 .tgt div{border-radius:10px}
-.toast{border-radius:20px;bottom:calc(96px + var(--safe-b));background:color-mix(in srgb,var(--ink) 86%,transparent);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+.toast{border-radius:18px;bottom:calc(96px + var(--safe-b));background:var(--glass);color:var(--ink);border:1px solid var(--glass-hi);box-shadow:var(--gshadow);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);font-weight:650;line-height:1.35;max-width:calc(100vw - 32px);box-sizing:border-box;text-align:center;padding:11px 16px}
+.toast.card{width:min(340px,calc(100vw - 32px));text-align:left;padding:12px 14px 10px;cursor:pointer}
+.toast.card .tc-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding-bottom:8px;margin-bottom:2px;border-bottom:1px solid color-mix(in srgb,var(--ink) 12%,transparent);font-size:15px}
+.toast.card .tc-h b{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}.toast.card .tc-m{font-size:13px;font-weight:600;color:var(--mute)}
+.toast.card .tc-r{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid color-mix(in srgb,var(--ink) 7%,transparent)}
+.toast.card .tc-r:last-child,.toast.card .tc-r:has(+.tc-f){border-bottom:0}
+.toast.card .tc-r b{display:block;font-size:15px;font-weight:750}.toast.card .tc-r span{display:block;font-size:12.5px;font-weight:550;color:var(--mute)}
+.toast.card .tc-r em{font-style:normal;font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}.toast.card .tc-r em small{font-size:12px;font-weight:600;color:var(--mute)}
+.toast.card .tc-r em.up{color:#c4501b}.toast.card .tc-r em.dn{color:var(--acc)}
+.toast.card .tc-f{font-size:11.5px;font-weight:550;color:var(--mute);margin-top:4px}
 body.inround .toast{bottom:calc(190px + var(--safe-b))}
 :root[data-theme=sun] .hbar,:root[data-theme=sun] #rbar{border:0}
 :root[data-theme=sun] .hbar{background:#fff;color:#000}:root[data-theme=sun] .hbar #topar{background:var(--acc);color:var(--on-acc)}
@@ -563,7 +572,7 @@ body.inround .toast{bottom:calc(190px + var(--safe-b))}
 .addc .btn{flex:none;min-height:44px;padding:0 20px;border-radius:22px}
 .toast.undo>span{overflow:hidden;text-overflow:ellipsis}
 .toast.undo{display:flex;align-items:center;gap:14px;white-space:nowrap;max-width:calc(100vw - 32px);padding:8px 8px 8px 16px}
-.toast.undo button{color:var(--acc);font-weight:800;padding:6px 10px;border-radius:14px;background:color-mix(in srgb,var(--bg) 14%,transparent)}
+.toast.undo button{color:var(--acc);font-weight:800;padding:6px 12px;border-radius:14px;background:color-mix(in srgb,var(--acc) 13%,transparent)}
 :root[data-theme=sun] .ctile .cfront,:root[data-theme=sun] .bagsum span{border:0}
 :root[data-theme=sun] .cicon{background:#fff;border:0;color:var(--acc)}
 :root[data-theme=sun] .toast.undo button{color:var(--acc)}
@@ -1893,7 +1902,7 @@ function renderHole(){
   // a hole finished with Mark hole asks before taking another stroke (GPS can put you back on it)
   const isDone=h=>!!(h&&(h.done||h.pin));
   const guard=(h,fn)=>{if(!isDone(h))return fn();
-    sheet(`<h3>Hole ${h.n} is finished</h3><p class="small muted" style="margin:-4px 0 14px;line-height:1.5">You already marked this hole done with Mark hole. Add another stroke to it anyway?</p><div class="row" style="gap:10px"><button class="btn ghost" data-no style="flex:1">Cancel</button><button class="btn" data-yes style="flex:1">Add stroke</button></div>`,el=>{
+    sheet(`<h3>Hole ${h.n} is finished</h3><p class="small muted" style="margin:-4px 0 14px;line-height:1.5">You already marked this hole done with Mark hole. Add another stroke to it anyway?</p><div class="row" style="gap:10px"><button class="btn pri" data-no style="flex:1">Cancel</button><button class="btn ghost" data-yes style="flex:1">Add stroke</button></div>`,el=>{
       el.querySelector('[data-no]').onclick=()=>el.remove();el.querySelector('[data-yes]').onclick=()=>{el.remove();fn()}})};
   const puttHere=h=>{const P=puttMode()&&playerPos();if(!P)return false;
     if(!h.putts&&!h.on)h.on=[+P[0].toFixed(6),+P[1].toFixed(6)];
@@ -2550,7 +2559,7 @@ function slopeSteep(g,i,c){
 function slopeSteep0(g,f){const{nx,ny}=f.G,pc=new Array(nx*ny).fill(null),on=[];
   for(let y=1;y<ny-1;y++)for(let x=1;x<nx-1;x++){const d=f.grad(y,x);if(!d)continue;const v=Math.hypot(d[0],d[1])*100;pc[y*nx+x]=v;if(onGreen(g,f.pt(y,x)))on.push(v)}
   if(on.length<4)return null;on.sort((a,b)=>a-b);
-  const thr=Math.max(2.5,on[Math.floor(on.length*.7)]),a=v=>v==null||v<thr?0:Math.min(1,.35+.65*(v-thr)/2);
+  const thr=Math.max(2.5,on[Math.floor(on.length*.7)]),a=v=>v==null||v<thr?0:Math.min(1,.55+.45*(v-thr)/2);
   return{f,thr,a,pc,n:on.filter(v=>v>=thr).length};
 }
 function slopeShade(g,i,c){
@@ -2558,10 +2567,10 @@ function slopeShade(g,i,c){
   const big=document.createElement('canvas');big.width=nx*K;big.height=ny*K;const cx=big.getContext&&big.getContext('2d');
   if(!cx){   // no canvas (old browsers, tests): plain squares
     const h=f.G.st/2;for(let y=1;y<ny-1;y++)for(let x=1;x<nx-1;x++){const al=a(pc[y*nx+x]),p=f.pt(y,x);if(!al||!onGreen(g,p))continue;const cl=Math.cos(p[0]*RAD);
-      L.rectangle([[p[0]-h/111320,p[1]-h/(111320*cl)],[p[0]+h/111320,p[1]+h/(111320*cl)]],{stroke:false,fillColor:'#ff6b2c',fillOpacity:.45*al,interactive:false,className:'gsteep'}).addTo(L_.slope)}
+      L.rectangle([[p[0]-h/111320,p[1]-h/(111320*cl)],[p[0]+h/111320,p[1]+h/(111320*cl)]],{stroke:false,fillColor:'#ff6b2c',fillOpacity:.65*al,interactive:false,className:'gsteep'}).addTo(L_.slope)}
     return}
   const sm=document.createElement('canvas');sm.width=nx;sm.height=ny;const sx=sm.getContext('2d'),im=sx.createImageData(nx,ny);
-  for(let k=0;k<nx*ny;k++){const al=a(pc[k]);im.data[k*4]=255;im.data[k*4+1]=107;im.data[k*4+2]=44;im.data[k*4+3]=Math.round(al*125)}
+  for(let k=0;k<nx*ny;k++){const al=a(pc[k]);im.data[k*4]=255;im.data[k*4+1]=107;im.data[k*4+2]=44;im.data[k*4+3]=Math.round(al*165)}
   sx.putImageData(im,0,0);cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';cx.drawImage(sm,0,0,nx*K,ny*K);
   const la0=o[0]+dy/2,lo0=o[1]-dx/2,px=p=>[(p[1]-lo0)/dx*K,(la0-p[0])/dy*K];
   cx.globalCompositeOperation='destination-in';cx.beginPath();
@@ -2587,12 +2596,28 @@ function drawSlope(g,i,c,show){
     L.polyline(head,{color:col,weight:w,opacity:op,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(L_.slope)});
 }
 // "slope +6 · wind +4 (9 mph into) · 82°F −1": what went into a plays-like number
+/* v1.39.5: the wind in both parts. Before, only the bigger part showed, so a quartering wind read
+   "17 mph across" while most of its +14 came from the part blowing into you. */
+function windParts(e){const h=Math.round(Math.abs(e.head)),x=Math.round(Math.abs(e.cross)),o=[];
+  if(h>=1)o.push(`${h} mph ${e.head>0?'into you':'helping'}`);if(x>=1)o.push(`${x} mph from the ${e.cross>0?'right':'left'}`);
+  return o.join(', ')||'calm';}
+/* the plays-like breakdown as rows for the card (v1.39.5, Jason: liked the info, not the one dark line) */
+function plRows(pl){if(!pl)return[];const q=pl.parts,o=[];
+  if(Math.abs(q.slope)>=.5)o.push({k:pl.dz>0?'Uphill':'Downhill',s:`${Math.abs(Math.round(pl.dz))} ft ${pl.dz>0?'up':'down'} to the target`,v:q.slope});
+  if(pl.w&&Math.abs(q.wind)>=.5)o.push({k:'Wind',s:windParts(pl.e),v:q.wind});
+  if(pl.w&&Math.abs(q.temp)>=.5)o.push({k:`${pl.w.t}°F`,s:pl.w.t<70?'cool air, the ball flies shorter':'warm air, the ball flies farther',v:q.temp});
+  if(Math.abs(q.alt)>=.5)o.push({k:'Altitude',s:'thinner air, the ball flies farther',v:q.alt});
+  return o;}
+function toastCard(head,rows,foot){document.querySelectorAll('.toast.card').forEach(t=>t.remove());
+  const t=document.createElement('div');t.className='toast card';t.remove=()=>gone(t);
+  const f=v=>(v>0?'+':'−')+Math.abs(Math.round(v));
+  t.innerHTML=`<div class="tc-h">${head}</div>${rows.map(r=>`<div class="tc-r"><div><b>${esc(r.k)}</b><span>${esc(r.s)}</span></div><em class="${r.v>0?'up':'dn'}">${f(r.v)}<small> yd</small></em></div>`).join('')}${foot?`<div class="tc-f">${esc(foot)}</div>`:''}`;
+  t.onclick=()=>t.remove();document.body.appendChild(t);setTimeout(()=>t.remove(),6000);return t;}
 function plWhy(pl){if(!pl)return'';const q=pl.parts,f=v=>(v>0?'+':'−')+Math.abs(Math.round(v)),o=[];
   if(Math.abs(q.slope)>=.5)o.push(`${pl.dz>0?'uphill':'downhill'} ${f(q.slope)}`);
-  if(pl.w&&Math.abs(q.wind)>=.5)o.push(`wind ${f(q.wind)} (${Math.abs(pl.e.head)>=Math.abs(pl.e.cross)?`${Math.round(Math.abs(pl.e.head))} mph ${pl.e.head>0?'into':'helping'}`:`${Math.round(Math.abs(pl.e.cross))} mph across`})`);
+  if(pl.w&&Math.abs(q.wind)>=.5)o.push(`wind ${f(q.wind)} (${windParts(pl.e)})`);
   if(pl.w&&Math.abs(q.temp)>=.5)o.push(`${pl.w.t}°F ${f(q.temp)}`);
   if(Math.abs(q.alt)>=.5)o.push(`altitude ${f(q.alt)}`);
-  if(pl.w&&Math.abs(pl.e.cross)>=8&&Math.abs(pl.e.head)>=Math.abs(pl.e.cross))o.push(`crosswind ${Math.round(Math.abs(pl.e.cross))} mph from the ${pl.e.cross>0?'right':'left'}`);
   return o.join(' · ');
 }
 /* Club arcs: partial rings around you at the recommended club's distance and the clubs either
@@ -2683,7 +2708,9 @@ function update(err){
   $('#nxh')&&($('#nxh').onclick=()=>moveHole(1));
   $('#lochelp')&&($('#lochelp').onclick=locHelpSheet);
   // tap the plays-like line for what went into it (v1.39.3); one handler on the box survives its rewrites
-  $('#yd')&&($('#yd').onclick=e=>{const t=e.target.closest?.('.pl')?.title;if(t)toast(t)});
+  $('#yd')&&($('#yd').onclick=e=>{if(!e.target.closest?.('.pl'))return;const q=L_.pl;if(!q?.pl)return;const rows=plRows(q.pl);
+    if(!rows.length){toast('Plays the same as the yardage');return}
+    toastCard(`<span>Plays <b>${r0(q.d)}</b></span><span class="tc-m">${r0(q.m)} yd to the middle</span>`,rows,'From course heights and the forecast · approximate')});
   $('#satc')&&($('#satc').onclick=()=>{const L=gpsLevel(TUT?4:acc);toast(L.y==null?'Finding GPS · Carry uses it as soon as your phone has a fix':`${L.w} · distances within about ${Math.round(L.y)} yd`)});
   $('#sg')&&($('#sg').onclick=()=>{setGreenMode=!setGreenMode;update()});
   // player marker
@@ -2702,7 +2729,7 @@ function update(err){
       $('#yd').classList.toggle('slr',!!sw);
       setH($('#yd'),sw?`${sw.putt?`<div class="sread">${esc(sw.putt)}</div>`:''}<div class="small muted">${esc(sw.fall)}</div>${slopeSteep(g,r.hole,c)?.n?'<div class="skey"><i></i>Steepest spots</div>':''}<div class="small muted">From lidar · approximate</div>`:'');}
     else{$('#yd').classList.remove('slr');const pl=!putt&&y.m<600?playsLike(P,g.center,y.m):null,pd=pl&&Math.abs(pl.d-y.m)>=2?pl.d:null,cd=pd??y.m,rc=y.m<600&&!compOn()&&recClub(cd);
-      setH($('#yd'),`<div class="r"><span>Back</span>${r0(y.b)}</div><div class="mid">${r0(y.m)}</div><div class="r"><span>Front</span>${r0(y.f)}</div><div class="rec">${rc?`<span class="ci">${clubIcon(clubKind(rc))}</span><span class="cn">${esc(clubName(rc))}</span>`:''}</div>${plOnNow()&&y.m<600?`<div class="pl" title="${esc(plWhy(pl))}">${pl?`Plays ${r0(pd??y.m)} ${pd==null?'<span class="pleq">same</span>':pd>y.m?'▲':'▼'}`:'&nbsp;'}</div>`:''}`);
+      L_.pl={pl,d:pd??y.m,m:y.m};setH($('#yd'),`<div class="r"><span>Back</span>${r0(y.b)}</div><div class="mid">${r0(y.m)}</div><div class="r"><span>Front</span>${r0(y.f)}</div><div class="rec">${rc?`<span class="ci">${clubIcon(clubKind(rc))}</span><span class="cn">${esc(clubName(rc))}</span>`:''}</div>${plOnNow()&&y.m<600?`<div class="pl" title="${esc(plWhy(pl))}">${pl?`Plays ${r0(pd??y.m)} ${pd==null?'<span class="pleq">same</span>':pd>y.m?'▲':'▼'}`:'&nbsp;'}</div>`:''}`);
       y.cd=cd}
     L_.line.setLatLngs(target?[]:[P,g.center]);L_.lineH.setLatLngs(target?[]:[P,g.center]);
     clubArcs(!putt&&y.m<600&&y.m>=30?P:null,g.center,y.cd??y.m);
@@ -3363,6 +3390,9 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.39.5',date:'2026-12-17',
+ fixed:['Practice round: the Plays like step highlights the club and the plays-like line together, and names them, so it is clear which line it means.'],
+ changed:['Green slopes: the lightest steep spots are shaded more strongly, so they stand out on the green.','Hole is finished question: Cancel is now the green button, so the safe choice is the obvious one.','Notices have a new look: light cards that match the buttons on the map, instead of a dark strip.','Tap the plays-like line and the breakdown opens as a small card, one line each for slope, wind, temperature and altitude with its yards lined up on the right. The wind now shows both parts, like 11 mph into you, 17 mph from the right; before it showed only the bigger one, so a quartering wind read as just across.']},
   {v:'v1.39.4',date:'2026-12-17',
  fixed:['Practice round: a step that points at something below the bottom of the screen, like Save for later on Round setup, now scrolls it into view first.','Practice round: the GPS signal step points at a sample signal icon in its real spot, instead of the Practice round label.','Mark hole no longer adds a putt. Mark putt counts every putt, the one that drops too; Mark hole only marks where the hole was cut and moves you to the next tee.','Putting view: the box with the green read (uphill or downhill, which way it breaks) now shows. It was hidden along with the distance card.'],
  changed:['Round setup is shorter: smaller rating and slope boxes, and no "saved for these tees" line under them.','Green slopes: only the steepest spots of each green are shaded now, smoothly and deeper orange where it\'s steeper, instead of most of the green. The read box has a small key for it.','Practice round: sample heights, wind and green slopes, so the plays-like line, the arc labels and the slope read all show as the steps describe.','Practice round: long steps are split into shorter pages, the putting view toggle steps are gone, and the putting steps show Mark putt for every putt, the tap-in included.']},
@@ -3567,7 +3597,8 @@ const TUT_STEPS=[
   {sec:T2,...onHole(1),t:'.hbar',title:'The top bar',body:'Hole 1 is a par 4, and this is its length. When you walk onto the next tee, Carry moves to that hole by itself, so you rarely need the arrows.',next:'Next'},
   {sec:T2,...onHole(1),t:'#satc',title:'GPS signal',body:'This shows how good your GPS fix is. Four bars is good. With one bar or less it turns orange and shows how far off your yardages could be. This one is a sample.',next:'Next'},
   {sec:T2,...onHole(1),t:'#yd',title:'Your yardages',body:'The back, middle and front of the green from where you stand, with the club for the middle underneath. The grey dot is you; on the course it follows your GPS.',next:'Next'},
-  {sec:T2,...onHole(1),t:()=>$('#yd .pl')||$('#yd'),title:'Plays like',body:'The line under the club is what the shot plays like once slope, wind and air are counted. This hole is uphill and into the wind, so it plays longer. Tap the line to see why.',next:'Next'},
+  {sec:T2,...onHole(1),t:()=>$('#yd .pl')?tutU([$('#yd .rec'),$('#yd .pl')]):$('#yd'),title:'Plays like',body:()=>{const pl=($('#yd .pl')?.textContent||'').replace(/[▲▼]/g,'').trim(),cn=$('#yd .rec .cn')?.textContent?.trim();
+    return `${pl&&cn?`${pl}, under ${cn},`:'The line under the club'} is what the shot plays like once slope, wind and air are counted. This hole is uphill and into the wind, so it plays longer. Tap it to see why.`},next:'Next'},
   {sec:T2,...onHole(1),cam:()=>[camArcs(),.2,18],t:tutArcs,title:'Swing arcs',body:'Each arc is how far a club carries. The solid one is the club Carry suggests, and the dashed ones are a club more and a club less.',next:'Next'},
   {sec:T2,...onHole(1),cam:()=>[camArcs(),.2,18],t:tutArcs,title:'Where the ball lands',body:'Each arc sits where the ball really lands once slope and wind are counted. The club’s own distance is at one end, and how far it reaches here is at the other.',next:'Next'},
   {sec:T2,...onHole(1),cam:()=>[(courseOf(cur())?.holes[0]?.haz||[]).slice(0,2).flatMap(z=>z.p),.15,18],t:()=>tutU([...document.querySelectorAll('#haz .chip')]),title:'Hazards',body:'Each hazard ahead, which side it’s on, and two numbers: the yards to reach it and the yards to carry it. The map has moved in on the water and the fairway bunker they’re about.',next:'Next'},
