@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.39.5">
+<html lang="en" data-version="v1.39.6">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -402,6 +402,12 @@ body.inround .toast.autonote,.toast.autonote{bottom:auto;height:auto}
 .tut-dim.free{pointer-events:none}
 #map.gliding .leaflet-zoom-animated,#map.gliding .leaflet-tile-container{will-change:transform}
 /* putting view: no distance card. It can only measure to the green's middle, and nobody plays the green by yardage */
+.view.play.hov .ovl,.view.play.hov>.ctrl{display:none}
+.hovc{position:absolute;left:12px;right:12px;bottom:calc(14px + var(--safe-b));z-index:600;background:var(--glass);border:1px solid var(--glass-hi);box-shadow:var(--gshadow);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-radius:24px;padding:14px 16px 14px;animation:m-toast .4s var(--spring) both}
+.hovc .hv-t{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.hovc .hv-t span{font-size:15px;font-weight:700;color:var(--mute)}
+.hovc .hv-t b{font:600 38px/1 Newsreader,serif;font-variant-numeric:tabular-nums}.hovc .hv-t em{font:800 15px/1 "Public Sans",sans-serif;font-style:normal;margin-left:8px;color:var(--acc)}
+.hovc .hv-s{font-size:14px;font-weight:600;color:var(--mute);margin:4px 0 12px}
+.hovc .hv-b{display:flex;gap:10px}.hovc .hv-b .btn{flex:1;min-height:52px}.hovc .hv-b .btn.pri{flex:2}
 .view.play.putt .ovl #yd:not(.slr){display:none}
 .view.play.putt .ovl #yd.slr{width:auto;max-width:200px;padding:10px 12px}
 .yd .skey{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--ink);margin-top:3px}.yd .skey i{width:14px;height:14px;border-radius:4px;background:linear-gradient(90deg,rgba(255,107,44,.5),rgba(255,107,44,.9))}
@@ -1857,7 +1863,7 @@ let map=null,L_={},target=null;
 function destroyMap(){stopGlide(false);if(map){map.remove();map=null;L_={}}}
 let lastView=null;
 function renderHole(){
-  fwOpen=false;
+  fwOpen=false;HOV=null;
   /* a new round or hole: drop the tap-to-measure spot, the preview dot and putting state, so a
      spot from another course (or hole) never stays on the map (Jason saw a 5508 yd line) */
   {const r0=cur(),k=r0&&r0.id+':'+r0.hole;if(k!==lastView){if(!lastView||lastView.split(':')[0]!==r0?.id)previewPos=null;target=null;PV.on=false;PV.off=false;PV.left=false;lastView=k}}
@@ -1913,17 +1919,40 @@ function renderHole(){
   mk.onclick=()=>{if(held){held=false;return}const moved=autoHole(playerPos(),'mark'),r2=cur(),h2=moved?r2.holes.find(h=>h.n===r2.hole+1):rh;guard(h2,()=>{if(!puttHere(h2))clubSheet(h2)})};
   /* Mark hole closes the hole (v1.39.4, Jason: Mark putt counts every putt, the one that drops too;
      Mark hole adds no stroke). It keeps where the hole was cut (rh.pin), the end of the ball's path,
-     and goes to the next tee */
+     then shows the hole overview (v1.39.6), and Next hole goes to the next tee */
   $('#fin').onclick=()=>{const P=playerPos(),at=r.hole,hadOn=!!rh.on,sp=P&&[+P[0].toFixed(6),+P[1].toFixed(6)];
     if(!rh.putts&&!rh.on&&sp)rh.on=sp;if(sp)rh.pin=sp;rh.done=true;save();
     const sc=holeScore(rh),d=sc-rh.par,word=d===0?'par':d<0?(d===-1?'birdie':d===-2?'eagle':`${d}`):(d===1?'bogey':d===2?'double bogey':`+${d}`);
-    moveHole(1);
-    toastUndo(`Hole ${rh.n}: ${sc}, ${word}`,()=>{delete rh.pin;delete rh.done;if(!hadOn)delete rh.on;r.hole=at;S.cur=r.id;save();go('play')})};
+    holeOverview(r,rh,word,()=>{delete rh.pin;delete rh.done;if(!hadOn)delete rh.on;r.hole=at;S.cur=r.id;save();go('play')})};
   $('#undo').onclick=()=>{if(rh.putts){if(!--rh.putts)delete rh.on}else if(rh.shots.length){rh.shots.pop()}else if(rh.pen){rh.pen--}save();refreshCtrl();drawShots()};
   buildMap();renderWind();
   if(!TUT)startGPS();keepAwake();
   update();
   fitHole();               // again, now the yardage box and chips are in place to keep clear of
+}
+/* Hole overview (v1.39.6, Jason: "when you press mark hole it instead pans out and gives a hole
+   overview (minimal UI) ... and then tells you to proceed to the next hole"). The map frames the
+   whole hole with the path you played, the controls step aside, and a small card gives the score
+   with Next hole (or Scorecard after the last hole) and Undo, which reopens the hole. */
+let HOV=null;
+function holeOverview(r,rh,word,undo){
+  const v=$('.view.play');if(!v||!map){moveHole(1);return}
+  HOV={id:r.id,n:rh.n};v.classList.add('hov');target=null;
+  [L_.arcs,L_.slope].forEach(g=>g&&g.clearLayers());L_.slopeKey='';L_.line?.setLatLngs([]);L_.lineH?.setLatLngs([]);if(L_.t){L_.t.remove();L_.t=null}
+  if(L_.me)L_.me.setStyle({opacity:0,fillOpacity:0});
+  drawShots();
+  const c=courseOf(r),h=c.holes[rh.n-1]||{},g=greenOf(rh.n-1),pin=rh.pin||g.center,shots=rh.shots.filter(x=>x.pos).map(x=>x.pos);
+  if(rh.on&&pin&&hav(rh.on,pin)>.5)L.polyline([rh.on,pin],{color:'#fff',weight:2.5,opacity:.95,dashArray:'2 6',lineCap:'round'}).addTo(L_.shots);
+  if(pin)L.circleMarker(pin,{radius:6,color:'#fff',weight:2.5,fillColor:'#161314',fillOpacity:1}).addTo(L_.shots);
+  const last=r.holes.map(x=>x.n).indexOf(rh.n)===r.holes.length-1,sc=holeScore(rh),W=word[0].toUpperCase()+word.slice(1);
+  const st=[`${rh.shots.length} ${rh.shots.length===1?'shot':'shots'}`,`${rh.putts} ${rh.putts===1?'putt':'putts'}`];if(rh.pen)st.push(`${rh.pen} pen`);
+  v.insertAdjacentHTML('beforeend',`<div class="hovc" id="hovc"><div class="hv-t"><span>Hole ${rh.n} · Par ${rh.par}</span><b>${sc||'–'}${sc?`<em>${esc(W)}</em>`:''}</b></div>
+    <div class="hv-s">${st.join(' · ')}</div><div class="hv-b"><button class="btn ghost" id="hvundo">Undo</button><button class="btn pri" id="hvnext">${last?'Scorecard ›':'Next hole ›'}</button></div></div>`);
+  $('#hvnext').onclick=()=>{HOV=null;moveHole(1)};$('#hvundo').onclick=()=>{HOV=null;undo()};
+  const pts=[...(h.line||[]),...(g.poly||[g.center]),...shots,...(pin?[pin]:[]),...(rh.on?[rh.on]:[])].filter(Boolean);
+  if(pts.length){const wr=map.getContainer().parentElement.getBoundingClientRect(),hb=$('.view.play>.hbar')?.getBoundingClientRect(),cd=$('#hovc').getBoundingClientRect();
+    const top=Math.max(14,(hb?.bottom||0)-wr.top+14),bot=Math.max(14,wr.bottom-(cd.top||wr.bottom)+14);
+    const fv=fitView(pts,.06,19,{animate:false,paddingTopLeft:[18,top],paddingBottomRight:[18,bot]});map.setMinZoom(Math.max(12,fv.z-2));moveTo(fv.c,fv.z,true)}
 }
 function prompt2(title,val,opts,cb){sheet(`<h3>${esc(title)}</h3><div class="clubs">${opts.map(o=>`<button data-o="${o}">${o}</button>`).join('')}</div>`,el=>el.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{cb(+b.dataset.o);el.remove()}))}
 function moveHole(d){
@@ -2676,6 +2705,7 @@ function onGPS(err){if(tab==='play'&&map)update(err);else if($('#gpsc'))paintWel
 const setH=(el,h)=>{if(el&&el._h!==h){el._h=h;el.innerHTML=h}};  // skip identical rewrites (the walk updates many times a second)
 function update(err){
   if(!map||document.querySelector(".cmapv"))return; // not while the whole-course map is open
+  if(HOV&&$('.view.play.hov'))return;               // nor while the hole overview is up
   const r=cur(),c=courseOf(r),h=c.holes[r.hole],rh=r.holes.find(x=>x.n===r.hole+1);
   const g=greenOf(r.hole);
   // preview only while you're away from the course; live GPS as soon as you're there
@@ -3390,6 +3420,8 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.39.6',date:'2026-12-17',
+ added:['Mark hole now pans out to an overview of the hole you just played: the whole hole with your shots and putts, your score, and Next hole (Scorecard after the last hole) to move on, or Undo to reopen it. Mark hole still adds no stroke.']},
   {v:'v1.39.5',date:'2026-12-17',
  fixed:['Practice round: the Plays like step highlights the club and the plays-like line together, and names them, so it is clear which line it means.'],
  changed:['Green slopes: the lightest steep spots are shaded more strongly, so they stand out on the green.','Hole is finished question: Cancel is now the green button, so the safe choice is the obvious one.','Notices have a new look: light cards that match the buttons on the map, instead of a dark strip.','Tap the plays-like line and the breakdown opens as a small card, one line each for slope, wind, temperature and altitude with its yards lined up on the right. The wind now shows both parts, like 11 mph into you, 17 mph from the right; before it showed only the bigger one, so a quartering wind read as just across.']},
@@ -3620,7 +3652,8 @@ const TUT_STEPS=[
   {sec:T3,...onHole(1),enter:()=>tutWalk(1,TUT_SPOT.tap1,2500),t:'#yd',clear:true,at:'bottom',wait:true,next:'Next',title:'Walk up to it',body:()=>TUT.walking?'Your first putt stopped just short. Walk up to your ball.':'A tap-in left, and you’re standing right by the hole.'},
   {sec:T3,...onHole(1),t:'#mark',title:'The tap-in',body:'A tap-in is a putt too, so tap Mark putt before you hit it.',done:()=>tutHole(1)?.putts>=2},
   {sec:T3,...onHole(1),t:()=>$('#pt')?.parentElement,title:'Fixing the count',body:'Forgot to mark a putt, or marked one too many? The − and + change your putts at any time.',next:'Next'},
-  {sec:T3,...onHole(1),t:'#fin',title:'Holed it',body:'It dropped. Tap Mark hole standing at the hole. It adds no stroke: it marks where the hole was cut and takes you to the next tee.',done:()=>cur()?.hole===1},
+  {sec:T3,...onHole(1),t:'#fin',title:'Holed it',body:'It dropped. Tap Mark hole standing at the hole. It adds no stroke: it marks where the hole was cut and closes the hole.',done:()=>!!HOV||cur()?.hole===1},
+  {sec:T3,...onHole(1),t:'#hovc',title:'How the hole went',body:'The map pans out to the whole hole as you played it, with your score. Tap Next hole to walk to the next tee, or Undo to reopen it.',done:()=>cur()?.hole===1},
   /* hole 2 */
   {sec:T3,...onHole(2),enter:()=>tutWalk(2,[50,365],3500),t:'#yd',clear:true,at:'bottom',wait:true,next:'Next',title:'On to hole 2',body:()=>TUT.walking?'Carry moved to hole 2 for you. Here’s the walk to the next tee.':'On the tee, the yardages are to the new green and the arcs are back for your tee shot.'},
   {sec:T3,on:()=>tab==='card'||tab==='play'&&cur()?.hole===1,fix:onHole(2).fix,t:'#topar',title:'Your score',body:'Your score against par so far. Tap it to open the scorecard.',done:()=>tab==='card'},
@@ -3633,7 +3666,8 @@ const TUT_STEPS=[
   {sec:T3,...onHole(2),cam:()=>[camArcs(),.1,19],t:tutClubs,title:'Hole 2 is a par 3',body:()=>tutOpen()?'Spot saved. Hit, then pick the club you used.':'From this tee the solid arc is the club that reaches the green. Tap Mark shot, then swing.',done:()=>tutHole(2)?.shots.length>=1&&!tutOpen()},
   {sec:T3,...onHole(2),enter:()=>tutWalk(2,TUT_SPOT.green2,6000),t:'#yd',clear:true,at:'bottom',wait:true,next:'Next',title:'Onto the green',body:()=>TUT.walking?'Your tee shot finished on the green. Follow the dot as it walks there.':'On the green again, off to the left this time, so Carry is back in putting view.'},
   {sec:T3,...onHole(2),t:'#mark',title:'One putt to go',body:'Tap Mark putt for this one, and it drops.',done:()=>tutHole(2)?.putts>=1},
-  {sec:T3,on:()=>tab==='card'||tab==='play'&&cur()?.hole===1,fix:onHole(2).fix,t:'#fin',title:'Finish the hole',body:'It’s in. Tap Mark hole while you’re at the hole. After the last hole Carry opens the scorecard.',done:()=>tab==='card'},
+  {sec:T3,on:()=>tab==='card'||tab==='play'&&cur()?.hole===1,fix:onHole(2).fix,t:'#fin',title:'Finish the hole',body:'It’s in. Tap Mark hole while you’re at the hole.',done:()=>!!HOV||tab==='card'},
+  {sec:T3,on:()=>tab==='card'||tab==='play'&&cur()?.hole===1,fix:onHole(2).fix,t:'#hovc',title:'Last hole done',body:'After the last hole, the overview takes you to the scorecard. Tap Scorecard.',done:()=>tab==='card'},
   /* after the round */
   {sec:T4,on:()=>tab==='card'||tab==='stats',fix:onCard.fix,t:'#fin',title:'Finish the round',body:'That’s the round. Tap Finish round to save it to your stats.',done:()=>tab==='stats'},
   {sec:T4,on:()=>tab==='stats'||tab==='play',fix:onTab('stats').fix,t:'#tabs [data-tab=play]',title:'The tab bar',body:'With the round finished, the tab bar is back. It’s how you get around Carry, and you’ll try each tab now. Tap Play.',done:()=>tab==='play'},
