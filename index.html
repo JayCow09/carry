@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.37.7">
+<html lang="en" data-version="v1.38.0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -301,6 +301,8 @@ body.focus nav.tabs{display:none}
 .arcl div{display:inline-flex;align-items:center;gap:3px;white-space:nowrap;width:max-content}
 .arcl .ci{width:16px;height:16px;color:var(--acc2);flex:none}.arcl .ci svg{width:100%;height:100%;overflow:visible}
 .yd .rec{display:flex;align-items:center;gap:5px}
+.yd .pl{color:var(--ink);font-weight:700;margin-right:6px;white-space:nowrap}
+.tgrp{background:var(--panel);border-radius:14px;overflow:hidden}.trow{display:flex;align-items:center;gap:12px;padding:12px 14px}.trow+.trow{border-top:.5px solid var(--line)}.trow>span:first-child{flex:1;min-width:0}.trow b{display:block;font-size:16px}.trow small{display:block;font-size:13px;color:var(--mute);margin-top:2px;line-height:1.35}.trow[hidden]{display:none}
 .yd .rec .ci{width:22px;height:22px;flex:none}.yd .rec .ci svg{width:100%;height:100%;overflow:visible}
 .clubs button small{font-weight:600;color:var(--mute);font-size:11px}
 .clubs button.rec{outline:2px solid var(--acc2)}
@@ -1663,7 +1665,7 @@ function renderWait(){
 function beginRound(c,nh,explore){
   c.lastHoles=nh;
   const twice=nh==='9x2',range=c.demo?[0,c.holes.length]:nh==='9f'?[0,9]:nh==='9b'?[9,18]:[0,18];
-  const r={id:'r'+Date.now(),...(explore?{explore:true}:{}),courseId:c.id,course:c.name,date:new Date().toLocaleDateString('en-CA'),rating:c.rating,slope:c.slope,...(c.tee?{tee:c.tee}:{}),holes:[],hole:range[0],start:range[0],done:false,...(twice?{twice:true}:{})};
+  const r={id:'r'+Date.now(),...(explore?{explore:true}:{}),courseId:c.id,course:c.name,date:new Date().toLocaleDateString('en-CA'),rating:c.rating,slope:c.slope,...(c.tee?{tee:c.tee}:{}),holes:[],hole:range[0],start:range[0],done:false,...(twice?{twice:true}:{}),...(S.settings.comp&&!explore&&!TUT?{comp:true}:{})};
   const v=courseOf(r)||c;
   for(let i=range[0];i<range[1];i++){const h=v.holes[i];r.holes.push({n:i+1,par:h?.par||4,hcp:h?.hcp||null,shots:[],putts:0,pen:0,fw:null})}
   c.last=Date.now();S.rounds.push(r);S.cur=r.id;save();pstep='welcome';preview=!!TUT||!!explore;previewWhy=TUT?'tut':explore?'explore':null;forceLive=false;previewPos=null;M.dir='m-tee';teeAnimUntil=RM()?0:Date.now()+1100;renderPlay();keepAwake();
@@ -1728,6 +1730,9 @@ function renderSetup(){
     <div class="two big"><div class="field"><label for="cr">Rating</label><input id="cr" type="number" step="0.1" inputmode="decimal" placeholder="69.8"></div>
       <div class="field"><label for="sl">Slope</label><input id="sl" type="number" inputmode="numeric" placeholder="121"></div></div>
     <p class="small muted hint" id="crh"></p>
+    <h2 class="lbl">Tournament</h2>
+    <div class="tgrp"><label class="trow"><span><b>Tournament mode</b><small>No club suggestion or plays-like yardage, which competition rules count as advice. Distances, hazards and scoring stay on.</small></span><span class="sw"><input type="checkbox" role="switch" id="comp" ${S.settings.comp?'checked':''}><i></i></span></label>
+      <label class="trow" id="comprow"${S.settings.comp?'':' hidden'}><span><b>Keep swing arcs</b><small>Shows your clubs’ distances from your bag, with no club picked out.</small></span><span class="sw"><input type="checkbox" role="switch" id="comparcs" ${S.settings.compArcs!==false?'checked':''}><i></i></span></label></div>
     <div class="setup-foot"><button class="btn pri big" id="tee">Tee off</button><button class="btn ghost big" id="later">${later?'Update saved for later':'Save for later'}</button></div>
   </section>`;
   /* the tees row: tees saved for this course (with their numbers), tees just added with Other…, then Other… */
@@ -1750,6 +1755,8 @@ function renderSetup(){
   drawTees();fill();
   $('#back').onclick=()=>playStep('find');
   document.querySelectorAll('[data-nh]').forEach(b=>b.onclick=()=>{nh=b.dataset.nh;document.querySelectorAll('[data-nh]').forEach(x=>x.setAttribute('aria-checked',x===b))});
+  $('#comp').onchange=e=>{S.settings.comp=e.target.checked;$('#comprow').hidden=!e.target.checked;save()};
+  $('#comparcs').onchange=e=>{S.settings.compArcs=e.target.checked;save()};
   $('#tee').onclick=()=>{keep();teeOff(c,nh)};
   // Save for later: keep this setup on the list and tee it off from the welcome screen in one tap
   // (v1.33.0, Jason: one button) it also downloads the satellite map, so the course plays with no signal
@@ -1777,7 +1784,7 @@ async function cacheTiles(c,quiet){
   // megabytes each against the phone's storage quota). Fall back to no-cors if CORS is refused.
   const one=u=>fetch(u,{mode:'cors'}).then(r=>{if(!r.ok)throw 0}).catch(()=>fetch(u,{mode:'no-cors'})).then(()=>n++).catch(()=>{});
   for(let i=0;i<urls.length;i+=8){await Promise.all(urls.slice(i,i+8).map(one))}
-  c.tiles=n;save();
+  c.tiles=n;save();elevPrefetch(c);
   if(!quiet)toast(`Saved ${n} map tiles for offline play`);
   return n;
 }
@@ -1792,6 +1799,7 @@ function renderHole(){
      spot from another course (or hole) never stays on the map (Jason saw a 5508 yd line) */
   {const r0=cur(),k=r0&&r0.id+':'+r0.hole;if(k!==lastView){if(!lastView||lastView.split(':')[0]!==r0?.id)previewPos=null;target=null;PV.on=false;PV.off=false;PV.left=false;lastView=k}}
   const r=cur(),c=courseOf(r);
+  if(c&&!EL.asked?.has(c.id)){(EL.asked||(EL.asked=new Set)).add(c.id);elevPrefetch(c)} // heights for plays-like, in the background
   const hi=r.hole,rh=r.holes.find(h=>h.n===hi+1),ch=c.holes[hi]||{};
   const par=rh.par;
   $('#main').innerHTML=`<section class="view play">
@@ -2301,13 +2309,73 @@ function recClub(dist){
   if(!bag.length||dist==null)return null;
   return(bag.find(b=>b.d>=dist-4)||bag[bag.length-1]).n;
 }
+/* "Plays like" yardage (v1.38.0, Jason's ask): heights come from the USGS 3D Elevation Program's
+   point service (lidar, about a 1 m grid, typically within half a metre; US only), because a phone's
+   GPS height is too rough. Each height is kept on the course (c.elev, a ~5 m grid key -> feet, null
+   where the service has no data), so a course saved for offline keeps the ones fetched along each
+   hole. Rule of thumb: 1 yard for every 3 feet the target sits above you (taken off when below).
+   Settings › Course › Plays-like yardage turns it off for competition rounds. */
+const ELEV_URL='https://epqs.nationalmap.gov/v1/json',EL={q:[],busy:0,down:0,saveT:0};
+const elKey=P=>Math.round(P[0]*2e4)+','+Math.round(P[1]*2e4);
+const elevOn=()=>S.settings.elev!==false&&!TUT;
+function elevAt(c,P,fetchIt=true){
+  if(!c||!P||c.elevNo||c.demo)return null;const E=c.elev||(c.elev={}),k=elKey(P);
+  if(k in E)return E[k];
+  // nearest stored height within 20 m (offline, or while the exact one is on its way)
+  let best=null,bd=20;for(const kk in E){if(E[kk]==null)continue;const[a,b]=kk.split(','),d=hav(P,[a/2e4,b/2e4]);if(d<bd){bd=d;best=E[kk]}}
+  if(fetchIt)elevQueue(c,P,true);
+  return best;
+}
+function elevQueue(c,P,front){
+  const k=elKey(P);if(!c||c.elevNo||c.demo||!elevOn()||String(c.id)[0]==='x'||(c.elev&&k in c.elev)||EL.q.some(j=>j.k===k&&j.c===c))return;
+  const j={c,P:[+P[0].toFixed(6),+P[1].toFixed(6)],k};
+  // where you stand jumps the queue; only the newest such spot is kept (dragging in preview)
+  if(front){EL.q=EL.q.filter(x=>!x.front);j.front=1;EL.q.unshift(j)}else EL.q.push(j);
+  elevPump();
+}
+function elevPump(){
+  if(EL.busy>=3||!EL.q.length||Date.now()<EL.down||navigator.onLine===false)return;
+  const j=EL.q.shift();EL.busy++;
+  const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),9000);
+  fetch(`${ELEV_URL}?x=${j.P[1]}&y=${j.P[0]}&wkid=4326&units=Feet&includeDate=false`,{signal:ctl.signal})
+    .then(r=>r.ok?r.json():Promise.reject(new Error(r.status)))
+    .then(o=>{const v=parseFloat(o?.value);const E=j.c.elev||(j.c.elev={});E[j.k]=isFinite(v)&&v>-1000?Math.round(v*10)/10:null;
+      clearTimeout(EL.saveT);EL.saveT=setTimeout(save,1500);if(j.front&&tab==='play')update()})
+    .then(()=>{EL.fails=0})
+    .catch(()=>{EL.fails=(EL.fails||0)+1;EL.down=Date.now()+(EL.fails>=4?36e5:60000);EL.q.unshift(j)}) // offline or the service is down: wait a minute (an hour after 4 misses in a row)
+    .finally(()=>{clearTimeout(tm);EL.busy--;setTimeout(elevPump,Date.now()<EL.down?60500:40)});
+}
+/* heights along every hole (tee, every 25 m down the line, green), fetched in the background when a
+   course is saved for offline or a round starts, so plays-like works without signal */
+function elevPrefetch(c){
+  if(!c||c.elevNo||!elevOn()||c.id?.[0]==='x')return;
+  const pts=[];(c.holes||[]).forEach(h=>{if(h.center)pts.push(h.center);const L=h.line||[];
+    for(let i=0;i<L.length-1;i++){const d=hav(L[i],L[i+1]),n=Math.max(1,Math.ceil(d/25));for(let k=0;k<n;k++)pts.push([L[i][0]+(L[i+1][0]-L[i][0])*k/n,L[i][1]+(L[i+1][1]-L[i][1])*k/n])}});
+  // a course outside the service's area answers with no data: check one green first, then the rest
+  const first=pts[0];if(!first)return;
+  if(c.elev&&elKey(first) in c.elev){if(c.elev[elKey(first)]==null){c.elevNo=true;save();return}pts.forEach(p=>elevQueue(c,p))}
+  else{elevQueue(c,first);const wait=()=>{if(!(elKey(first) in (c.elev||{})))return setTimeout(wait,1500);if(c.elev[elKey(first)]==null){c.elevNo=true;save()}else pts.forEach(p=>elevQueue(c,p))};setTimeout(wait,1500)}
+}
+// the plays-like distance from P to T (yards), or null while either height is unknown
+function playsLike(P,T,d){
+  if(!elevOn()||compOn()||!P||!T||d==null)return null;const c=courseOf(cur());
+  const zP=elevAt(c,P),zT=elevAt(c,T);if(zP==null||zT==null)return null;
+  return{d:d+(zT-zP)/3,dz:zT-zP};
+}
 /* Club arcs: partial rings around you at the recommended club's distance and the clubs either
    side of it (two above or two below at the ends of the bag), facing the green. */
 const arcSpan=m=>Math.min(.45,22/Math.max(m,1)*1.1+.12);   // ~±15-25°, wider for short clubs
 // which arcs show (recommended club first, then its neighbours) and how to place points on them
+/* Tournament mode (v1.38.0, Jason): a round started with it on (r.comp) gives no club suggestion
+   and no plays-like yardage, which the Rules of Golf (Rule 4.3) count as advice. Distances, hazards
+   and scoring stay. The swing arcs can stay too (Keep swing arcs): then they're the three clubs
+   nearest the real yardage from your whole bag, none picked out. */
+const compOn=()=>!!cur()?.comp;
 function arcSet(P,aim,dist){
-  const bag=bagByDist(),rec=recClub(dist);if(!P||!aim||!rec||bag.length<2)return null;
-  const i=bag.findIndex(b=>b.n===rec),lo=Math.max(0,Math.min(i-1,bag.length-3)),show=bag.slice(lo,lo+3);
+  const comp=compOn();if(comp&&S.settings.compArcs===false)return null;
+  const bag=comp?(()=>{const avgs=clubAverages();return S.bag.filter(b=>b.on&&clubKind(b.n)!=='putter'&&clubYd(b,avgs)>0).map(b=>({n:b.n,d:clubYd(b,avgs)})).sort((a,b)=>a.d-b.d)})():bagByDist();
+  const pick=comp?dist==null?null:(bag.find(b=>b.d>=dist-4)||bag[bag.length-1])?.n:recClub(dist),rec=comp?null:pick;if(!P||!aim||!pick||bag.length<2)return null;
+  const i=bag.findIndex(b=>b.n===pick),lo=Math.max(0,Math.min(i-1,bag.length-3)),show=bag.slice(lo,lo+3);
   const la=P[0]*Math.PI/180,M=111320,bear=Math.atan2((aim[1]-P[1])*Math.cos(la),aim[0]-P[0]);
   const at=(m,b)=>[P[0]+m*Math.cos(b)/M,P[1]+m*Math.sin(b)/(M*Math.cos(la))];
   return{show:show.sort((a,b)=>(b.n===rec)-(a.n===rec)),rec,at,bear};
@@ -2355,6 +2423,7 @@ function update(err){
     if(!PVHINT){PVHINT=1;toast('Preview: drag the grey dot to try distances')}}
   else if(!me)gp.push(err?`<button class="chip warn" id="lochelp">GPS off · How to fix</button>`:`<span class="chip warn">Waiting for GPS…</span>`);
   else if((acc||0)*YD>12)gp.push(`<span class="chip warn">Weak GPS ±${Math.round(acc*YD)} yd</span>`);
+  if(r.comp)gp.push(`<span class="chip">Tournament mode</span>`);
   if(!g.center||setGreenMode)gp.push(`<button class="chip warn" id="sg">${setGreenMode?'Tap the green centre…':'Set green'}</button>`);
   else if(!g.poly)gp.push(`<button class="chip" id="sg">Move green</button>`);
   if(PV.on)gp.push(`<button class="chip" id="pvx">${putt?'Show whole hole':'Putting view'}</button>`);
@@ -2377,9 +2446,11 @@ function update(err){
   if(P&&g.center){
     const y=fmb(P,g.poly,g.center);
     if(putt)setH($('#yd'),`<div class="mid">${Math.round(hav(P,g.center)*3.281)}<small style="font-size:22px;letter-spacing:0"> ft</small></div><div class="rec">On the green · to centre${g.poly?'':' (set point)'}</div><div class="small muted">Press and hold on the hole for an exact distance</div>`);
-    else setH($('#yd'),`<div class="r"><span>Back</span>${r0(y.b)}</div><div class="mid">${r0(y.m)}</div><div class="r"><span>Front</span>${r0(y.f)}</div><div class="rec">${y.m<600&&recClub(y.m)?`<span class="ci">${clubIcon(clubKind(recClub(y.m)))}</span>${esc(clubName(recClub(y.m)))}`:''}</div>`);
+    else{const pl=!putt&&y.m<600?playsLike(P,g.center,y.m):null,pd=pl&&Math.abs(pl.d-y.m)>=2?pl.d:null,cd=pd??y.m,rc=y.m<600&&!compOn()&&recClub(cd);
+      setH($('#yd'),`<div class="r"><span>Back</span>${r0(y.b)}</div><div class="mid">${r0(y.m)}</div><div class="r"><span>Front</span>${r0(y.f)}</div><div class="rec">${pd!=null?`<span class="pl" title="${Math.abs(Math.round(pl.dz))} ft ${pl.dz>0?'uphill':'downhill'}">Plays ${r0(pd)} ${pl.dz>0?'▲':'▼'}</span>`:''}${rc?`<span class="ci">${clubIcon(clubKind(rc))}</span>${esc(clubName(rc))}`:''}</div>`);
+      y.cd=cd}
     L_.line.setLatLngs(target?[]:[P,g.center]);
-    clubArcs(!putt&&y.m<600&&y.m>=30?P:null,g.center,y.m);
+    clubArcs(!putt&&y.m<600&&y.m>=30?P:null,g.center,y.cd??y.m);
   }else{if(L_.arcs)L_.arcs.clearLayers();setH($('#yd'),`<div class="mid">–</div><div class="small muted">${g.center?'No position':'Green not mapped'}</div>`);}
   // target
   if(L_.t){L_.t.remove();L_.t=null}
@@ -2532,7 +2603,7 @@ function puttView(P,g){
 const midpt=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
 function clubSheet(rh){
   const P=playerPos(),g=greenOf(cur().hole);
-  const dist=P&&g.center?yd(P,g.center):null,rec=recClub(dist);
+  const d0=P&&g.center?yd(P,g.center):null,pl=playsLike(P,g.center,d0),dist=pl&&Math.abs(pl.d-d0)>=2?pl.d:d0,rec=compOn()?null:recClub(dist);
   const avgs=clubAverages();
   sheet(`<h3>Shot ${rh.shots.length+1} · which club?</h3>
     <div class="clubs">${S.bag.filter(b=>b.on&&b.n!=='Pt').map(b=>`<button data-c="${esc(b.n)}" class="${b.n===rec?'rec':''}"><i class="ci">${clubIcon(clubKind(b.n))}</i>${esc(b.n)}<small>${Math.round(clubYd(b,avgs))}</small></button>`).join('')}<button data-putt="1"><i class="ci">${clubIcon('putter')}</i>Putt<small>+1</small></button></div>
@@ -2563,7 +2634,12 @@ function shotDistances(){
         let nx=h.shots.slice(i+1).find(x=>x.pos)?.pos;
         if(!nx)nx=holeEnd(r,c,h);
         if(!nx)return;
-        const d=yd(s.pos,nx);if(d>5&&d<380)out.push({club:s.club,d});
+        let d=yd(s.pos,nx);if(!(d>5&&d<380))return;
+        /* flat-ground distance (v1.38.0): a shot to a spot 15 ft above you would have gone about 5 yd
+           farther on the flat, so the club average isn't skewed by hills and plays-like isn't counted twice */
+        if(S.settings.elev!==false&&c){const z0=elevAt(c,s.pos,false),z1=elevAt(c,nx,false);
+          if(z0!=null&&z1!=null)d+=(z1-z0)/3;else{elevQueue(c,s.pos);elevQueue(c,nx)}}
+        out.push({club:s.club,d});
       });
     }}
   return out;
@@ -2922,7 +2998,8 @@ function renderSettings(){
   const page={
     course:()=>`<div class="sgrp">
       ${tog('wk',S.settings.wake,'Keep the screen on during a round')}
-      ${tog('ah',S.settings.autoHole!==false,'Switch holes by location','Mapped courses. The arrows always work.')}</div>`,
+      ${tog('ah',S.settings.autoHole!==false,'Switch holes by location','Mapped courses. The arrows always work.')}
+      ${tog('el',S.settings.elev!==false,'Plays-like yardage','Adds or takes off yards for uphill and downhill shots. US courses. Not allowed in competition rounds.')}</div>`,
     map:()=>`<div class="sgrp spad"><div class="field"><label>Map direction</label>
         <div class="fw" id="mup">${[['hole','Tee at bottom'],['north','North up']].map(([k,n])=>`<button data-up="${k}" aria-pressed="${(S.settings.mapUp||'hole')===k}">${n}</button>`).join('')}</div></div></div>
       <p class="sfoot">Tee at bottom turns each hole so you look down it toward the green.</p>
@@ -2969,6 +3046,7 @@ function renderSettings(){
   on('#sr-tut','onclick',()=>tutStart());
   on('#wk','onchange',e=>{S.settings.wake=e.target.checked;save()});
   on('#ah','onchange',e=>{S.settings.autoHole=e.target.checked;save()});
+  on('#el','onchange',e=>{S.settings.elev=e.target.checked;save()});
   on('#calm','onchange',e=>{S.settings.calm=e.target.checked;save();applyTheme()});
   on('#refc','onclick',refreshSaved);
   if($('#stor'))fillStorage();
@@ -3015,7 +3093,9 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
-  {v:'v1.37.7',date:'2026-12-16',
+  {v:'v1.38.0',date:'2026-12-17',
+ added:['Plays-like yardage. When your target sits above or below you, Carry shows how far the shot plays next to the yardage, adding about a yard for every 3 feet uphill and taking one off for every 3 feet downhill. The club suggestion and the swing arcs use it too.','Heights come from the US Geological Survey’s lidar elevation map, which is usually right to within about 2 feet, because a phone’s GPS is poor at measuring height. It covers US courses. Carry saves the heights along each hole when you save a course, so it works offline too. A rangefinder with slope is still more exact.','Settings › Course › Plays-like yardage turns it off.','Club averages now use the flat-ground distance of each shot, so hilly holes don’t make a club look short or long. A shot with no height data counts at its real distance.','Tournament mode, on the round setup screen above Tee off. It turns off the club suggestion and plays-like yardage, which competition rules count as advice. Distances, hazards and scoring stay on, and you can keep the swing arcs, with no club picked out. A Tournament mode chip shows during the round.']},
+{v:'v1.37.7',date:'2026-12-16',
  changed:['Fairway woods are only suggested off the tee or from the fairway. From the rough, a bunker or off the hole, Carry suggests the hybrid, iron or wedge that fits the distance. On a course with no fairways on the map, within about 15 yards of the middle of the hole counts as the fairway.']},
 {v:'v1.37.6',date:'2026-12-16',
     changed:['While the map glides in or out, lines, arcs and dots keep their size the whole way instead of stretching and snapping back at the end.','Course search has a clear button inside the box.','A course’s page has more room under Add tees, and Play and Save for later are the same size.'],
@@ -3071,14 +3151,14 @@ const RELEASES=[
 const verNum=v=>(String(v||'').match(/\d+/g)||[]).slice(0,3).map(Number);
 const verCmp=(a,b)=>{const x=verNum(a),y=verNum(b);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const WN_GRP=[['added','Added','<path d="M12 5v14M5 12h14"/>'],['fixed','Fixed','<path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L4 16.8 7.2 20l5.3-5.3a4 4 0 0 0 5.2-5.4l-2.4 2.4-2.6-.6-.6-2.6z"/>'],['changed','Changed','<path d="M4 9h13l-3-3M20 15H7l3 3"/>']];
-function whatsNew(list,auto){
+function whatsNew(list,auto,tut=list.some(r=>r.tut)){
   if(!list.length)return;
   const rel=r=>WN_GRP.filter(([k])=>r[k]?.length).map(([k,n,ic])=>`<div class="wn-grp ${k}"><span class="wn-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${ic}</svg></span><div><b>${n}</b><ul>${r[k].map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div></div>`).join('');
   const one=list.length===1;
   sheet(`<div class="wn"><p class="eyebrow">${auto?'Just updated':'Release notes'}</p><h3>What’s new</h3>
     <p class="wn-ver">${one?'Carry '+list[0].v:'Since your last update'}</p>
     ${list.map(r=>one?rel(r):`<div class="wn-rel"><h4>${r.v}</h4>${rel(r)}</div>`).join('')}
-    </div><div class="wn-foot spin"><button class="btn" onclick="this.closest('.sheet').remove()">${auto?'Let’s go':'Got it'}</button>${list.some(r=>r.tut)?'<button class="btn wn-alt" id="wn-tut">Try the practice round</button>':''}</div>`,el=>{el.classList.add('wn-sheet');const b=el.querySelector('#wn-tut');if(b)b.onclick=()=>{el.remove();tutStart()}});
+    </div><div class="wn-foot spin"><button class="btn" onclick="this.closest('.sheet').remove()">${auto?'Let’s go':'Got it'}</button>${tut?'<button class="btn wn-alt" id="wn-tut">Try the practice round</button>':''}</div>`,el=>{el.classList.add('wn-sheet');const b=el.querySelector('#wn-tut');if(b)b.onclick=()=>{el.remove();tutStart()}});
 }
 /* once per update: notes for every release since the one this phone last saw.
    A brand-new phone (no rounds, no courses) just records the version. Waits until no round is in play. */
@@ -3088,9 +3168,9 @@ function checkWhatsNew(){
   if(seen===mine)return;
   if(!seen&&!S.rounds.length&&!Object.keys(S.courses).length){S.settings.seenVer=mine;save();if(!S.cur&&!document.querySelector('.sheet'))distSetup(tutOffer);return}
   if(S.cur||document.querySelector('.sheet'))return;
-  const list=RELEASES.filter(r=>verCmp(r.v,mine)<=0&&(seen?verCmp(r.v,seen)>0:r.v===mine)).slice(0,4);
+  const unseen=RELEASES.filter(r=>verCmp(r.v,mine)<=0&&(seen?verCmp(r.v,seen)>0:r.v===mine)),list=unseen.slice(0,4);
   S.settings.seenVer=mine;save();
-  whatsNew(list,true);
+  whatsNew(list,true,unseen.some(r=>r.tut));
 }
 
 /* ================= practice round (v1.37.0, Jason's ask) =================
