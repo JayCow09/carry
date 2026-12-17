@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.44.3">
+<html lang="en" data-version="v1.44.4">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -761,6 +761,9 @@ nav.tabs button[aria-current=true] .ti-f{display:block}
 .wr1{grid-column:1/-1}.wr2{grid-column:1;grid-row:2;white-space:nowrap}
 #wx:not(.hide)~#gpsc{grid-column:2;grid-row:2}
 #wx.hide~#gpsc{grid-column:1/-1;justify-self:end}
+/* v1.44.4 (Jason): the town you're in, above GPS on the right of the top row */
+#wloc{grid-column:2;grid-row:1;justify-self:end;opacity:.85}.wl-bar:has(#wloc:not(.hide)) .wr1{grid-column:1}
+#wx.hide~#wloc{grid-row:1}#wx.hide~#gpsc{grid-row:2}
 .wl-bar:not(:has(>:not(.hide))){display:none}
 .wb{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap;font-variant-numeric:tabular-nums}
 .wb.hide{display:none}
@@ -1414,7 +1417,7 @@ function renderWelcome(){
   const FLAG=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 20.5V3.5"/><path d="M7 4h9.4a.7.7 0 0 1 .55 1.13L14.6 8l2.35 2.87a.7.7 0 0 1-.55 1.13H7" fill="currentColor"/><path d="M3 20.6c1.2-.7 2.6-1 4-1s2.8.3 4 1"/></svg>`;
   $('#main').innerHTML=`<section class="view pflow welcome">
     ${welcomeArt()}
-    <div class="wl-bar"><div class="wb hide" id="wx" aria-live="polite"></div><button class="wb gpsc hide" id="gpsc"></button></div>
+    <div class="wl-bar"><div class="wb hide" id="wx" aria-live="polite"></div><button class="wb gpsc hide" id="gpsc"></button><span class="wb wloc hide" id="wloc"></span></div>
     <div class="wl-hero">
       <p class="eyebrow">${hi}</p>
       <h1>Let’s play</h1>
@@ -1443,8 +1446,18 @@ async function fillWelcomeGps(){
   if(st==='prompt'){el.innerHTML=`${SAT_SVG}${gpsBars(0)}<span class="gw">GPS off</span>`;el.onclick=()=>{startGPS();paintWelcomeGps()};el.classList.remove('hide');return}
   startGPS();paintWelcomeGps();
 }
+/* v1.44.4 (Jason: 'add the current location above the gps thing so for example "Bristol, RI"'): one
+   reverse lookup for where you are, kept with that spot, so it is asked again only after you move 1.5 km */
+async function fillWelcomeLoc(){
+  const el=$('#wloc');if(!el||TUT||!me)return;
+  const put=pl=>{const e=$('#wloc');if(e&&pl){e.textContent=pl;e.classList.remove('hide')}};
+  const h=S.here;if(h?.pl&&h.pos&&hav(h.pos,me)<1500)return put(h.pl);
+  const F=fillWelcomeLoc;if(F.on||F.t&&Date.now()-F.t<60000)return;F.on=1;F.t=Date.now();
+  try{const p=me,j=await getJSON(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&addressdetails=1&lat=${p[0].toFixed(5)}&lon=${p[1].toFixed(5)}`,null,10000),pl=placeOf(j?.address);
+    if(pl){S.here={pos:[+p[0].toFixed(4),+p[1].toFixed(4)],pl};save();put(pl)}}catch(e){}finally{F.on=0}
+}
 function paintWelcomeGps(){
-  const el=$('#gpsc');if(!el||TUT)return;const L=gpsLevel(me?acc:null);
+  const el=$('#gpsc');if(!el||TUT)return;const L=gpsLevel(me?acc:null);fillWelcomeLoc();
   el.innerHTML=`${SAT_SVG}${gpsBars(L.b)}<span class="gw">${me?esc(L.w):'Finding GPS'}</span>`;
   el.className='wb gpsc lv'+L.b;el.onclick=()=>toast(me?`${L.w} · distances within about ${Math.round(L.y)} yd. Open sky gives the best signal.`:'Waiting for your phone to find its position');
 }
@@ -3893,6 +3906,8 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.44.4',date:'2026-12-17',
+    added:['The bar at the top of the start screen shows the town you’re in, like Bristol, RI, above your GPS signal.']},
   {v:'v1.44.3',date:'2026-12-17',
     changed:['Settings › Courses shows how many tees each course has, not their names. Tap a course to see them.','Each course there shows how much of it is mapped as a percent, or None or All.'],
     added:['Hazards behind you drop off the hazard list. To keep them, turn off Hide hazards behind you in Settings › On the course.']},
@@ -4370,7 +4385,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 go('play');
 setTimeout(checkWhatsNew,700);
 setTimeout(runQueue,1500);
-window.__yb={mergeTees,lookupTees,courseBits,cardFor,cardCheck,cardNote, // hooks for automated tests only; nothing in the app calls these
+window.__yb={fillWelcomeLoc,mergeTees,lookupTees,courseBits,cardFor,cardCheck,cardNote, // hooks for automated tests only; nothing in the app calls these
   get S(){return S},get map(){return map},slopeArrows,slopeRead,slopeSteep,slopeWords,walkOpen,walkClose,get walk(){return WALK},gpsLevel,playsLike,plWhy,get target(){return target},get tut(){return TUT},tutBack,get tab(){return tab},go,tutStart,tutEnd,tutNext,ROT,turn,courseOf,cur,screenPt,playerPos,greenOf,buildCourse,fmb,frontCarry,handicap,clubAverages,setPreview(p){preview=true;previewPos=p;update()},holeAt,autoHole,PV,AH,setLive(p,a){me=p;acc=a??5;preview=false;previewWhy=null;forceLive=true;onGPS()}};
 }
 </script>

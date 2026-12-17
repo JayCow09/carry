@@ -1,4 +1,4 @@
-const SHELL='carry-shell-v89',RUN='carry-run-v1';
+const SHELL='carry-shell-v90',RUN='carry-run-v1';
 const FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','leaflet.js','leaflet.css','report.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(SHELL).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>![SHELL,RUN].includes(k)).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
