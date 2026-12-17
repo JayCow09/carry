@@ -27,7 +27,7 @@ export default{
     }else{
       const m=/^\/course\/([0-9a-z]{8})$/i.exec(u.pathname);
       if(!m)return out({error:'not found'},404);
-      key='c:'+m[1].toLowerCase();path='/courses/'+m[1].toLowerCase();
+      key='c2:'+m[1].toLowerCase();path='/courses/'+m[1].toLowerCase();   // c2: courses now carry front and back nine ratings
     }
     const hit=await env.TEES.get(key,'json');
     if(hit)return out(hit);
@@ -39,14 +39,16 @@ export default{
     if(r.status===404)return out({error:'not found'},404);
     if(!r.ok)return out({error:'lookup failed ('+r.status+')'},502);
     const j=await r.json();
-    const body=key[0]==='s'?{courses:(j.courses||[]).slice(0,15).map(slim)}:full(j);
+    const body=key.startsWith('s:')?{courses:(j.courses||[]).slice(0,15).map(slim)}:full(j);
     // searches are kept for 30 days, courses for 90; ratings change rarely
-    await env.TEES.put(key,JSON.stringify(body),{expirationTtl:(key[0]==='s'?30:90)*DAY});
+    await env.TEES.put(key,JSON.stringify(body),{expirationTtl:(key.startsWith('s:')?30:90)*DAY});
     return out(body);
   }
 };
 const loc=l=>l?{city:l.city||'',state:l.state||'',country:l.country||'',lat:typeof l.latitude==='number'?l.latitude:null,lon:typeof l.longitude==='number'?l.longitude:null}:{};
 const slim=c=>({id:c.id,club:c.club_name||'',name:c.course_name||'',...loc(c.location)});
+const nine=(r,s)=>r!=null||s!=null?{rating:r??null,slope:s??null}:null;
 const tee=t=>({name:String(t.tee_name||'').slice(0,24),rating:t.course_rating??null,slope:t.slope_rating??null,yards:t.total_yards??null,par:t.par_total??null,
+  front:nine(t.front_course_rating,t.front_slope_rating),back:nine(t.back_course_rating,t.back_slope_rating),
   holes:(t.holes||[]).map(h=>({par:h.par??null,yards:h.yardage??null,hcp:h.handicap??null}))});
 const full=c=>({...slim(c),tees:{male:(c.tees?.male||[]).map(tee),female:(c.tees?.female||[]).map(tee)}});
