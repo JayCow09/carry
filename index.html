@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.43.3">
+<html lang="en" data-version="v1.44.0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -812,7 +812,7 @@ nav.tabs button[aria-current=true] .ti-f{display:block}
 /* v1.37.6 (Jason: padding and scale): room under Add tees, both buttons the same height on one line */
 .csheet #tadd{margin:6px 0 18px}.csheet .row{align-items:stretch;gap:10px}.csheet .row .btn{min-height:52px;white-space:nowrap;padding-left:10px;padding-right:10px}
 .csheet .teetab{table-layout:fixed}.csheet .teetab th:first-child{width:31%}.csheet .teetab td{padding:4px 3px}
-.usgan{margin:6px 0 14px;line-height:1.45}.tag.hand{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}.handn .tag{margin:0 4px 0 0}.handn{margin:0 0 14px;line-height:1.45}.usgan a,a.usga{color:var(--acc2);font-weight:650}
+.usgan{margin:6px 0 14px;line-height:1.45}.tname{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;text-decoration:underline dotted var(--mute);text-underline-offset:3px}.tgrip{display:inline-grid;vertical-align:middle;height:36px;width:16px;margin:0 4px 0 -2px}.teetab td.tdel{width:36px;padding:4px 0}.tx{width:34px;height:40px;display:grid;place-items:center;color:var(--mute);background:none;border:0;padding:0}.tx svg{width:18px;height:18px}.teetab tr.lift{background:var(--panel)}.tfrow{margin-top:8px}.acitem{display:flex;align-items:center;gap:10px;justify-content:space-between}.acitem>span{display:grid;min-width:0}.acitem .btn{flex:none;min-height:38px;padding:0 16px}.savq{margin:-6px 0 12px}.tag.hand{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}.handn .tag{margin:0 4px 0 0}.handn{margin:0 0 14px;line-height:1.45}.usgan a,a.usga{color:var(--acc2);font-weight:650}
 .csheet .teetab tbody th{white-space:normal;overflow-wrap:anywhere;line-height:1.15}.csheet .teetab tbody th .tdot{vertical-align:-1px}   /* long names like Forw/Comp (W) wrap instead of running under the box */
 .csheet #csdel{margin-top:10px!important}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -1586,9 +1586,9 @@ function bindCourseList(){
 /* ===== preload queue: keeps retrying a course in the background (while the app is open,
    and again next time it opens) until the map server answers, then saves it for offline ===== */
 let qBusy=false,qTimer=null;
-function preload(c){
+function preload(c,o={}){
   if(!c||S.courses[c.id]?.loaded&&!S.courses[c.id].refresh)return;
-  if(!S.queue.some(x=>x.id===c.id))S.queue.push({id:c.id,name:c.name,pos:c.pos,bb:c.bb||null,tries:0,next:0});
+  if(!S.queue.some(x=>x.id===c.id))S.queue.push({id:c.id,name:c.name,pos:c.pos,bb:c.bb||null,tries:0,next:0,...(o.tees?{tees:1}:{})});
   save();toast('Saving '+c.name+' for offline. You can keep using the app.');runQueue();
 }
 async function runQueue(){
@@ -1606,8 +1606,12 @@ async function runQueue(){
     S.queue=S.queue.filter(x=>x.id!==job.id);save();
     if(!job.refresh){
       const m=mappedN(full);toast(`${job.name}: course saved${m?` (${m} holes)`:''}, saving map tiles…`);
-      cacheTiles(S.courses[job.id],true).then(n=>toast(n?`${job.name} is ready offline (${n} map tiles)`:`${job.name} saved. Map tiles didn't download, try again on Wi-Fi`));
+      cacheTiles(S.courses[job.id],true).then(n=>{toast(n?`${job.name} is ready offline (${n} map tiles)`:`${job.name} saved. Map tiles didn't download, try again on Wi-Fi`);
+        // v1.44.0: a course added from Settings › Courses also gets its tees, and says so if it can't
+        if(job.tees)setTimeout(()=>{const sc=S.courses[job.id];autoTees(sc,x=>{toast(`${job.name}: ${teeNote(x)}`);refreshLaterViews()},e=>toast(`${job.name}: ${teeErr(e)}`,6000),
+          ()=>toast(`The course database has no tees for ${job.name}. Its page in Settings › Courses links the USGA lookup.`,6000))},2600)});
     }
+    if(tab==='set')refreshLaterViews();
     if(tab==='play'&&!cur()&&pstep==='find'&&!busy){showList();renderSaved()}
   }catch(e){
     job.tries++;job.status=e.message;job.next=Date.now()+Math.min(120000,5000*2**Math.min(job.tries,5));save();
@@ -1821,7 +1825,9 @@ function beginRound(c,nh,explore){
    course already has are greyed out in the picker (two sets of one colour on a course are rare) */
 const TEE_PICK=['Black','Blue','White','Gold','Red','Green','Silver','Orange','Purple','Copper'];
 const TEE_HEX={black:'#1b1b1b',blue:'#2563eb',white:'#ffffff',gold:'#d4a017',yellow:'#facc15',red:'#dc2626',green:'#16a34a',silver:'#b8bcc2',orange:'#f97316',purple:'#7c3aed',copper:'#b8733a'};
-const teeNames=c=>Object.keys(c.tees||{});
+/* v1.44.0 (Jason): the order set on a course's page (c.teeOrder) carries to round setup; tees not in it follow */
+const teeNames=c=>{const k=Object.keys(c?.tees||{}),o=Array.isArray(c?.teeOrder)?c.teeOrder:null;return o?[...o.filter(n=>k.includes(n)),...k.filter(n=>!o.includes(n))]:k};
+const GRIP_ICON='<svg viewBox="0 0 10 16" fill="currentColor"><circle cx="2.5" cy="3" r="1.4"/><circle cx="7.5" cy="3" r="1.4"/><circle cx="2.5" cy="8" r="1.4"/><circle cx="7.5" cy="8" r="1.4"/><circle cx="2.5" cy="13" r="1.4"/><circle cx="7.5" cy="13" r="1.4"/></svg>';
 /* v1.43.3 (Jason): what on a course exists only on this phone and can't be downloaded again: tees typed in
    (marked own when typed or changed; older tees with no par, yards or holes were typed too, since the
    database sends those), greens set on the map, and a rating kept from an old round. Read only, no migration. */
@@ -1883,7 +1889,7 @@ function mergeTees(c,d){
   c.tees=c.tees||{};const have=n=>Object.keys(c.tees).find(x=>x.toLowerCase()===n.toLowerCase());let added=0,filled=0;
   const male=d.tees?.male||[],mn=new Set(male.map(t=>String(t.name).toLowerCase()));
   [...male.map(t=>[t,String(t.name).trim()]),...(d.tees?.female||[]).map(t=>[t,String(t.name).trim()+(mn.has(String(t.name).toLowerCase())?' (W)':'')])].forEach(([t,n])=>{
-    n=n.slice(0,20);const rating=num(t.rating,parseFloat),slope=num(t.slope,v=>parseInt(v));if(!n||!(rating||slope))return;
+    n=n.slice(0,20);const rating=num(t.rating,parseFloat),slope=num(t.slope,v=>parseInt(v));if(!n||!(rating||slope)||(c.teeGone||[]).includes(n))return;
     const nine=x=>x&&x.rating>0&&x.slope>0?{rating:+x.rating,slope:+x.slope}:null,f9=nine(t.front),b9=nine(t.back);
     const extra={...(t.yards>0?{yards:t.yards}:{}),...(t.par>0?{par:t.par}:{}),...(f9?{f9}:{}),...(b9?{b9}:{}),
       ...(t.holes?.length?{holes:t.holes.map(x=>({par:x.par>0?x.par:null,yards:x.yards>0?x.yards:null,hcp:x.hcp>0?x.hcp:null}))}:{})},h=have(n);
@@ -1904,15 +1910,15 @@ const teeErr=e=>{const m=String(e?.message||'').slice(0,60),s=e?.status;
     :!s?'Couldn’t reach the tee lookup. Check your signal and try again.'
     :`Couldn’t look up tees right now (${m||'error '+s}).`};
 /* round setup: look once, by itself, for a course with no lookup yet (a miss waits 30 days) */
-function autoTees(c,after){
+function autoTees(c,after,onErr,onMiss){
   if(!teeApiOn()||!c||c.demo)return;
   // looked up before v1.43.0: fetch that course again once, for each hole's par, difficulty and yards
   // v1.43.1: lookups before then read every course's tees as empty; and a course with no tees is asked again after a day
   if(c.teeApi?.id&&((c.teeApi.v||0)<3||c.teeApi.empty&&Date.now()-c.teeApi.at>864e5)){const id=c.teeApi.id,was={...c.teeApi};c.teeApi.v=2.5;c.teeApi.at=Date.now();
-    applyTees(c,id).then(n=>{if(n.added+n.filled)after(n)}).catch(()=>{c.teeApi=was});return}
+    return applyTees(c,id).then(n=>{if(n.added+n.filled)after(n)}).catch(()=>{c.teeApi=was})}
   if(c.teeApi||(c.teeMiss&&Date.now()-c.teeMiss<30*864e5))return;
-  lookupTees(c).then(async({pick})=>{if(!pick){c.teeMiss=Date.now();save();return}
-    const n=await applyTees(c,pick.id);if(n.added+n.filled)after(n)}).catch(()=>{});
+  return lookupTees(c).then(async({pick})=>{if(!pick){c.teeMiss=Date.now();save();onMiss&&onMiss();return}
+    const n=await applyTees(c,pick.id);if(n.added+n.filled)after(n);else if(n.empty&&onMiss)onMiss()}).catch(e=>{onErr&&onErr(e)});
 }
 /* the course sheet's Find tees online: picks by itself when it can, else lists the matches */
 async function findTees(c,b,done){
@@ -1921,7 +1927,7 @@ async function findTees(c,b,done){
   try{const {pick,list,far}=await lookupTees(c);
     if(pick){const n=await applyTees(c,pick.id);done(n);return}
     if(!list.length){c.teeMiss=Date.now();save();const f=far[0],where=f&&[f.city,f.state].filter(Boolean).join(', ');
-      toast((f?`The course database has no listing near this course. The only one with this name is in ${where||'another area'}.`:'No match for this course in the course database.')+' The USGA lookup on the course’s page has most courses.',6000);return}
+      toast((f?`The course database has no listing near this course. The only one with this name is in ${where||'another area'}.`:'No match for this course in the course database.')+' The USGA course rating lookup has most courses.',6000);return}
     sheet(`<h3>Which course is it?</h3><p class="small muted" style="margin:-4px 0 12px">Pick ${esc(c.name)} from the course database.</p>
       <div class="list">${list.slice(0,8).map((x,i)=>`<button class="item" data-tm="${i}"><span><b>${esc(x.name&&x.club&&x.name!==x.club?`${x.club} · ${x.name}`:x.club||x.name)}</b><span class="cplace">${esc([x.city,x.state].filter(Boolean).join(', '))}${x.km!=null?` · ${(m=>m<10?m.toFixed(1):Math.round(m))(x.km/1.609)} miles away`:''}</span></span></button>`).join('')}</div>
       <button class="btn ghost" id="tmno" style="width:100%;margin-top:8px">None of these</button>`,el=>{
@@ -1966,6 +1972,7 @@ function teePicker(c,taken,done){
     el.querySelector('#tcombo').onchange=e=>{combo=e.target.checked;if(!combo)sel=sel.filter(k=>!used.has(k)).slice(0,1);draw()};
     nm.oninput=()=>{typed=!!nm.value.trim();okb.disabled=!nm.value.trim()};
     const ok=()=>{const n=nm.value.trim().slice(0,16);if(!n)return;const same=taken.find(x=>x.toLowerCase()===n.toLowerCase());
+      if(c.teeGone)c.teeGone=c.teeGone.filter(x=>x.toLowerCase()!==n.toLowerCase());
       el.remove();done(same||n,same?null:(sel.join('/')||teeCol(null,n)||null))};
     okb.onclick=ok;nm.onkeydown=e=>{if(e.key==='Enter')ok()};draw()});
 }
@@ -1985,6 +1992,7 @@ function renderSetup(){
     <div class="seg" role="radiogroup" aria-label="Holes">${ch.map(([v,l])=>`<button role="radio" data-nh="${v}" aria-checked="${v===nh}">${l}</button>`).join('')}</div>
     <h2 class="lbl">Tees</h2>
     <div class="tees" id="tees" role="group" aria-label="Tees"></div>
+    ${TEE_API&&!c.demo?'<div class="tees small tfrow"><button id="tfs">Find tees online</button></div>':''}
     <h2 class="lbl" id="crl">Course rating and slope</h2>
     <div class="two big"><div class="field"><label for="cr">Rating</label><input id="cr" type="number" step="0.1" inputmode="decimal" placeholder="69.8"></div>
       <div class="field"><label for="sl">Slope</label><input id="sl" type="number" inputmode="numeric" placeholder="121"></div></div>
@@ -1999,6 +2007,7 @@ function renderSetup(){
     const saved=teeNames(c),names=[...saved,...extra.filter(n=>!saved.includes(n))];
     $('#tees').innerHTML=names.map(n=>{const v=(c.tees||{})[n];return`<button data-tee="${esc(n)}" aria-pressed="${n===tee}">${teeTag(n,c,ecol[n])}${esc(n)}${v?`<small>${v.rating??'–'}/${v.slope??'–'}</small>`:''}</button>`}).join('')+`<button data-tee="" id="teeo">${names.length?'Other…':'Add your tees…'}</button>`;
     document.querySelectorAll('[data-tee]').forEach(b=>b.onclick=()=>{
+      stash();
       if(b.id==='teeo')return teePicker(c,names,(n,col)=>{if(!names.includes(n)){extra.push(n);if(col)ecol[n]=col}tee=n;drawTees();fill();$('#cr').focus()});
       tee=tee===b.dataset.tee?null:b.dataset.tee;drawTees();fill()});
   };
@@ -2012,8 +2021,18 @@ function renderSetup(){
       :tee?`On the scorecard for the ${esc(tee)} tees, or the ${USGA_LINK}. Saved with these tees for next time.`
       :teeNames(c).length?'Pick your tees, or leave them off for a rough handicap based on par.':`Tap Add your tees to save a rating and slope for each set of tees, from the scorecard or the ${USGA_LINK}. Leave blank for a rough handicap based on par.`};
   const keep=()=>setTee(c,tee,num($('#cr').value,parseFloat),num($('#sl').value,v=>parseInt(v)),ecol[tee]);
+  /* v1.44.0 (Jason): numbers typed for a tee are saved with it as you go, so adding several tees here keeps them all */
+  const stash=()=>{if(!tee)return;const r=num($('#cr').value,parseFloat),sl=num($('#sl').value,v=>parseInt(v));if(!(r||sl))return;
+    c.tees=c.tees||{};const o=c.tees[tee];if(o&&o.rating===r&&o.slope===sl)return;const col=o?.color||ecol[tee];
+    c.tees[tee]={...o,rating:r,slope:sl,...(col?{color:col}:{}),own:1};save()};
+  $('#cr').onchange=stash;$('#sl').onchange=stash;
   drawTees();fill();
-  autoTees(c,n=>{if(pcourse===c&&$('#tees')){drawTees();fill();toast(teeNote(n))}});
+  /* v1.44.0 (Jason): the first lookup for a course runs by itself while setup opens, shows on the button, and says what came of it */
+  const here=()=>pcourse===c&&$('#tees'),tfs=$('#tfs');
+  const pr=autoTees(c,n=>{if(here()){drawTees();fill();toast(teeNote(n))}},e=>{if(here())toast(teeErr(e),5000)},
+    ()=>{if(here())toast(`The course database has no tees for ${c.name}. Type them from the scorecard, or find them in the USGA course rating lookup.`,6000)});
+  if(pr&&tfs){tfs.disabled=true;tfs.textContent='Looking up tees…';pr.finally(()=>{if(tfs.isConnected){tfs.disabled=false;tfs.textContent='Find tees online'}})}
+  if(tfs)tfs.onclick=()=>{stash();findTees(c,tfs,n=>{if(!here())return;drawTees();fill();toast(n.empty?'The course database has this course, but no tee numbers for it yet. Try the USGA course rating lookup.':n.added+n.filled?teeNote(n):'Your tees already have these numbers.',n.empty?6000:undefined)})};
   $('#back').onclick=()=>playStep('find');
   document.querySelectorAll('[data-nh]').forEach(b=>b.onclick=()=>{nh=b.dataset.nh;document.querySelectorAll('[data-nh]').forEach(x=>x.setAttribute('aria-checked',x===b))});
   $('#comp').onchange=e=>{S.settings.comp=e.target.checked;$('#comprow').hidden=!e.target.checked;save()};
@@ -3523,10 +3542,26 @@ function courseBits(c){
   return bits;
 }
 function coursesLibrary(){
-  const list=Object.values(S.courses).sort((a,b)=>(b.last||0)-(a.last||0));
-  if(!list.length)return'<p class="small muted">Courses you download to play are kept here, with their tees and ratings, so they work with no signal.</p>';
-  return`<div class="list swl scl">${list.map(c=>`<div class="ctile crs" data-id="${esc(c.id)}"><button class="cdel" tabindex="-1" aria-label="Delete ${esc(c.name)}"><span>${DEL_ICON}Delete</span></button><button class="item cfront" data-course="${esc(c.id)}"><span><b>${esc(c.name)}${isLater(c.id)?' <span class="tag">Saved for later</span>':''}${handOnly(c).length?' '+HAND_TAG:''}</b>${placeFor(c)?`<span class="cplace">${esc(placeFor(c))}</span>`:''}<span class="muted small">${courseBits(c).join(' · ')}</span></span><span class="chev" aria-hidden="true">›</span></button></div>`).join('')}</div>
+  const list=Object.values(S.courses).sort((a,b)=>(b.last||0)-(a.last||0)),q=S.queue.filter(x=>!x.refresh&&!S.courses[x.id]?.loaded);
+  const add=`<div class="sgrp" style="margin-bottom:14px"><button class="srow sact" id="addc"><span class="sl">Add a course</span></button></div>${q.length?`<p class="small muted savq">Saving ${q.map(x=>esc(x.name)).join(', ')}: ${q.some(x=>x.tries)?'the map server is busy, Carry keeps trying':'getting its map'}.</p>`:''}`;
+  if(!list.length)return add+'<p class="small muted">Courses you download to play are kept here, with their tees and ratings, so they work with no signal. Add one to save it for later without playing.</p>';
+  return add+`<div class="list swl scl">${list.map(c=>`<div class="ctile crs" data-id="${esc(c.id)}"><button class="cdel" tabindex="-1" aria-label="Delete ${esc(c.name)}"><span>${DEL_ICON}Delete</span></button><button class="item cfront" data-course="${esc(c.id)}"><span><b>${esc(c.name)}${isLater(c.id)?' <span class="tag">Saved for later</span>':''}${handOnly(c).length?' '+HAND_TAG:''}</b>${placeFor(c)?`<span class="cplace">${esc(placeFor(c))}</span>`:''}<span class="muted small">${courseBits(c).join(' · ')}</span></span><span class="chev" aria-hidden="true">›</span></button></div>`).join('')}</div>
     <p class="note">Tap a course for its tees and your scores there. Swipe left to delete it. Its rounds and scores are kept.</p>`;
+}
+/* v1.44.0 (Jason): find a course and save its map, holes and tees for later, without starting a round */
+function addCourseSheet(){
+  sheet(`<h3>Add a course</h3><p class="small muted" style="margin:-4px 0 12px">Saves its map, holes and tees to this phone for later. You don’t have to play it.</p>
+    <form id="acf" class="row" style="gap:8px"><input id="acq" type="search" placeholder="Course name, or blank for near you" style="flex:1;min-width:0" aria-label="Course name" enterkeyhint="search"><button class="btn pri" id="acgo">Search</button></form>
+    <div class="list" id="acr" style="margin-top:12px"></div>`,el=>{
+    const r=el.querySelector('#acr');
+    const draw=l=>{r.innerHTML=l.length?l.map(c=>{const st=S.courses[c.id]?.loaded?'Added':S.queue.some(q=>q.id===c.id)?'Saving…':'',pl=c.place||placeFor(c)||'';
+      return`<div class="item acitem"><span><b>${esc(c.name)}</b><span class="muted small">${[pl,c.d!=null?`${(c.d/1609).toFixed(c.d<16090?1:0)} mi away`:''].filter(Boolean).map(esc).join(' · ')}</span></span><button class="btn${st?'':' pri'}" data-ac="${esc(c.id)}"${st?' disabled':''}>${st||'Add'}</button></div>`}).join('')
+        :'<p class="small muted">OpenStreetMap has no golf course by that name. Try a shorter name.</p>';
+      r.querySelectorAll('[data-ac]').forEach(b=>b.onclick=()=>{const c=l.find(x=>x.id===b.dataset.ac);if(!c)return;preload(c,{tees:1});b.disabled=true;b.textContent='Saving…';b.classList.remove('pri');refreshLaterViews()})};
+    el.querySelector('#acf').onsubmit=async e=>{e.preventDefault();const q=el.querySelector('#acq').value.trim();r.innerHTML='<p class="small muted">Searching OpenStreetMap…</p>';
+      let center=S.lastCenter||[41.68,-71.27];try{center=await getOnce()}catch(_){if(!q&&!S.lastCenter){r.innerHTML='<p class="small muted">Carry can’t see where you are. Search by name instead.</p>';return}}
+      try{draw((await findCourses(center,q)).slice(0,12))}catch(err){r.innerHTML=`<p class="small muted">${err.message==='no courses found'?'No golf courses found. Try another name.':`The search didn’t work (${esc(err.message)}). Try again.`}</p>`}};
+    setTimeout(()=>el.querySelector('#acq').focus(),60)});
 }
 function courseSheet(id){
   const c=S.courses[id];if(!c)return;
@@ -3534,11 +3569,11 @@ function courseSheet(id){
   const full=rs.filter(r=>r.holes.length===18&&r.holes.every(played)).map(tot);
   const legacy=!teeNames(c).length&&c.rating?`<p class="small muted">From your last round here: rating ${c.rating}, slope ${c.slope}. Add your tees to keep them with a colour.</p>`:'';
   const pend={};
-  const row=(n,v)=>`<tr data-t="${esc(n)}"><th>${teeTag(n,c,pend[n])}${esc(n)}</th><td><input type="number" step="0.1" inputmode="decimal" aria-label="${esc(n)} rating" data-k="rating" value="${v?.rating??''}" placeholder="Rating"></td><td><input type="number" inputmode="numeric" aria-label="${esc(n)} slope" data-k="slope" value="${v?.slope??''}" placeholder="Slope"></td></tr>`;
+  const row=(n,v)=>`<tr data-t="${esc(n)}"><th><button class="cgrip tgrip" aria-label="Move ${esc(n)} tees up or down">${GRIP_ICON}</button><button class="tname" aria-label="Rename ${esc(n)} tees">${teeTag(n,c,pend[n])}${esc(n)}</button></th><td><input type="number" step="0.1" inputmode="decimal" aria-label="${esc(n)} rating" data-k="rating" value="${v?.rating??''}" placeholder="Rating"></td><td><input type="number" inputmode="numeric" aria-label="${esc(n)} slope" data-k="slope" value="${v?.slope??''}" placeholder="Slope"></td><td class="tdel"><button class="tx" aria-label="Delete ${esc(n)} tees">${DEL_ICON}</button></td></tr>`;
   sheet(`<div class="csheet"><h3>${esc(c.name)}</h3>${placeFor(c)?`<p class="cs-sub muted small">${esc(placeFor(c))}</p>`:''}
     <p class="cs-stats">${rs.length?`${rs.length} round${rs.length>1?'s':''} here${full.length?` · best ${Math.min(...full)} · average ${(full.reduce((a,b)=>a+b,0)/full.length).toFixed(1)}`:''}`:'No rounds here yet'}</p>
     <h4 class="lbl">Tees</h4>${legacy}
-    <table class="teetab"><thead><tr><th><span class="vh">Tees</span></th><th>Rating</th><th>Slope</th></tr></thead><tbody id="tt">${teeNames(c).map(n=>row(n,c.tees[n])).join('')}</tbody></table>
+    <table class="teetab"><thead><tr><th><span class="vh">Tees</span></th><th>Rating</th><th>Slope</th><th><span class="vh">Delete</span></th></tr></thead><tbody id="tt">${teeNames(c).map(n=>row(n,c.tees[n])).join('')}</tbody></table>
     <p class="small muted" id="tnone"${teeNames(c).length?' hidden':''}>No tees saved yet. Add them here, or on round setup with Add your tees. Tees show on setup once they have a rating or slope.</p>
     ${cardNote(c,c.tee)?`<p class="small muted cardn">${esc(cardNote(c,c.tee))}</p>`:''}
     <div class="tees small" id="tadd"><button id="taddb">+ Add tees</button>${TEE_API?'<button id="tfind">Find tees online</button>':''}</div>
@@ -3552,9 +3587,30 @@ function courseSheet(id){
       c.tees=c.tees||{};const col=c.tees[n]?.color||pend[n];if(r||sl)c.tees[n]={...c.tees[n],rating:r,slope:sl,...(col?{color:col}:{}),own:1};else delete c.tees[n];
       if(c.tee===n){c.rating=r;c.slope=sl;if(!r&&!sl)c.tee=null}save()});
     tb.querySelectorAll('tr').forEach(bind);
+    /* v1.44.0 (Jason): drag a grip to reorder; the order carries to round setup. Arrow keys move one place */
+    const order=()=>{c.teeOrder=[...tb.querySelectorAll('tr')].map(t=>t.dataset.t).filter(n=>c.tees?.[n]);save()};
+    const moveRow=(from,to)=>{const rs=[...tb.children],r=rs[from];if(!r||to<0||to>=rs.length||to===from)return;tb.insertBefore(r,to>from?rs[to].nextSibling:rs[to]);order()};
+    const wire=tr=>{const g=tr.querySelector('.tgrip');g.onkeydown=e=>{const i=[...tb.children].indexOf(tr),d=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0;if(d){e.preventDefault();moveRow(i,i+d);g.focus()}};
+      tr.querySelector('.tx').onclick=()=>{const n=tr.dataset.t,had=c.tees?.[n],at=[...tb.children].indexOf(tr),was={tee:c.tee,rating:c.rating,slope:c.slope,order:c.teeOrder?[...c.teeOrder]:null};
+        tr.remove();if(had){delete c.tees[n];c.teeGone=[...new Set([...(c.teeGone||[]),n])]}if(c.teeOrder)c.teeOrder=c.teeOrder.filter(x=>x!==n);
+        if(c.tee===n){c.tee=null;c.rating=null;c.slope=null}el.querySelector('#tnone').hidden=!!tb.children.length;save();
+        toastUndo(`${n} tees deleted`,()=>{if(had){c.tees[n]=had;c.teeGone=(c.teeGone||[]).filter(x=>x!==n)}Object.assign(c,{tee:was.tee,rating:was.rating,slope:was.slope});if(was.order)c.teeOrder=was.order;save();
+          if(el.isConnected){tb.insertBefore(tr,tb.children[at]||null);el.querySelector('#tnone').hidden=true}})}};
+    tb.querySelectorAll('tr').forEach(wire);dragSort(tb,moveRow,'tr');
+    /* v1.44.0 (Jason): tap a tee's name to rename it; its numbers, colour and place stay */
+    tb.addEventListener('click',e=>{const b=e.target.closest('.tname');if(!b)return;const n=b.closest('tr').dataset.t;
+      sheet(`<h3>Rename tees</h3><div class="field"><label for="trn">Name</label><input id="trn" maxlength="20" value="${esc(n)}" enterkeyhint="done"></div><button class="btn pri" id="trok" style="width:100%;margin-top:6px">Save</button>`,s2=>{
+        const inp=s2.querySelector('#trn'),go=()=>{const m=inp.value.trim().slice(0,20);if(!m||m===n){s2.remove();return}
+          const names=[...tb.querySelectorAll('tr')].map(t=>t.dataset.t);if(names.some(x=>x!==n&&x.toLowerCase()===m.toLowerCase())){toast(`This course already has ${m} tees`);return}
+          c.tees=c.tees||{};const v=c.tees[n];
+          if(v){const col=v.color||teeCol(null,n);const nt={};names.forEach(x=>{if(x===n)nt[m]={...v,...(col?{color:col}:{})};else if(c.tees[x])nt[x]=c.tees[x]});c.tees=nt;
+            c.teeGone=[...new Set([...(c.teeGone||[]).filter(x=>x.toLowerCase()!==m.toLowerCase()),n])]}   // the database's copy under the old name stays out
+          else if(pend[n]){pend[m]=pend[n]}
+          c.teeOrder=names.map(x=>x===n?m:x).filter(x=>c.tees[x]);if(c.tee===n)c.tee=m;save();s2.remove();el.remove();courseSheet(id)};
+        s2.querySelector('#trok').onclick=go;inp.onkeydown=e=>{if(e.key==='Enter')go()};setTimeout(()=>{inp.focus();inp.select()},60)})});
     el.querySelector('#taddb').onclick=()=>teePicker(c,[...tb.querySelectorAll('tr')].map(t=>t.dataset.t),(n,col)=>{
       const had=[...tb.querySelectorAll('tr')].find(t=>t.dataset.t===n);if(had)return had.querySelector('input').focus();
-      if(col)pend[n]=col;el.querySelector('#tnone').hidden=true;tb.insertAdjacentHTML('beforeend',row(n,null));const tr=tb.lastElementChild;bind(tr);tr.querySelector('input').focus()});
+      if(col)pend[n]=col;el.querySelector('#tnone').hidden=true;tb.insertAdjacentHTML('beforeend',row(n,null));const tr=tb.lastElementChild;bind(tr);wire(tr);dragSort(tb,moveRow,'tr');tr.querySelector('input').focus()});
     const tf=el.querySelector('#tfind');if(tf)tf.onclick=()=>findTees(c,tf,n=>{el.remove();courseSheet(id);toast(n.empty?'The course database has this course, but no tee numbers for it yet. Try the USGA lookup below.':n.added+n.filled?teeNote(n):'Your tees already have these numbers.',n.empty?6000:undefined)});
     el.querySelector('#csplay').onclick=()=>{el.remove();pcourse=c;pstep='setup';go('play')};
     el.querySelector('#cslater').onclick=()=>{if(isLater(c.id)){el.remove();removeLater(c.id)}else{addLater(c,c.lastHoles&&holeChoices(c).some(o=>o[0]===c.lastHoles)?c.lastHoles:holeChoices(c)[0][0]);el.remove();refreshLaterViews();toast('Saved for later: tee off from the Play screen')}};
@@ -3635,13 +3691,13 @@ function renderBag(){
 }
 /* hold the dots on a tile and drag it up or down; the others slide out of the way and the list
    scrolls when you near the top or bottom. onMove(from,to) saves the new order. */
-function dragSort(root,onMove){
-  root.querySelectorAll('.cgrip').forEach(g=>{
+function dragSort(root,onMove,sel='.ctile'){
+  root.querySelectorAll('.cgrip').forEach(g=>{if(g._ds)return;g._ds=1;
     g.addEventListener('click',e=>e.preventDefault());
     g.addEventListener('pointerdown',e=>{
-      const t=g.closest('.ctile'),tiles=[...root.children],from=tiles.indexOf(t);if(from<0)return;
+      const t=g.closest(sel),tiles=[...root.children],from=tiles.indexOf(t);if(from<0)return;
       e.preventDefault();g.setPointerCapture(e.pointerId);
-      const view=root.closest('.view')||document.scrollingElement,vr=view.getBoundingClientRect();
+      const view=root.closest('.view,.sbody,[role=dialog]')||document.scrollingElement,vr=view.getBoundingClientRect();
       const step=tiles.length>1?tiles[1].offsetTop-tiles[0].offsetTop:t.offsetHeight;
       const y0=e.clientY,s0=view.scrollTop;let y=y0,to=from,run=true;
       t.classList.add('lift');root.classList.add('sorting');
@@ -3757,7 +3813,7 @@ function renderSettings(){
     ideas:()=>`<p class="sfoot" style="margin-top:0">Have an idea for Carry? Send it as a feature request. Errors are logged on this phone, and you can send them, with a note, so they can be fixed. Both open a filled-in GitHub issue.</p>
       <div class="sgrp"><button class="srow sact" id="feat"><span class="sl">Request a feature</span></button><button class="srow sact" id="rep"><span class="sl">Report a problem</span></button></div>`,
     about:()=>`<div class="sgrp"><div class="srow"><span class="sl">Version</span><span class="sv">${esc(ver.replace(/^v/,''))}</span></div><div class="srow"><span class="sl">Tee lookup</span><span class="sv" id="teeh">${esc(TEE_API?TEE_API.replace(/^https?:\/\//,'').replace(/\..*$/,''):'Off')}</span></div></div>
-      <p class="sfoot">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p>`};
+      <p class="sfoot">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet. Tee ratings, slopes, par and yardages from GolfCourseAPI (golfcourseapi.com). Tees not listed there can be looked up by hand in the ${USGA_LINK}.</p>`};
   const mup=(S.settings.mapUp||'hole')==='hole'?'Tee at bottom':'North up',thm={auto:'Auto',sun:'Sun',dark:'Dark'}[S.settings.theme||'auto'];
   const kb=new Blob([localStorage.getItem(KEY)||'']).size;
   const main=`<div class="vhead"><h1>Settings</h1></div>
@@ -3781,6 +3837,7 @@ function renderSettings(){
   on('#gsl','onchange',e=>{S.settings.slope=e.target.checked;save()});
   on('#calm','onchange',e=>{S.settings.calm=e.target.checked;save();applyTheme()});
   on('#refc','onclick',refreshSaved);
+  on('#addc','onclick',addCourseSheet);
   if($('#stor'))fillStorage();
   on('#keepc','onchange',e=>{S.settings.keepCourses=e.target.checked;save();setTimeout(refreshLaterViews,340)});
   document.querySelectorAll('.sets [data-course]').forEach(b=>b.onclick=()=>courseSheet(b.dataset.course));
@@ -3825,6 +3882,8 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.44.0',date:'2026-12-17',
+    added:['Add a course in Settings › Courses to save its map, holes and tees for later, without playing it.','Tees you add on round setup are all saved with the course, not only the one you tee off from.','Find tees online on round setup. The first lookup for a new course runs by itself there and says what it found.','Settings › About says where tee ratings come from (GolfCourseAPI) and links the USGA lookup.','Reorder a course’s tees by dragging, rename them by tapping the name, or delete ones you don’t use, on its page in Settings › Courses. The order carries to round setup, and deleted tees stay gone when the course database is checked again.']},
   {v:'v1.43.3',date:'2026-12-17',
     fixed:['Find tees online no longer offers a course with the same name somewhere else, like Country View in Maine for one in Rhode Island. It also tries the shorter name, and says when the database has no listing near your course.','Find tees online shows distances in miles.'],
     added:['A link to the USGA course rating lookup on each course’s page and on round setup, for typing tees in by hand when the course database doesn’t have them. Its search works best with one short word of the name and the state picked.','An “Only on this phone” tag in Settings › Courses for courses with tees you typed in or greens you set, which can’t be downloaded again. A course’s page says what would be lost, or that it can be deleted and added back in seconds.']},
@@ -4067,7 +4126,7 @@ const TUT_STEPS=[
   {sec:T1,...onPlay('setup'),t:'.seg',title:'How many holes',body:'On a real course you pick all 18, the front 9 or the back 9. Practice Links only has 2.',next:'Next'},
   {sec:T1,...onPlay('setup'),t:'#tees',title:'Pick your tees',body:'Tap the tees you’re playing today, White or Blue.',done:()=>!!$('#tees [aria-pressed=true]')},
   {sec:T1,...onPlay('setup'),t:'.two.big',title:'Rating and slope',body:'They come with the tees, and Carry uses them to work out your handicap. For most courses Carry fills them in from a course database, with each hole’s par and difficulty. Change them here if your scorecard says something different.',next:'Next'},
-  {sec:T1,...onPlay('setup'),t:'.two.big',title:'Tees not found?',body:'A course’s page in Settings links the USGA course rating lookup. Pick the state and search one short word of the name, like “Pebble”, then type the numbers in here.',next:'Next'},
+  {sec:T1,...onPlay('setup'),t:'.two.big',title:'Tees not found?',body:'Find tees online asks the course database again. If it has nothing, try the USGA course rating lookup: pick the state and search one short word of the name, like “Pebble”.',next:'Next'},
   {sec:T1,...onPlay('setup'),t:'.two.big',title:'Only on this phone',body:'Tees you type in are kept only on this phone. Settings › Courses tags those courses, so you know which to keep and which you can delete and add back.',next:'Next'},
   {sec:T1,...onPlay('setup'),t:'.tgrp',title:'Tournament mode',body:'Playing in a competition? Switch this on before you tee off. It turns off what the rules count as advice: club picks, plays-like, wind and green slopes. Leave it off today.',next:'Next'},
   {sec:T1,...onPlay('setup'),t:'#later',title:'Save for later',body:'Setting up before you get to the course? This puts it on your home screen, ready to tee off in one tap. You don’t need it today.',next:'Next'},
@@ -4137,6 +4196,7 @@ const TUT_STEPS=[
   {sec:T4,...onTab('bag'),t:'#ds-bag',title:'Initial Calibration',body:'Starting out, or your numbers feel off? This sets every club from your 7 iron, or from a standard set. It resets your bag’s starting distances, but your marked shots are kept.',next:'Next'},
   {sec:T4,on:()=>tab==='bag'||tab==='set',fix:onTab('bag').fix,t:'#tabs [data-tab=set]',title:'Over to Settings',body:'Last one: tap Settings.',done:()=>tab==='set'},
   {sec:T4,...onTab('set'),ov:true,at:'bottom',title:'Settings',body:'How Carry looks and works: the map, the theme, measuring on the course, your saved courses and a backup of your data. This practice round lives here too, under Practice round.',next:'Next'},
+  {sec:T4,...onTab('set'),ov:true,at:'bottom',title:'Your courses',body:'Settings › Courses keeps every course on your phone. Add a course there to save it for later without playing. Tap one to reorder, rename or delete its tees.',next:'Next'},
   {title:'You’re all set',body:'Your own rounds and courses are just as you left them. Play this again any time from Settings › Practice round.',next:'Done',last:true}];
 function tutStart(){
   if(TUT)return;
