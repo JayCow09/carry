@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.44.0">
+<html lang="en" data-version="v1.44.1">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -1864,6 +1864,11 @@ const teeQ=s=>String(s||'').normalize('NFKC').replace(/[^\p{L}\p{N} &'’.,()\/-
 /* v1.43.3 (Jason): the USGA's own rating and slope lookup, for typing tees in by hand. A plain link, opened in a new tab */
 const USGA_LINK='<a class="usga" href="https://ncrdb.usga.org/" target="_blank" rel="noopener">USGA course rating lookup</a>';
 const TEE_NEAR_KM=40;   // results farther than this from the course's map position aren't this course
+/* v1.44.1: a state name or code ("Rhode Island", "RI") as one two-letter code, so a course in RI is never
+   offered a same-named listing in ME. Unknown names compare as themselves */
+const ST_CODES={alabama:'AL',alaska:'AK',arizona:'AZ',arkansas:'AR',california:'CA',colorado:'CO',connecticut:'CT',delaware:'DE','district of columbia':'DC',florida:'FL',georgia:'GA',hawaii:'HI',idaho:'ID',illinois:'IL',indiana:'IN',iowa:'IA',kansas:'KS',kentucky:'KY',louisiana:'LA',maine:'ME',maryland:'MD',massachusetts:'MA',michigan:'MI',minnesota:'MN',mississippi:'MS',missouri:'MO',montana:'MT',nebraska:'NE',nevada:'NV','new hampshire':'NH','new jersey':'NJ','new mexico':'NM','new york':'NY','north carolina':'NC','north dakota':'ND',ohio:'OH',oklahoma:'OK',oregon:'OR',pennsylvania:'PA','rhode island':'RI','south carolina':'SC','south dakota':'SD',tennessee:'TN',texas:'TX',utah:'UT',vermont:'VT',virginia:'VA',washington:'WA','west virginia':'WV',wisconsin:'WI',wyoming:'WY','puerto rico':'PR',alberta:'AB','british columbia':'BC',manitoba:'MB','new brunswick':'NB','newfoundland and labrador':'NL','nova scotia':'NS',ontario:'ON','prince edward island':'PE',quebec:'QC','québec':'QC',saskatchewan:'SK'};
+const stCode=v=>{v=String(v||'').trim();if(!v)return'';if(/^[a-z]{2}$/i.test(v))return v.toUpperCase();const k=v.toLowerCase();return ST_CODES[k]||k};
+const stateOf=c=>{const p=placeFor(c);return p.includes(',')?stCode(p.slice(p.lastIndexOf(',')+1)):''};
 async function lookupTees(c){
   const q=teeQ(c.name);if(q.length<3)return{pick:null,list:[]};
   let list=(await teeApi('/search?q='+encodeURIComponent(q))).courses||[];
@@ -1871,11 +1876,12 @@ async function lookupTees(c){
   // search the shorter name, since the database may list it as "Country View" or "Country View Golf Course"
   const short=teeQ(c.name.replace(/\b(golf\s+(course|club|links)|country\s+club|golf)\b/ig,''));
   const kmOf=x=>x.lat!=null&&x.lon!=null&&c.pos?hav(c.pos,[x.lat,x.lon])/1000:null;
-  if(short.length>=3&&short!==q&&!list.some(x=>{const k=kmOf(x);return k!=null&&k<=TEE_NEAR_KM})){
+  const st=stateOf(c),inSt=x=>!st||!x.state||stCode(x.state)===st;
+  if(short.length>=3&&short!==q&&!list.some(x=>{const k=kmOf(x);return inSt(x)&&k!=null&&k<=TEE_NEAR_KM})){
     const more=(await teeApi('/search?q='+encodeURIComponent(short))).courses||[],ids=new Set(list.map(x=>x.id));list=[...list,...more.filter(x=>!ids.has(x.id))]}
   const all=list.map(x=>({...x,km:kmOf(x)})).sort((a,b)=>(a.km??1e9)-(b.km??1e9));
-  // a course far from this one is never offered as a match; one with no location is, with its town shown
-  const m=all.filter(x=>x.km==null||x.km<=TEE_NEAR_KM),far=all.filter(x=>x.km!=null&&x.km>TEE_NEAR_KM);
+  // a course far from this one, or in another state (v1.44.1, Jason), is never offered as a match; one with no location is, with its town shown
+  const ok=x=>inSt(x)&&(x.km==null||x.km<=TEE_NEAR_KM),m=all.filter(ok),far=all.filter(x=>!ok(x));
   const near=m.filter(x=>x.km!=null&&x.km<=3),k=nameKey(c.name);
   const named=near.filter(x=>{const a=nameKey(x.name),b=nameKey(x.club);return(a&&(k.includes(a)||a.includes(k)))||(b&&(k.includes(b)||b.includes(k)))});
   // one course whose own name is this course's (Pebble Beach Golf Links, not Spyglass Hill at the same club)
@@ -3882,6 +3888,8 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.44.1',date:'2026-12-17',
+    fixed:['Find tees online only offers courses in the same state as yours, so Country View in Rhode Island no longer turns up one in Maine.']},
   {v:'v1.44.0',date:'2026-12-17',
     added:['Add a course in Settings › Courses to save its map, holes and tees for later, without playing it.','Tees you add on round setup are all saved with the course, not only the one you tee off from.','Find tees online on round setup. The first lookup for a new course runs by itself there and says what it found.','Settings › About says where tee ratings come from (GolfCourseAPI) and links the USGA lookup.','Reorder a course’s tees by dragging, rename them by tapping the name, or delete ones you don’t use, on its page in Settings › Courses. The order carries to round setup, and deleted tees stay gone when the course database is checked again.']},
   {v:'v1.43.3',date:'2026-12-17',
