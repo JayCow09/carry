@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.38.0">
+<html lang="en" data-version="v1.39.0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -218,6 +218,8 @@ body.focus nav.tabs{display:none}
 .arcl div i{font-style:normal;color:var(--mute);font-weight:600}
 .arcl.on div{font-size:13px;font-weight:800;opacity:1}
 #map.rot .arcl div{transform:rotate(var(--unrot)) translate(6px,-50%)}
+.arcr div{transform:translate(calc(-100% - 6px),-50%)}
+#map.rot .arcr div{transform:rotate(var(--unrot)) translate(calc(-100% - 6px),-50%)}
 .yd{position:absolute;top:10px;left:10px;z-index:500;background:color-mix(in srgb,var(--bg) 94%,transparent);border-radius:14px;padding:8px 12px;box-shadow:0 2px 12px rgba(0,0,0,.25);min-width:120px}
 .yd .r{display:flex;justify-content:space-between;gap:12px;font-weight:700;font-size:18px;font-variant-numeric:tabular-nums}
 .yd .r span{color:var(--mute);font-weight:600;font-size:13px;align-self:center}
@@ -682,6 +684,14 @@ nav.tabs button[aria-current=true] .ti-f{display:block}
 .wx .w1{font-size:15px;font-weight:650;white-space:nowrap}
 .wx .w2{font-size:13px;opacity:.92;font-variant-numeric:tabular-nums;white-space:nowrap}
 .wa{display:inline-block;width:13px;height:13px;vertical-align:-2px;flex:none}
+.wl-cards{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}.wl-cards .wx{margin-top:18px}
+.gpsc{gap:8px;text-align:left;font:inherit}
+.gpsc .sat-i{width:26px;height:26px;flex:none}.gpsc .sat-b{width:24px;height:20px;flex:none}
+.gpsc .gw{display:grid;font-size:15px;font-weight:800;letter-spacing:.04em;white-space:nowrap}.gpsc .gw small{font-size:12px;font-weight:600;letter-spacing:0;opacity:.88}
+.sat-b rect{fill:currentColor}.sat-b rect.off{opacity:.28}
+.gpsc.lv4 .sat-b,.gpsc.lv3 .sat-b{color:#9be37a}.gpsc.lv2 .sat-b{color:#ffd166}.gpsc.lv1 .sat-b,.gpsc.lv0 .sat-b{color:#ff9f6b}
+.chip.sat{display:flex;align-items:center;gap:4px;padding:5px 10px;color:var(--ink)}.chip.sat .sat-i{width:17px;height:17px}.chip.sat .sat-b{width:17px;height:14px;color:var(--acc2)}
+.chip.sat.warn,.chip.sat.warn .sat-b{color:var(--warn)}
 .chip.wind{display:flex;align-items:center;gap:5px;color:var(--ink);font-variant-numeric:tabular-nums}
 .chip.wind.hide{display:none}
 .chip.wind .wa{width:17px;height:17px;color:var(--acc2)}
@@ -1231,6 +1241,13 @@ async function renderWind(){
    It turns on by itself only when you're more than 3 km from the hole (looking at a course from home)
    or location is blocked, and turns off by itself once you're at the course. */
 let me=null,acc=null,watchId=null,preview=false,previewWhy=null,forceLive=false,previewPos=null,wake=null;
+/* GPS signal (v1.39.0, Jason's ask): a web app can't see how many satellites the phone has, only how
+   sure it is of the fix (an accuracy radius, in metres), so the bars come from that, in yards:
+   4 bars within 5 yd, 3 within 10, 2 within 20, 1 within 40, none beyond */
+function gpsLevel(a){if(a==null)return{b:0,w:'Finding GPS'};const y=a*YD;
+  return y<=5?{b:4,w:'GPS strong',y}:y<=10?{b:3,w:'GPS good',y}:y<=20?{b:2,w:'GPS fair',y}:y<=40?{b:1,w:'GPS weak',y}:{b:0,w:'GPS poor',y}}
+const SAT_SVG='<svg class="sat-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="6" height="6" rx="1.2" transform="rotate(45 12 12)"/><path d="M3.6 7.8l4.2-4.2 2.6 2.6-4.2 4.2zM16.2 20.4l4.2-4.2-2.6-2.6-4.2 4.2z"/><path d="M4 15.5a4.5 4.5 0 0 0 4.5 4.5M4 18.6a1.4 1.4 0 0 0 1.4 1.4"/></svg>';
+const gpsBars=b=>`<svg class="sat-b" viewBox="0 0 20 16" aria-hidden="true">${[0,1,2,3].map(i=>`<rect x="${i*5+1}" y="${12-i*3.6}" width="3.2" height="${3.2+i*3.6}" rx="1" ${i<b?'':'class="off"'}/>`).join('')}</svg>`;
 function startGPS(){
   if(watchId!=null||!navigator.geolocation)return;
   watchId=navigator.geolocation.watchPosition(p=>{me=[p.coords.latitude,p.coords.longitude];acc=p.coords.accuracy;onGPS()},e=>{acc=null;if(e&&e.code===1&&!me){preview=true;previewWhy='denied'}onGPS(e)},{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
@@ -1311,7 +1328,7 @@ function renderWelcome(){
       <p class="eyebrow">${hi}</p>
       <h1>Let’s play</h1>
       <p class="lede">Pick a course and Carry handles the yardages and the card.</p>
-      <div class="wx hide" id="wx" aria-live="polite"></div></div>
+      <div class="wl-cards"><div class="wx hide" id="wx" aria-live="polite"></div><button class="wx gpsc hide" id="gpsc"></button></div></div>
     <div class="wl-foot">${one?`<button class="wl-quick" id="quickgo">${FLAG}<span><b>${esc(one.c.name)}</b><small>Saved for later${one.lbl?' · '+esc(one.lbl):''}${one.tee?' · '+esc(one.tee)+' tees':''} · Tee off now</small></span></button><button class="wl-qx" id="quickx" aria-label="Remove from Saved for later">×</button>`
       :L.length?`<button class="wl-quick" id="quicklist">${FLAG}<span><b>Saved for later</b><small>${L.length} courses · Pick one to tee off</small></span><i class="wl-n" aria-hidden="true">${L.length}</i></button>`:''}
       <button class="btn big wl-go" id="start">${L.length?'Choose a course':'Start a round'}</button>
@@ -1324,6 +1341,21 @@ function renderWelcome(){
   if($('#wltut'))$('#wltut').onclick=tutStart;
   wlCycle();
   fillWelcomeWx();
+  fillWelcomeGps();
+}
+/* welcome screen: GPS bars and a word for how good the fix is (Jason, v1.39.0). Watches location only
+   if it's already allowed, so the welcome screen never pops the permission question by itself */
+async function fillWelcomeGps(){
+  const el=$('#gpsc');if(!el||TUT)return;
+  const st=await locState();if(!$('#gpsc'))return;
+  if(st==='denied'){el.innerHTML=`${SAT_SVG}${gpsBars(0)}<span class="gw">Location blocked<small>Tap for how to fix</small></span>`;el.onclick=locHelpSheet;el.classList.remove('hide');return}
+  if(st==='prompt'){el.innerHTML=`${SAT_SVG}${gpsBars(0)}<span class="gw">GPS off<small>Tap to check the signal</small></span>`;el.onclick=()=>{startGPS();paintWelcomeGps()};el.classList.remove('hide');return}
+  startGPS();paintWelcomeGps();
+}
+function paintWelcomeGps(){
+  const el=$('#gpsc');if(!el||TUT)return;const L=gpsLevel(me?acc:null);
+  el.innerHTML=`${SAT_SVG}${gpsBars(L.b)}<span class="gw">${L.w.toUpperCase()}<small>${me?`Distances within about ${Math.round(L.y)} yd`:'Looking for a signal…'}</small></span>`;
+  el.className='wx gpsc lv'+L.b;el.onclick=()=>toast(me?'Bars come from how sure your phone is of its position. Open sky gives the best signal.':'Waiting for your phone to find its position');
 }
 /* ===== Save for later (v1.35.0): several courses, each with its holes choice; the course itself
    (map, tees, ratings) lives in S.courses whether or not it's on this list ===== */
@@ -1731,7 +1763,7 @@ function renderSetup(){
       <div class="field"><label for="sl">Slope</label><input id="sl" type="number" inputmode="numeric" placeholder="121"></div></div>
     <p class="small muted hint" id="crh"></p>
     <h2 class="lbl">Tournament</h2>
-    <div class="tgrp"><label class="trow"><span><b>Tournament mode</b><small>No club suggestion or plays-like yardage, which competition rules count as advice. Distances, hazards and scoring stay on.</small></span><span class="sw"><input type="checkbox" role="switch" id="comp" ${S.settings.comp?'checked':''}><i></i></span></label>
+    <div class="tgrp"><label class="trow"><span><b>Tournament mode</b><small>No club suggestion, plays-like yardage, wind adjustment or green slope arrows, which competition rules count as advice. Distances, hazards and scoring stay on.</small></span><span class="sw"><input type="checkbox" role="switch" id="comp" ${S.settings.comp?'checked':''}><i></i></span></label>
       <label class="trow" id="comprow"${S.settings.comp?'':' hidden'}><span><b>Keep swing arcs</b><small>Shows your clubs’ distances from your bag, with no club picked out.</small></span><span class="sw"><input type="checkbox" role="switch" id="comparcs" ${S.settings.compArcs!==false?'checked':''}><i></i></span></label></div>
     <div class="setup-foot"><button class="btn pri big" id="tee">Tee off</button><button class="btn ghost big" id="later">${later?'Update saved for later':'Save for later'}</button></div>
   </section>`;
@@ -2348,6 +2380,7 @@ function elevPump(){
 /* heights along every hole (tee, every 25 m down the line, green), fetched in the background when a
    course is saved for offline or a round starts, so plays-like works without signal */
 function elevPrefetch(c){
+  gsPrefetch(c);
   if(!c||c.elevNo||!elevOn()||c.id?.[0]==='x')return;
   const pts=[];(c.holes||[]).forEach(h=>{if(h.center)pts.push(h.center);const L=h.line||[];
     for(let i=0;i<L.length-1;i++){const d=hav(L[i],L[i+1]),n=Math.max(1,Math.ceil(d/25));for(let k=0;k<n;k++)pts.push([L[i][0]+(L[i+1][0]-L[i][0])*k/n,L[i][1]+(L[i+1][1]-L[i][1])*k/n])}});
@@ -2356,11 +2389,110 @@ function elevPrefetch(c){
   if(c.elev&&elKey(first) in c.elev){if(c.elev[elKey(first)]==null){c.elevNo=true;save();return}pts.forEach(p=>elevQueue(c,p))}
   else{elevQueue(c,first);const wait=()=>{if(!(elKey(first) in (c.elev||{})))return setTimeout(wait,1500);if(c.elev[elKey(first)]==null){c.elevNo=true;save()}else pts.forEach(p=>elevQueue(c,p))};setTimeout(wait,1500)}
 }
-// the plays-like distance from P to T (yards), or null while either height is unknown
+/* Weather in plays-like (v1.39.0, Jason's ask), from the forecast Carry already reads for the wind
+   chip. Rules of thumb, as fractions of the flat distance (+ = plays longer):
+   - wind along the shot: into you about 1% per mph, helping about 0.5% per mph, both weighted at
+     70% because a forecast or station wind is rough on a course (trees, gusts); capped at +12/-8%
+   - temperature: about 1% per 10°F from 70°F (warm air, ball flies farther, plays shorter)
+   - altitude: about 1.1% per 1,000 ft above sea level, from the course height we already fetch
+   Crosswind is only described, not added. Settings › Course › Include wind and temperature. */
+const wxOn=()=>S.settings.wxPl!==false;
+function wxNow(P){const w=S.wx;return w&&w.ws!=null&&w.wd!=null&&w.t!=null&&(!P||!w.pos||hav(w.pos,P)<25000)&&Date.now()-w.at<3*3600e3?w:null}
+function wxEffect(w,brg,altFt){
+  const o={wind:0,temp:0,alt:0,head:0,cross:0};
+  if(w){const rel=(w.wd-brg)*RAD;o.head=w.ws*Math.cos(rel);o.cross=w.ws*Math.sin(rel);   // cross > 0: from the right
+    if(w.ws>=3)o.wind=Math.max(-.08,Math.min(.12,(o.head>0?.01:.005)*o.head*.7));
+    o.temp=Math.max(-.06,Math.min(.06,-(w.t-70)*.001))}
+  if(altFt!=null)o.alt=-Math.max(0,altFt)/1000*.011;
+  return o;
+}
+/* the plays-like distance from P to T (yards): the slope (1 yd per 3 ft), then the air. Null when
+   there's nothing to go on (no heights and no weather) or plays-like is off / a tournament round */
 function playsLike(P,T,d){
   if(!elevOn()||compOn()||!P||!T||d==null)return null;const c=courseOf(cur());
-  const zP=elevAt(c,P),zT=elevAt(c,T);if(zP==null||zT==null)return null;
-  return{d:d+(zT-zP)/3,dz:zT-zP};
+  const zP=elevAt(c,P),zT=elevAt(c,T),dz=zP!=null&&zT!=null?zT-zP:null;
+  const w=wxOn()?wxNow(P):null,air=wxOn()&&(w||zP!=null);
+  if(dz==null&&!air)return null;
+  const e=air?wxEffect(w,bearing(P,T),zP):{wind:0,temp:0,alt:0,head:0,cross:0},base=d+(dz??0)/3;
+  return{d:base*(1+e.wind+e.temp+e.alt),dz,w,e,parts:{slope:(dz??0)/3,wind:base*e.wind,temp:base*e.temp,alt:base*e.alt}};
+}
+/* Green slope arrows (v1.39.0, Jason's ask). Heights on a 2 m grid over each green come from the
+   USGS 3DEP elevation service in one request per green (getSamples), the same lidar as plays-like.
+   Tested on Rhode Island greens: the 2022 and 2010 surveys agree on which way a green falls within
+   about 20° and on its slope within about 1 to 2%, so the arrows show the tilt and the tiers, not
+   the exact break of a putt. Kept on the course (c.gs[hole]) so they work offline. Off in
+   Tournament mode and with Settings › Course › Green slope arrows. */
+const GS_URL='https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/getSamples',GS={q:[],busy:0,down:0,fails:0};
+const slopeOn=()=>S.settings.slope!==false&&!TUT&&!compOn();
+function gsGrid(c,i){
+  const h=c.holes?.[i],cu=c.custom?.[i],poly=!cu&&h?.green,ctr=cu||h?.center;if(!ctr)return null;
+  let la0,la1,lo0,lo1;
+  if(poly&&poly.length>2){la0=Math.min(...poly.map(p=>p[0]));la1=Math.max(...poly.map(p=>p[0]));lo0=Math.min(...poly.map(p=>p[1]));lo1=Math.max(...poly.map(p=>p[1]))}
+  else{const r=17/111320;la0=ctr[0]-r;la1=ctr[0]+r;lo0=ctr[1]-r/Math.cos(ctr[0]*RAD);lo1=ctr[1]+r/Math.cos(ctr[0]*RAD)}
+  const mg=4/111320,cl=Math.cos(ctr[0]*RAD);la0-=mg;la1+=mg;lo0-=mg/cl;lo1+=mg/cl;
+  let st=2;const span=()=>[Math.ceil((la1-la0)*111320/st)+1,Math.ceil((lo1-lo0)*111320*cl/st)+1];
+  while(span()[0]*span()[1]>900)st+=.5;                       // a big green gets a coarser grid
+  const[ny,nx]=span();return{o:[+la1.toFixed(7),+lo0.toFixed(7)],dy:st/111320,dx:st/(111320*cl),nx,ny,st};
+}
+function gsPrefetch(c){
+  if(!c||c.elevNo||c.gsNo||c.demo||String(c.id)[0]==='x'||S.settings.slope===false)return;
+  (c.holes||[]).forEach((h,i)=>{if(!(c.gs&&i in c.gs)&&!GS.q.some(j=>j.c===c&&j.i===i))GS.q.push({c,i})});gsPump();
+}
+function gsPump(){
+  if(GS.busy||!GS.q.length||Date.now()<GS.down||navigator.onLine===false)return;
+  const{c,i}=GS.q.shift(),G=gsGrid(c,i);if(!G||c.gsNo){setTimeout(gsPump,10);return}
+  const pts=[];for(let y=0;y<G.ny;y++)for(let x=0;x<G.nx;x++)pts.push([+(G.o[1]+x*G.dx).toFixed(7),+(G.o[0]-y*G.dy).toFixed(7)]);
+  const body=new URLSearchParams({geometry:JSON.stringify({points:pts,spatialReference:{wkid:4326}}),geometryType:'esriGeometryMultipoint',
+    returnFirstValueOnly:'true',interpolation:'RSP_BilinearInterpolation',f:'json'});
+  GS.busy=1;const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),20000);
+  fetch(GS_URL,{method:'POST',body,signal:ctl.signal}).then(r=>r.ok?r.json():Promise.reject(new Error(r.status))).then(o=>{
+    if(o.error)throw new Error(o.error.message||'service');
+    const z=new Array(pts.length).fill(null);(o.samples||[]).forEach(sm=>{const v=parseFloat(sm.value);if(isFinite(v)&&v>-1000&&sm.locationId!=null)z[sm.locationId]=Math.round(v*100)/100});
+    const good=z.filter(v=>v!=null).length;
+    c.gs=c.gs||{};c.gs[i]=good>pts.length*.6?{...G,z}:null;
+    if(!good&&!Object.values(c.gs).some(Boolean)){c.gsNo=true;GS.q=GS.q.filter(j=>j.c!==c)}   // outside the lidar's area
+    GS.fails=0;save();if(tab==='play'&&map)update();
+  }).catch(()=>{GS.fails++;GS.down=Date.now()+(GS.fails>=3?36e5:60000);GS.q.unshift({c,i})})
+    .finally(()=>{clearTimeout(tm);GS.busy=0;setTimeout(gsPump,Date.now()<GS.down?60500:200)});
+}
+// downhill arrows every 4 m on the green, from heights smoothed over about 3 m
+function slopeArrows(g,i,c){
+  const G=c.gs?.[i];if(!G?.z)return[];const{nx,ny,z,st}=G,at=(y,x)=>z[y*nx+x];
+  const sm=new Array(nx*ny).fill(null),K=[[0,0,4],[0,1,2],[1,0,2],[0,-1,2],[-1,0,2],[1,1,1],[1,-1,1],[-1,1,1],[-1,-1,1]];
+  for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){let a=0,w=0;for(const[dy,dx,k]of K){const yy=y+dy,xx=x+dx;if(yy<0||xx<0||yy>=ny||xx>=nx)continue;const v=at(yy,xx);if(v!=null){a+=v*k;w+=k}}sm[y*nx+x]=w>=8?a/w:null}
+  const out=[],step=Math.max(1,Math.round(4/st));
+  for(let y=1;y<ny-1;y+=step)for(let x=1;x<nx-1;x+=step){
+    const p=[G.o[0]-y*G.dy,G.o[1]+x*G.dx];
+    if(g.poly?!inPoly(p,g.poly):hav(p,g.center)>13)continue;
+    const e=sm[y*nx+x+1],w=sm[y*nx+x-1],n=sm[(y-1)*nx+x],so=sm[(y+1)*nx+x];if([e,w,n,so].includes(null))continue;
+    const gx=(e-w)/(2*st),gn=(n-so)/(2*st),pct=Math.hypot(gx,gn)*100;   // rise per metre east and north
+    if(pct<.5)continue;
+    out.push({p,ang:Math.atan2(-gx,-gn),pct});                       // downhill bearing from north
+  }
+  return out;
+}
+function drawSlope(g,i,c,show){
+  const key=show&&c.gs?.[i]?.z?`${c.id}:${i}:${(g.poly||[]).length}`:'';
+  if(L_.slopeKey===key)return;L_.slopeKey=key;
+  if(L_.slope)L_.slope.clearLayers();else L_.slope=L.layerGroup().addTo(map);
+  if(!key)return;
+  slopeArrows(g,i,c).forEach(a=>{
+    const len=Math.min(3.2,.6+a.pct*.65),col=a.pct>=3?'#ff9f43':a.pct>=2?'#ffd166':'#fff';
+    const la=a.p[0]*RAD,mv=(m,b)=>[a.p[0]+m*Math.cos(b)/111320,a.p[1]+m*Math.sin(b)/(111320*Math.cos(la))];
+    const tail=mv(-len/2,a.ang),tip=mv(len/2,a.ang),hl=Math.min(1,len*.4),wing=d=>{const b=a.ang+Math.PI+d;return[tip[0]+hl*Math.cos(b)/111320,tip[1]+hl*Math.sin(b)/(111320*Math.cos(la))]};
+    L.polyline([tail,tip],{color:'#000',weight:4,opacity:.3,interactive:false}).addTo(L_.slope);
+    L.polyline([tail,tip],{color:col,weight:2,opacity:.95,interactive:false,lineCap:'round'}).addTo(L_.slope);
+    L.polyline([wing(-.55),tip,wing(.55)],{color:col,weight:2,opacity:.95,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(L_.slope);
+  });
+}
+// "slope +6 · wind +4 (9 mph into) · 82°F −1": what went into a plays-like number
+function plWhy(pl){if(!pl)return'';const q=pl.parts,f=v=>(v>0?'+':'−')+Math.abs(Math.round(v)),o=[];
+  if(Math.abs(q.slope)>=.5)o.push(`${pl.dz>0?'uphill':'downhill'} ${f(q.slope)}`);
+  if(pl.w&&Math.abs(q.wind)>=.5)o.push(`wind ${f(q.wind)} (${Math.round(Math.abs(pl.e.head))} mph ${pl.e.head>0?'into':'helping'})`);
+  if(pl.w&&Math.abs(q.temp)>=.5)o.push(`${pl.w.t}°F ${f(q.temp)}`);
+  if(Math.abs(q.alt)>=.5)o.push(`altitude ${f(q.alt)}`);
+  if(pl.w&&Math.abs(pl.e.cross)>=8)o.push(`crosswind ${Math.round(Math.abs(pl.e.cross))} mph from the ${pl.e.cross>0?'right':'left'}`);
+  return o.join(' · ');
 }
 /* Club arcs: partial rings around you at the recommended club's distance and the clubs either
    side of it (two above or two below at the ends of the bag), facing the green. */
@@ -2378,28 +2510,37 @@ function arcSet(P,aim,dist){
   const i=bag.findIndex(b=>b.n===pick),lo=Math.max(0,Math.min(i-1,bag.length-3)),show=bag.slice(lo,lo+3);
   const la=P[0]*Math.PI/180,M=111320,bear=Math.atan2((aim[1]-P[1])*Math.cos(la),aim[0]-P[0]);
   const at=(m,b)=>[P[0]+m*Math.cos(b)/M,P[1]+m*Math.sin(b)/(M*Math.cos(la))];
-  return{show:show.sort((a,b)=>(b.n===rec)-(a.n===rec)),rec,at,bear};
+  /* each arc sits where that club's ball would really land (v1.39.0): a 160 yd 7 iron into the wind
+     and uphill reaches maybe 150 yd on the ground. b.d stays the club's plays-like number, b.raw is
+     the ground distance the arc is drawn at */
+  const c=courseOf(cur()),plOn=!comp&&elevOn()&&!c?.demo;let F=1,zP=null;
+  if(plOn){zP=elevAt(c,P,false);if(wxOn()){const w=wxNow(P);if(w||zP!=null){const e=wxEffect(w,bearing(P,aim),zP);F=1+e.wind+e.temp+e.alt}}}
+  const rawOf=D=>{if(!plOn)return D;let r=D/F;if(zP!=null)for(let k=0;k<2;k++){const z=elevAt(c,at(r/YD,bear),false);if(z==null)break;r=D/F-(z-zP)/3}return r};
+  return{show:show.map(b=>({...b,raw:rawOf(b.d)})).sort((a,b)=>(b.n===rec)-(a.n===rec)),rec,at,bear};
 }
 // outline points of the arcs (ends and middle), so a fit can keep them all on screen
 function arcPts(P,aim,dist){const A=arcSet(P,aim,dist);if(!A)return[];
-  return A.show.flatMap(b=>{const m=b.d/YD,s=arcSpan(m);return[-1,-.5,0,.5,1].map(k=>A.at(m,A.bear+s*k))})}
+  return A.show.flatMap(b=>{const m=b.raw/YD,s=arcSpan(m);return[-1,-.5,0,.5,1].map(k=>A.at(m,A.bear+s*k))})}
 function clubArcs(P,aim,dist){
   if(L_.arcs)L_.arcs.clearLayers();else{L_.arcs=L.layerGroup().addTo(map);map.on('zoomend',()=>L_.arcArgs&&clubArcs(...L_.arcArgs))}
   L_.arcArgs=[P,aim,dist];
   const A=arcSet(P,aim,dist);if(!A)return;const{show,rec,at,bear}=A;
   const placed=[];
   show.forEach(b=>{
-    const m=b.d/YD,mine=b.n===rec,span=arcSpan(m),pts=[];
+    const m=b.raw/YD,mine=b.n===rec,span=arcSpan(m),pts=[],two=Math.abs(b.raw-b.d)>=2;
     for(let k=-12;k<=12;k++)pts.push(at(m,bear+span*k/12));
     L.polyline(pts,{color:'#000',weight:mine?6:4.5,opacity:.28,interactive:false}).addTo(L_.arcs);
     L.polyline(pts,{color:'#fff',weight:mine?3:2,opacity:mine?.95:.7,dashArray:mine?null:'2 6',lineCap:'round',interactive:false}).addTo(L_.arcs);
     // arcs close together on screen (zoomed out) would stack their labels: keep the recommended one
     const end=at(m,bear+span),px=map.latLngToContainerPoint(end);
     if(placed.some(q=>q.distanceTo(px)<19))return;placed.push(px);
-    L.marker(end,{icon:L.divIcon({className:'tgt arcl'+(mine?' on':''),html:`<div><span class="ci">${clubIcon(clubKind(b.n))}</span>${esc(b.n)} <i>${Math.round(b.d)}</i></div>`,iconSize:[0,0]}),interactive:false}).addTo(L_.arcs);
+    L.marker(end,{icon:L.divIcon({className:'tgt arcl'+(mine?' on':''),html:`<div><span class="ci">${clubIcon(clubKind(b.n))}</span>${esc(b.n)} <i>${two?'plays ':''}${Math.round(b.d)}</i></div>`,iconSize:[0,0]}),interactive:false}).addTo(L_.arcs);
+    // the real ground distance at the other end, when plays-like moved the arc (Jason, v1.39.0)
+    if(two){const e2=at(m,bear-span),p2=map.latLngToContainerPoint(e2);if(!placed.some(q=>q.distanceTo(p2)<19)){placed.push(p2);
+      L.marker(e2,{icon:L.divIcon({className:'tgt arcl arcr'+(mine?' on':''),html:`<div>${Math.round(b.raw)} <i>yd</i></div>`,iconSize:[0,0]}),interactive:false}).addTo(L_.arcs)}}
   });
 }
-function onGPS(err){if(tab==='play'&&map)update(err)}
+function onGPS(err){if(tab==='play'&&map)update(err);else if($('#gpsc'))paintWelcomeGps()}
 const setH=(el,h)=>{if(el&&el._h!==h){el._h=h;el.innerHTML=h}};  // skip identical rewrites (the walk updates many times a second)
 function update(err){
   if(!map||document.querySelector(".cmapv"))return; // not while the whole-course map is open
@@ -2422,7 +2563,7 @@ function update(err){
   else if(preview){gp.push(previewWhy==='denied'?`<button class="chip warn" id="lochelp">Location blocked · How to fix</button>`:previewWhy==='explore'?`<span class="chip warn">Preview · nothing is saved</span>`:`<span class="chip warn">${`Preview · ${(away/1609).toFixed(1)} mi away`}</span>`);
     if(!PVHINT){PVHINT=1;toast('Preview: drag the grey dot to try distances')}}
   else if(!me)gp.push(err?`<button class="chip warn" id="lochelp">GPS off · How to fix</button>`:`<span class="chip warn">Waiting for GPS…</span>`);
-  else if((acc||0)*YD>12)gp.push(`<span class="chip warn">Weak GPS ±${Math.round(acc*YD)} yd</span>`);
+  else{const L=gpsLevel(acc);gp.push(`<button class="chip sat${L.b<=1?' warn':''}" id="satc" aria-label="${L.w}, about ±${Math.round(L.y)} yards">${SAT_SVG}${gpsBars(L.b)}${L.b<=1?`<span>±${Math.round(L.y)} yd</span>`:''}</button>`)}
   if(r.comp)gp.push(`<span class="chip">Tournament mode</span>`);
   if(!g.center||setGreenMode)gp.push(`<button class="chip warn" id="sg">${setGreenMode?'Tap the green centre…':'Set green'}</button>`);
   else if(!g.poly)gp.push(`<button class="chip" id="sg">Move green</button>`);
@@ -2433,6 +2574,7 @@ function update(err){
   $('#pvx')&&($('#pvx').onclick=()=>{PV.off=!PV.off;$('.view.play').classList.toggle('putt',PV.on&&!PV.off);fitHole(true);update()});
   $('#nxh')&&($('#nxh').onclick=()=>moveHole(1));
   $('#lochelp')&&($('#lochelp').onclick=locHelpSheet);
+  $('#satc')&&($('#satc').onclick=()=>{const L=gpsLevel(acc);toast(`${L.w} · distances within about ${Math.round(L.y)} yd`)});
   $('#sg')&&($('#sg').onclick=()=>{setGreenMode=!setGreenMode;update()});
   // player marker
   if(P){
@@ -2445,13 +2587,14 @@ function update(err){
   // yardages
   if(P&&g.center){
     const y=fmb(P,g.poly,g.center);
-    if(putt)setH($('#yd'),`<div class="mid">${Math.round(hav(P,g.center)*3.281)}<small style="font-size:22px;letter-spacing:0"> ft</small></div><div class="rec">On the green · to centre${g.poly?'':' (set point)'}</div><div class="small muted">Press and hold on the hole for an exact distance</div>`);
+    if(putt)setH($('#yd'),`<div class="mid">${Math.round(hav(P,g.center)*3.281)}<small style="font-size:22px;letter-spacing:0"> ft</small></div><div class="rec">On the green · to centre${g.poly?'':' (set point)'}</div><div class="small muted">Press and hold on the hole for an exact distance</div>${slopeOn()&&c.gs?.[r.hole]?.z?'<div class="small muted">Arrows point downhill · approximate</div>':''}`);
     else{const pl=!putt&&y.m<600?playsLike(P,g.center,y.m):null,pd=pl&&Math.abs(pl.d-y.m)>=2?pl.d:null,cd=pd??y.m,rc=y.m<600&&!compOn()&&recClub(cd);
-      setH($('#yd'),`<div class="r"><span>Back</span>${r0(y.b)}</div><div class="mid">${r0(y.m)}</div><div class="r"><span>Front</span>${r0(y.f)}</div><div class="rec">${pd!=null?`<span class="pl" title="${Math.abs(Math.round(pl.dz))} ft ${pl.dz>0?'uphill':'downhill'}">Plays ${r0(pd)} ${pl.dz>0?'▲':'▼'}</span>`:''}${rc?`<span class="ci">${clubIcon(clubKind(rc))}</span>${esc(clubName(rc))}`:''}</div>`);
+      setH($('#yd'),`<div class="r"><span>Back</span>${r0(y.b)}</div><div class="mid">${r0(y.m)}</div><div class="r"><span>Front</span>${r0(y.f)}</div><div class="rec">${pd!=null?`<span class="pl" title="${esc(plWhy(pl))}">Plays ${r0(pd)} ${pd>y.m?'▲':'▼'}</span>`:''}${rc?`<span class="ci">${clubIcon(clubKind(rc))}</span>${esc(clubName(rc))}`:''}</div>`);
       y.cd=cd}
     L_.line.setLatLngs(target?[]:[P,g.center]);
     clubArcs(!putt&&y.m<600&&y.m>=30?P:null,g.center,y.cd??y.m);
   }else{if(L_.arcs)L_.arcs.clearLayers();setH($('#yd'),`<div class="mid">–</div><div class="small muted">${g.center?'No position':'Green not mapped'}</div>`);}
+  drawSlope(g,r.hole,c,putt&&slopeOn());
   // target
   if(L_.t){L_.t.remove();L_.t=null}
   if(target&&P){
@@ -2606,9 +2749,10 @@ function clubSheet(rh){
   const d0=P&&g.center?yd(P,g.center):null,pl=playsLike(P,g.center,d0),dist=pl&&Math.abs(pl.d-d0)>=2?pl.d:d0,rec=compOn()?null:recClub(dist);
   const avgs=clubAverages();
   sheet(`<h3>Shot ${rh.shots.length+1} · which club?</h3>
+    ${pl&&dist!==d0?`<p class="small pl-why">Plays ${Math.round(dist)} yd: ${esc(plWhy(pl))}</p>`:''}
     <div class="clubs">${S.bag.filter(b=>b.on&&b.n!=='Pt').map(b=>`<button data-c="${esc(b.n)}" class="${b.n===rec?'rec':''}"><i class="ci">${clubIcon(clubKind(b.n))}</i>${esc(b.n)}<small>${Math.round(clubYd(b,avgs))}</small></button>`).join('')}<button data-putt="1"><i class="ci">${clubIcon('putter')}</i>Putt<small>+1</small></button></div>
     <p class="small muted" style="margin-top:10px">${P?'Your spot was saved when you tapped Mark shot. Pick the club once you’ve hit. Mark the next shot where the ball lands to measure it.':'No position yet, so the shot is counted without a location.'}</p>`,el=>{el.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{
-      rh.shots.push({club:b.dataset.c,pos:P?[+P[0].toFixed(6),+P[1].toFixed(6)]:null,t:Date.now()});save();el.remove();refreshCtrl();drawShots();update();
+      const w=P&&wxNow(P);rh.shots.push({club:b.dataset.c,pos:P?[+P[0].toFixed(6),+P[1].toFixed(6)]:null,t:Date.now(),...(w?{wx:{ws:w.ws,wd:w.wd,t:w.t}}:{})});save();el.remove();refreshCtrl();drawShots();update();
     });
     el.querySelector('[data-putt]').onclick=()=>{ // a putt from off the green (fringe), or when the green isn't found
       if(!rh.putts&&!rh.on&&P)rh.on=[+P[0].toFixed(6),+P[1].toFixed(6)];
@@ -2638,7 +2782,10 @@ function shotDistances(){
         /* flat-ground distance (v1.38.0): a shot to a spot 15 ft above you would have gone about 5 yd
            farther on the flat, so the club average isn't skewed by hills and plays-like isn't counted twice */
         if(S.settings.elev!==false&&c){const z0=elevAt(c,s.pos,false),z1=elevAt(c,nx,false);
-          if(z0!=null&&z1!=null)d+=(z1-z0)/3;else{elevQueue(c,s.pos);elevQueue(c,nx)}}
+          if(z0!=null&&z1!=null)d+=(z1-z0)/3;else{elevQueue(c,s.pos);elevQueue(c,nx)}
+          /* and in still air at 70°F at sea level (v1.39.0): a 150 yd shot downwind on a hot day counts
+             for less, using the weather saved with the shot. Shots from before then have none. */
+          if(wxOn()&&(s.wx||z0!=null)){const e=wxEffect(s.wx||null,bearing(s.pos,nx),z0);d*=1+e.wind+e.temp+e.alt}}
         out.push({club:s.club,d});
       });
     }}
@@ -2999,7 +3146,9 @@ function renderSettings(){
     course:()=>`<div class="sgrp">
       ${tog('wk',S.settings.wake,'Keep the screen on during a round')}
       ${tog('ah',S.settings.autoHole!==false,'Switch holes by location','Mapped courses. The arrows always work.')}
-      ${tog('el',S.settings.elev!==false,'Plays-like yardage','Adds or takes off yards for uphill and downhill shots. US courses. Not allowed in competition rounds.')}</div>`,
+      ${tog('el',S.settings.elev!==false,'Plays-like yardage','Adds or takes off yards for uphill and downhill shots. US courses. Turned off in Tournament mode.')}
+      ${tog('elwx',S.settings.wxPl!==false,'Include wind and temperature','Wind along your shot, the temperature and the course’s height above sea level. The wind is from the nearest forecast, so it counts for a bit less.')}
+      ${tog('gsl',S.settings.slope!==false,'Green slope arrows','In the putting view, arrows point downhill. From public lidar, so approximate: good for which way a green tilts and its tiers, not exact breaks. US courses.')}</div>`,
     map:()=>`<div class="sgrp spad"><div class="field"><label>Map direction</label>
         <div class="fw" id="mup">${[['hole','Tee at bottom'],['north','North up']].map(([k,n])=>`<button data-up="${k}" aria-pressed="${(S.settings.mapUp||'hole')===k}">${n}</button>`).join('')}</div></div></div>
       <p class="sfoot">Tee at bottom turns each hole so you look down it toward the green.</p>
@@ -3047,6 +3196,8 @@ function renderSettings(){
   on('#wk','onchange',e=>{S.settings.wake=e.target.checked;save()});
   on('#ah','onchange',e=>{S.settings.autoHole=e.target.checked;save()});
   on('#el','onchange',e=>{S.settings.elev=e.target.checked;save()});
+  on('#elwx','onchange',e=>{S.settings.wxPl=e.target.checked;avgCache=null;save()});
+  on('#gsl','onchange',e=>{S.settings.slope=e.target.checked;save()});
   on('#calm','onchange',e=>{S.settings.calm=e.target.checked;save();applyTheme()});
   on('#refc','onclick',refreshSaved);
   if($('#stor'))fillStorage();
@@ -3093,6 +3244,9 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.39.0',date:'2026-12-17',
+ added:['Plays-like now counts the weather too: the wind along your shot, the temperature and the course’s height above sea level. A headwind adds about 1% a mph and a helping wind takes off about half that, both counted a bit lightly because the wind comes from the nearest forecast. Tap a club to see what went into the number.','The swing arcs sit where each club’s ball would really land, with the real yardage at one end and the club’s plays-like number at the other.','Club averages leave out the weather as well, using the wind and temperature saved with each shot from now on.','Green slope arrows in the putting view point downhill, yellow and orange where it’s steeper. They come from public lidar maps, so they’re approximate: good for which way a green tilts and where its tiers are, not the exact break of a putt. US courses, and you can turn them off in Settings › Course.','A GPS signal icon with bars on the round screen, and on the home screen bars with a word for how good the fix is, from GPS strong to GPS poor.'],
+ changed:['Tournament mode also turns off the wind adjustment and the green slope arrows.']},
   {v:'v1.38.0',date:'2026-12-17',
  added:['Plays-like yardage. When your target sits above or below you, Carry shows how far the shot plays next to the yardage, adding about a yard for every 3 feet uphill and taking one off for every 3 feet downhill. The club suggestion and the swing arcs use it too.','Heights come from the US Geological Survey’s lidar elevation map, which is usually right to within about 2 feet, because a phone’s GPS is poor at measuring height. It covers US courses. Carry saves the heights along each hole when you save a course, so it works offline too. A rangefinder with slope is still more exact.','Settings › Course › Plays-like yardage turns it off.','Club averages now use the flat-ground distance of each shot, so hilly holes don’t make a club look short or long. A shot with no height data counts at its real distance.','Tournament mode, on the round setup screen above Tee off. It turns off the club suggestion and plays-like yardage, which competition rules count as advice. Distances, hazards and scoring stay on, and you can keep the swing arcs, with no club picked out. A Tournament mode chip shows during the round.']},
 {v:'v1.37.7',date:'2026-12-16',
@@ -3450,7 +3604,7 @@ go('play');
 setTimeout(checkWhatsNew,700);
 setTimeout(runQueue,1500);
 window.__yb={ // hooks for automated tests only; nothing in the app calls these
-  get S(){return S},get map(){return map},get target(){return target},get tut(){return TUT},tutBack,get tab(){return tab},go,tutStart,tutEnd,tutNext,ROT,turn,courseOf,cur,screenPt,playerPos,greenOf,buildCourse,fmb,frontCarry,handicap,clubAverages,setPreview(p){preview=true;previewPos=p;update()},holeAt,autoHole,PV,AH,setLive(p,a){me=p;acc=a??5;preview=false;previewWhy=null;forceLive=true;onGPS()}};
+  get S(){return S},get map(){return map},slopeArrows,gpsLevel,playsLike,plWhy,get target(){return target},get tut(){return TUT},tutBack,get tab(){return tab},go,tutStart,tutEnd,tutNext,ROT,turn,courseOf,cur,screenPt,playerPos,greenOf,buildCourse,fmb,frontCarry,handicap,clubAverages,setPreview(p){preview=true;previewPos=p;update()},holeAt,autoHole,PV,AH,setLive(p,a){me=p;acc=a??5;preview=false;previewWhy=null;forceLive=true;onGPS()}};
 }
 </script>
 </body>
