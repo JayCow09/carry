@@ -1,0 +1,52 @@
+/* Carry tee lookup: a small Cloudflare Worker between Carry and GolfCourseAPI.
+   - Holds the GolfCourseAPI key as a secret (GCA_KEY), so it never ships in Carry's code.
+   - Answers only two requests from Carry's own site:
+       GET /search?q=<course name>   courses that match, with where they are
+       GET /course/<id>              one course's tees: rating, slope, yards, par, holes
+   - Keeps every answer in Workers KV (binding TEES), so a course looked up once costs
+     nothing the next time, and stops asking GolfCourseAPI past DAILY_LIMIT requests a day
+     (the free plan allows 35). */
+const API='https://api.golfcourseapi.com/v1';
+const ORIGINS=['https://jaycow09.github.io'];          // Carry's GitHub Pages site
+const DAY=86400;
+
+export default{
+  async fetch(req,env){
+    const origin=req.headers.get('Origin')||'';
+    const cors={'Access-Control-Allow-Origin':ORIGINS.includes(origin)?origin:ORIGINS[0],'Vary':'Origin'};
+    const out=(body,status=200,extra={})=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json','Cache-Control':status===200?'public, max-age=3600':'no-store',...cors,...extra}});
+    if(req.method==='OPTIONS')return new Response(null,{status:204,headers:{...cors,'Access-Control-Allow-Methods':'GET','Access-Control-Max-Age':'86400'}});
+    if(req.method!=='GET')return out({error:'GET only'},405);
+    if(!ORIGINS.includes(origin))return out({error:'not allowed'},403);
+    if(!env.GCA_KEY||!env.TEES)return out({error:'not set up'},503);
+    const u=new URL(req.url);let key,path;
+    if(u.pathname==='/search'){
+      const q=(u.searchParams.get('q')||'').normalize('NFKC').replace(/\s+/g,' ').trim();
+      if(q.length<3||q.length>60||!/^[\p{L}\p{N} &'’.,()\/-]+$/u.test(q))return out({error:'bad name'},400);
+      key='s:'+q.toLowerCase();path='/search?search_query='+encodeURIComponent(q);
+    }else{
+      const m=/^\/course\/([0-9a-z]{8})$/i.exec(u.pathname);
+      if(!m)return out({error:'not found'},404);
+      key='c:'+m[1].toLowerCase();path='/courses/'+m[1].toLowerCase();
+    }
+    const hit=await env.TEES.get(key,'json');
+    if(hit)return out(hit);
+    // a daily budget, so a busy day can't run past the plan's limit
+    const today=new Date().toISOString().slice(0,10),nk='n:'+today,used=+(await env.TEES.get(nk)||0),lim=+(env.DAILY_LIMIT||30);
+    if(used>=lim)return out({error:'daily limit reached, try tomorrow'},429);
+    await env.TEES.put(nk,String(used+1),{expirationTtl:2*DAY});
+    let r;try{r=await fetch(API+path,{headers:{Authorization:'Bearer '+env.GCA_KEY,Accept:'application/json'}})}catch(e){return out({error:'lookup failed'},502)}
+    if(r.status===404)return out({error:'not found'},404);
+    if(!r.ok)return out({error:'lookup failed ('+r.status+')'},502);
+    const j=await r.json();
+    const body=key[0]==='s'?{courses:(j.courses||[]).slice(0,15).map(slim)}:full(j);
+    // searches are kept for 30 days, courses for 90; ratings change rarely
+    await env.TEES.put(key,JSON.stringify(body),{expirationTtl:(key[0]==='s'?30:90)*DAY});
+    return out(body);
+  }
+};
+const loc=l=>l?{city:l.city||'',state:l.state||'',country:l.country||'',lat:typeof l.latitude==='number'?l.latitude:null,lon:typeof l.longitude==='number'?l.longitude:null}:{};
+const slim=c=>({id:c.id,club:c.club_name||'',name:c.course_name||'',...loc(c.location)});
+const tee=t=>({name:String(t.tee_name||'').slice(0,24),rating:t.course_rating??null,slope:t.slope_rating??null,yards:t.total_yards??null,par:t.par_total??null,
+  holes:(t.holes||[]).map(h=>({par:h.par??null,yards:h.yardage??null,hcp:h.handicap??null}))});
+const full=c=>({...slim(c),tees:{male:(c.tees?.male||[]).map(tee),female:(c.tees?.female||[]).map(tee)}});
