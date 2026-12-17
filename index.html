@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.44.1">
+<html lang="en" data-version="v1.44.2">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -777,7 +777,7 @@ nav.tabs button[aria-current=true] .ti-f{display:block}
 .chip.sat.warn,.chip.sat.warn .sat-b{color:var(--warn)}
 .chip.wind{display:flex;align-items:center;gap:5px;color:var(--ink);font-variant-numeric:tabular-nums}
 .chip.wind.hide{display:none}
-.chip.wind .wa{width:17px;height:17px;color:var(--acc2)}
+#haz .chip .wa{width:15px;height:15px;margin-right:4px;vertical-align:-2px;color:var(--mute)}.chip.wind .wa{width:17px;height:17px;color:var(--acc2)}
 .chip.wind i{font-style:normal;color:var(--mute);font-weight:600}
 /* quick launch (v1.32.0): a glass row above the main button, the last course you set up */
 .wl-foot{position:relative}
@@ -811,9 +811,9 @@ nav.tabs button[aria-current=true] .ti-f{display:block}
 .csheet .row .btn{flex:1}
 /* v1.37.6 (Jason: padding and scale): room under Add tees, both buttons the same height on one line */
 .csheet #tadd{margin:6px 0 18px}.csheet .row{align-items:stretch;gap:10px}.csheet .row .btn{min-height:52px;white-space:nowrap;padding-left:10px;padding-right:10px}
-.csheet .teetab{table-layout:fixed}.csheet .teetab th:first-child{width:31%}.csheet .teetab td{padding:4px 3px}
-.usgan{margin:6px 0 14px;line-height:1.45}.tname{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;text-decoration:underline dotted var(--mute);text-underline-offset:3px}.tgrip{display:inline-grid;vertical-align:middle;height:36px;width:16px;margin:0 4px 0 -2px}.teetab td.tdel{width:36px;padding:4px 0}.tx{width:34px;height:40px;display:grid;place-items:center;color:var(--mute);background:none;border:0;padding:0}.tx svg{width:18px;height:18px}.teetab tr.lift{background:var(--panel)}.tfrow{margin-top:8px}.acitem{display:flex;align-items:center;gap:10px;justify-content:space-between}.acitem>span{display:grid;min-width:0}.acitem .btn{flex:none;min-height:38px;padding:0 16px}.savq{margin:-6px 0 12px}.tag.hand{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}.handn .tag{margin:0 4px 0 0}.handn{margin:0 0 14px;line-height:1.45}.usgan a,a.usga{color:var(--acc2);font-weight:650}
-.csheet .teetab tbody th{white-space:normal;overflow-wrap:anywhere;line-height:1.15}.csheet .teetab tbody th .tdot{vertical-align:-1px}   /* long names like Forw/Comp (W) wrap instead of running under the box */
+.csheet .teetab{table-layout:fixed}.csheet .teetab td{padding:4px 3px}
+.usgan{margin:6px 0 14px;line-height:1.45}.tname{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;display:flex;align-items:center;gap:7px;min-width:0}.tname .tnm{text-decoration:underline dotted var(--mute);text-underline-offset:3px;min-width:0}.tname>:not(.tnm){flex:none}.tcell{display:flex;align-items:center;gap:6px;min-width:0}.tgrip{display:grid;place-items:center;flex:none;height:36px;width:16px;margin:0 0 0 -2px}.teetab td.tdel{width:36px;padding:4px 0}.tx{width:34px;height:40px;display:grid;place-items:center;color:var(--mute);background:none;border:0;padding:0}.tx svg{width:18px;height:18px}.teetab tr.lift{background:var(--panel)}.tfrow{margin-top:8px}.acitem{display:flex;align-items:center;gap:10px;justify-content:space-between}.acitem>span{display:grid;min-width:0}.acitem .btn{flex:none;min-height:38px;padding:0 16px}.savq{margin:-6px 0 12px}.tag.hand{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}.handn .tag{margin:0 4px 0 0}.handn{margin:0 0 14px;line-height:1.45}.usgan a,a.usga{color:var(--acc2);font-weight:650}
+.csheet .teetab tbody th{white-space:normal;overflow-wrap:break-word;line-height:1.15}.csheet .teetab thead th:first-child{width:auto}.csheet .teetab thead th:nth-child(2),.csheet .teetab thead th:nth-child(3){width:70px}.csheet .teetab thead th:nth-child(4){width:34px}.csheet .teetab tbody th .tdot{vertical-align:-1px}   /* long names like Forw/Comp (W) wrap instead of running under the box */
 .csheet #csdel{margin-top:10px!important}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .loc-act{margin-top:10px;width:100%}
@@ -3202,8 +3202,8 @@ function update(err){
   // hazards
   if(P&&h?.haz?.length&&g.center){
     const gd=yd(P,g.center);
-    const list=h.haz.map(z=>{const[f,cy]=frontCarry(P,z.p);return{k:z.k,f,c:cy,s:side(P,g.center,centroid(z.p))}}).filter(z=>z.c>15&&z.f<gd+10).sort((a,b)=>a.f-b.f).slice(0,4);
-    setH($('#haz'),list.map(z=>`<span class="chip">${z.k==='water'?'Water':'Bunker'}${z.s==='C'?'':' '+z.s} <i>${Math.max(0,Math.round(z.f))}</i>/${Math.round(z.c)}</span>`).join(''));
+    const list=h.haz.map(z=>{const[f,cy]=frontCarry(P,z.p),m=centroid(z.p);return{k:z.k,f,c:cy,s:side(P,g.center,m),b:bearing(P,m)}}).filter(z=>z.c>15&&z.f<gd+10).sort((a,b)=>a.f-b.f).slice(0,4);
+    setH($('#haz'),list.map(z=>`<span class="chip">${windArrow(z.b-180,ROT.a||0)}${z.k==='water'?'Water':'Bunker'}${z.s==='C'?'':' '+z.s} <i>${Math.max(0,Math.round(z.f))}</i>/${Math.round(z.c)}</span>`).join(''));
   }else setH($('#haz'),'');
   puttsSlot(rh);
   // last shot distance
@@ -3575,7 +3575,7 @@ function courseSheet(id){
   const full=rs.filter(r=>r.holes.length===18&&r.holes.every(played)).map(tot);
   const legacy=!teeNames(c).length&&c.rating?`<p class="small muted">From your last round here: rating ${c.rating}, slope ${c.slope}. Add your tees to keep them with a colour.</p>`:'';
   const pend={};
-  const row=(n,v)=>`<tr data-t="${esc(n)}"><th><button class="cgrip tgrip" aria-label="Move ${esc(n)} tees up or down">${GRIP_ICON}</button><button class="tname" aria-label="Rename ${esc(n)} tees">${teeTag(n,c,pend[n])}${esc(n)}</button></th><td><input type="number" step="0.1" inputmode="decimal" aria-label="${esc(n)} rating" data-k="rating" value="${v?.rating??''}" placeholder="Rating"></td><td><input type="number" inputmode="numeric" aria-label="${esc(n)} slope" data-k="slope" value="${v?.slope??''}" placeholder="Slope"></td><td class="tdel"><button class="tx" aria-label="Delete ${esc(n)} tees">${DEL_ICON}</button></td></tr>`;
+  const row=(n,v)=>`<tr data-t="${esc(n)}"><th><div class="tcell"><button class="cgrip tgrip" aria-label="Move ${esc(n)} tees up or down">${GRIP_ICON}</button><button class="tname" aria-label="Rename ${esc(n)} tees">${teeTag(n,c,pend[n])}<span class="tnm">${esc(n)}</span></button></div></th><td><input type="number" step="0.1" inputmode="decimal" aria-label="${esc(n)} rating" data-k="rating" value="${v?.rating??''}" placeholder="Rating"></td><td><input type="number" inputmode="numeric" aria-label="${esc(n)} slope" data-k="slope" value="${v?.slope??''}" placeholder="Slope"></td><td class="tdel"><button class="tx" aria-label="Delete ${esc(n)} tees">${DEL_ICON}</button></td></tr>`;
   sheet(`<div class="csheet"><h3>${esc(c.name)}</h3>${placeFor(c)?`<p class="cs-sub muted small">${esc(placeFor(c))}</p>`:''}
     <p class="cs-stats">${rs.length?`${rs.length} round${rs.length>1?'s':''} here${full.length?` · best ${Math.min(...full)} · average ${(full.reduce((a,b)=>a+b,0)/full.length).toFixed(1)}`:''}`:'No rounds here yet'}</p>
     <h4 class="lbl">Tees</h4>${legacy}
@@ -3888,6 +3888,9 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.44.2',date:'2026-12-17',
+    added:['Each hazard chip has a small arrow, like the wind’s, pointing to the hazard from where you stand.'],
+    fixed:['On a course’s page, long tee names like Gold / Green get more room and keep their handle and colour beside them, so every row lines up.']},
   {v:'v1.44.1',date:'2026-12-17',
     fixed:['Find tees online only offers courses in the same state as yours, so Country View in Rhode Island no longer turns up one in Maine.']},
   {v:'v1.44.0',date:'2026-12-17',
@@ -4150,7 +4153,7 @@ const TUT_STEPS=[
     return `The number under ${cn?`${cn}`:'the club'} is how far the shot really plays once slope, wind and air are counted. This hole is uphill and into the wind, so ${n?`it plays ${n}`:'it plays longer'}. Tap it to see why.`},next:'Next'},
   {sec:T2,...onHole(1),cam:()=>[camArcs(),.2,18],t:tutArcs,title:'Swing arcs',body:'Each arc is how far a club carries. The solid one is the club Carry suggests, and the dashed ones are a club more and a club less.',next:'Next'},
   {sec:T2,...onHole(1),cam:()=>[camArcs(),.2,18],t:tutArcs,title:'Where the ball lands',body:'Each arc sits where the ball really lands once slope and wind are counted. The club’s own distance is at one end, and how far it reaches here is at the other.',next:'Next'},
-  {sec:T2,...onHole(1),cam:()=>[(courseOf(cur())?.holes[0]?.haz||[]).slice(0,2).flatMap(z=>z.p),.15,18],t:()=>tutU([...document.querySelectorAll('#haz .chip')]),title:'Hazards',body:'Each hazard ahead, which side it’s on, and two numbers: the yards to reach it and the yards to carry it. The map has moved in on the water and the fairway bunker they’re about.',next:'Next'},
+  {sec:T2,...onHole(1),cam:()=>[(courseOf(cur())?.holes[0]?.haz||[]).slice(0,2).flatMap(z=>z.p),.15,18],t:()=>tutU([...document.querySelectorAll('#haz .chip')]),title:'Hazards',body:'Each hazard ahead, an arrow pointing to it from where you stand, which side it’s on, and two numbers: the yards to reach it and the yards to carry it. The map has moved in on the water and the fairway bunker they’re about.',next:'Next'},
   {sec:T2,...onHole(1),enter:()=>{target=tutLL(-6,165);update()},leave:()=>{target=null;if(map&&cur())update()},cam:()=>{const P=playerPos(),t=target,g=greenOf(0).center;return[[midpt(P,t),t,midpt(t,g)],.35,18]},t:tutMeasure,free:true,lock:'#mark,#fin,#undo,.more button',title:'Measure any spot',body:'Press and hold anywhere on the map to see how far it is, and how far is left from there to the green. Here it’s a lay-up short of the water. Drag the yellow ring to try another spot.',next:'Next'},
   {sec:T2,...onHole(1),t:'#menu',title:'Round menu',body:'The whole-course map, the scorecard, your stats, your bag and Finish round are all in here.',next:'Next'},
   {sec:T2,...onHole(1),enter:()=>setMore(false),t:'.ctrl',lock:'#mark,#fin,#undo,.more button',title:'Your score',body:'Your score adds itself up from the shots you mark. The bar keeps just that and Mark shot, so the map gets the room.',next:'Next'},
