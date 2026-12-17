@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.39.1">
+<html lang="en" data-version="v1.39.2">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -307,7 +307,12 @@ body.focus nav.tabs{display:none}
 .arcl div{display:inline-flex;align-items:center;gap:3px;white-space:nowrap;width:max-content}
 .arcl .ci{width:16px;height:16px;color:var(--acc2);flex:none}.arcl .ci svg{width:100%;height:100%;overflow:visible}
 .yd .rec{display:flex;align-items:center;gap:5px}
-.yd .pl{color:var(--ink);font-weight:700;margin-right:6px;white-space:nowrap}
+.yd .pl{color:var(--ink);font-weight:700;font-size:13px;line-height:18px;height:18px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.yd .rec{min-height:22px;white-space:nowrap;overflow:hidden}
+/* one width for the box whatever the club (v1.39.2, Jason): long names like Pitching wedge end in … */
+.view.play .yd{width:144px;min-width:0;box-sizing:border-box}
+.yd .rec .cn{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.yd .pl .pleq{font-weight:600;color:var(--mute);font-size:12px}
 .tgrp{background:var(--panel);border-radius:14px;overflow:hidden}.trow{display:flex;align-items:center;gap:12px;padding:12px 14px}.trow+.trow{border-top:.5px solid var(--line)}.trow>span:first-child{flex:1;min-width:0}.trow b{display:block;font-size:16px}.trow small{display:block;font-size:13px;color:var(--mute);margin-top:2px;line-height:1.35}.trow[hidden]{display:none}
 .yd .rec .ci{width:22px;height:22px;flex:none}.yd .rec .ci svg{width:100%;height:100%;overflow:visible}
 .clubs button small{font-weight:600;color:var(--mute);font-size:11px}
@@ -1251,6 +1256,9 @@ let me=null,acc=null,watchId=null,preview=false,previewWhy=null,forceLive=false,
 function gpsLevel(a){if(a==null)return{b:0,w:'Finding GPS'};const y=a*YD;
   return y<=5?{b:4,w:'GPS strong',y}:y<=10?{b:3,w:'GPS good',y}:y<=20?{b:2,w:'GPS fair',y}:y<=40?{b:1,w:'GPS weak',y}:{b:0,w:'GPS poor',y}}
 const SAT_SVG='<svg class="sat-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="6" height="6" rx="1.2" transform="rotate(45 12 12)"/><path d="M3.6 7.8l4.2-4.2 2.6 2.6-4.2 4.2zM16.2 20.4l4.2-4.2-2.6-2.6-4.2 4.2z"/><path d="M4 15.5a4.5 4.5 0 0 0 4.5 4.5M4 18.6a1.4 1.4 0 0 0 1.4 1.4"/></svg>';
+// the satellite chip in play (v1.39.0); also in preview and explore rounds since v1.39.2 (Jason saw none there)
+function satChip(a){const L=gpsLevel(a),y=L.y==null?'':`, about ±${Math.round(L.y)} yards`;
+  return`<button class="chip sat${L.b<=1?' warn':''}" id="satc" aria-label="${L.w}${y}">${SAT_SVG}${gpsBars(L.b)}${L.y!=null&&L.b<=1?`<span>±${Math.round(L.y)} yd</span>`:''}</button>`}
 const gpsBars=b=>`<svg class="sat-b" viewBox="0 0 20 16" aria-hidden="true">${[0,1,2,3].map(i=>`<rect x="${i*5+1}" y="${12-i*3.6}" width="3.2" height="${3.2+i*3.6}" rx="1" ${i<b?'':'class="off"'}/>`).join('')}</svg>`;
 function startGPS(){
   if(watchId!=null||!navigator.geolocation)return;
@@ -2039,8 +2047,11 @@ function buildMap(){
   if(!drawn&&g.poly)L.polygon(g.poly,{color:'#fff',weight:2,fillOpacity:.08}).addTo(map);
   if(!drawn)(h?.haz||[]).forEach(z=>L.polygon(z.p,{color:z.k==='water'?'#62b6ff':'#f1dfa8',weight:1.5,fillOpacity:.1}).addTo(map));
   L_.pin=g.center?L.circleMarker(g.center,{radius:6,color:'#fff',weight:2,fillColor:'#d62f2f',fillOpacity:1}).addTo(map):null;
-  L_.line=L.polyline([],{color:'#fff',weight:2.5}).addTo(map);
-  L_.tline=L.polyline([],{color:'#ffd166',weight:2.5}).addTo(map);
+  // the line to the green: white on a dark halo so it reads on bright fairways (v1.39.2, Jason's ask)
+  L_.lineH=L.polyline([],{color:'#000',weight:7,opacity:.35,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(map);
+  L_.line=L.polyline([],{color:'#fff',weight:3.5,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(map);
+  L_.tlineH=L.polyline([],{color:'#000',weight:6.5,opacity:.35,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(map);
+  L_.tline=L.polyline([],{color:'#ffd166',weight:3,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(map);
   L_.shots=L.layerGroup().addTo(map);
   // Settings > Measuring: press and drag either way; 'hold' (default) clears on release, 'keep' leaves the spot
   const keep=S.settings.measure==='keep';
@@ -2395,17 +2406,18 @@ function elevPrefetch(c){
 }
 /* Weather in plays-like (v1.39.0, Jason's ask), from the forecast Carry already reads for the wind
    chip. Rules of thumb, as fractions of the flat distance (+ = plays longer):
-   - wind along the shot: into you about 1% per mph, helping about 0.5% per mph, both weighted at
-     70% because a forecast or station wind is rough on a course (trees, gusts); capped at +12/-8%
+   - wind along the shot: into you about 1% per mph, helping about 0.5% per mph, capped at +25/-12%
+     (v1.39.2: the old 70% weighting and +12% cap made a turn in the wind barely move the number)
+   - wind across the shot: a small loss, about 0.15% per mph, up to 4% (a crosswind costs some carry)
    - temperature: about 1% per 10°F from 70°F (warm air, ball flies farther, plays shorter)
    - altitude: about 1.1% per 1,000 ft above sea level, from the course height we already fetch
-   Crosswind is only described, not added. Settings › Course › Include wind and temperature. */
+   Settings › Course › Include wind and temperature. */
 const wxOn=()=>S.settings.wxPl!==false;
 function wxNow(P){const w=S.wx;return w&&w.ws!=null&&w.wd!=null&&w.t!=null&&(!P||!w.pos||hav(w.pos,P)<25000)&&Date.now()-w.at<3*3600e3?w:null}
 function wxEffect(w,brg,altFt){
   const o={wind:0,temp:0,alt:0,head:0,cross:0};
   if(w){const rel=(w.wd-brg)*RAD;o.head=w.ws*Math.cos(rel);o.cross=w.ws*Math.sin(rel);   // cross > 0: from the right
-    if(w.ws>=3)o.wind=Math.max(-.08,Math.min(.12,(o.head>0?.01:.005)*o.head*.7));
+    if(w.ws>=3)o.wind=Math.max(-.12,Math.min(.25,(o.head>0?.01:.005)*o.head))+Math.min(.04,.0015*Math.abs(o.cross));
     o.temp=Math.max(-.06,Math.min(.06,-(w.t-70)*.001))}
   if(altFt!=null)o.alt=-Math.max(0,altFt)/1000*.011;
   return o;
@@ -2492,10 +2504,10 @@ function drawSlope(g,i,c,show){
 // "slope +6 · wind +4 (9 mph into) · 82°F −1": what went into a plays-like number
 function plWhy(pl){if(!pl)return'';const q=pl.parts,f=v=>(v>0?'+':'−')+Math.abs(Math.round(v)),o=[];
   if(Math.abs(q.slope)>=.5)o.push(`${pl.dz>0?'uphill':'downhill'} ${f(q.slope)}`);
-  if(pl.w&&Math.abs(q.wind)>=.5)o.push(`wind ${f(q.wind)} (${Math.round(Math.abs(pl.e.head))} mph ${pl.e.head>0?'into':'helping'})`);
+  if(pl.w&&Math.abs(q.wind)>=.5)o.push(`wind ${f(q.wind)} (${Math.abs(pl.e.head)>=Math.abs(pl.e.cross)?`${Math.round(Math.abs(pl.e.head))} mph ${pl.e.head>0?'into':'helping'}`:`${Math.round(Math.abs(pl.e.cross))} mph across`})`);
   if(pl.w&&Math.abs(q.temp)>=.5)o.push(`${pl.w.t}°F ${f(q.temp)}`);
   if(Math.abs(q.alt)>=.5)o.push(`altitude ${f(q.alt)}`);
-  if(pl.w&&Math.abs(pl.e.cross)>=8)o.push(`crosswind ${Math.round(Math.abs(pl.e.cross))} mph from the ${pl.e.cross>0?'right':'left'}`);
+  if(pl.w&&Math.abs(pl.e.cross)>=8&&Math.abs(pl.e.head)>=Math.abs(pl.e.cross))o.push(`crosswind ${Math.round(Math.abs(pl.e.cross))} mph from the ${pl.e.cross>0?'right':'left'}`);
   return o.join(' · ');
 }
 /* Club arcs: partial rings around you at the recommended club's distance and the clubs either
@@ -2507,6 +2519,8 @@ const arcSpan=m=>Math.min(.45,22/Math.max(m,1)*1.1+.12);   // ~±15-25°, wider 
    and scoring stay. The swing arcs can stay too (Keep swing arcs): then they're the three clubs
    nearest the real yardage from your whole bag, none picked out. */
 const compOn=()=>!!cur()?.comp;
+// plays-like can show this round: its line under the club stays reserved so the box keeps its size (v1.39.2)
+const plOnNow=()=>elevOn()&&!compOn();
 function arcSet(P,aim,dist){
   const comp=compOn();if(comp&&S.settings.compArcs===false)return null;
   const bag=comp?(()=>{const avgs=clubAverages();return S.bag.filter(b=>b.on&&clubKind(b.n)!=='putter'&&clubYd(b,avgs)>0).map(b=>({n:b.n,d:clubYd(b,avgs)})).sort((a,b)=>a.d-b.d)})():bagByDist();
@@ -2520,7 +2534,9 @@ function arcSet(P,aim,dist){
   const c=courseOf(cur()),plOn=!comp&&elevOn()&&!c?.demo;let F=1,zP=null;
   if(plOn){zP=elevAt(c,P,false);if(wxOn()){const w=wxNow(P);if(w||zP!=null){const e=wxEffect(w,bearing(P,aim),zP);F=1+e.wind+e.temp+e.alt}}}
   const rawOf=D=>{if(!plOn)return D;let r=D/F;if(zP!=null)for(let k=0;k<2;k++){const z=elevAt(c,at(r/YD,bear),false);if(z==null)break;r=D/F-(z-zP)/3}return r};
-  return{show:show.map(b=>({...b,raw:rawOf(b.d)})).sort((a,b)=>(b.n===rec)-(a.n===rec)),rec,at,bear};
+  // pl: plays-like is working here, so both labels show even when the change rounds to nothing (v1.39.2)
+  const pl=plOn&&(F!==1||zP!=null);
+  return{show:show.map(b=>({...b,raw:rawOf(b.d),pl})).sort((a,b)=>(b.n===rec)-(a.n===rec)),rec,at,bear};
 }
 // outline points of the arcs (ends and middle), so a fit can keep them all on screen
 function arcPts(P,aim,dist){const A=arcSet(P,aim,dist);if(!A)return[];
@@ -2531,17 +2547,19 @@ function clubArcs(P,aim,dist){
   const A=arcSet(P,aim,dist);if(!A)return;const{show,rec,at,bear}=A;
   const placed=[];
   show.forEach(b=>{
-    const m=b.raw/YD,mine=b.n===rec,span=arcSpan(m),pts=[],two=Math.abs(b.raw-b.d)>=2;
+    const m=b.raw/YD,mine=b.n===rec,span=arcSpan(m),pts=[],two=b.pl;
     for(let k=-12;k<=12;k++)pts.push(at(m,bear+span*k/12));
     L.polyline(pts,{color:'#000',weight:mine?6:4.5,opacity:.28,interactive:false}).addTo(L_.arcs);
     L.polyline(pts,{color:'#fff',weight:mine?3:2,opacity:mine?.95:.7,dashArray:mine?null:'2 6',lineCap:'round',interactive:false}).addTo(L_.arcs);
     // arcs close together on screen (zoomed out) would stack their labels: keep the recommended one
     const end=at(m,bear+span),px=map.latLngToContainerPoint(end);
     if(placed.some(q=>q.distanceTo(px)<19))return;placed.push(px);
-    L.marker(end,{icon:L.divIcon({className:'tgt arcl'+(mine?' on':''),html:`<div><span class="ci">${clubIcon(clubKind(b.n))}</span>${esc(b.n)} <i>${two?'plays ':''}${Math.round(b.d)}</i></div>`,iconSize:[0,0]}),interactive:false}).addTo(L_.arcs);
-    // the real ground distance at the other end, when plays-like moved the arc (Jason, v1.39.0)
+    L.marker(end,{icon:L.divIcon({className:'tgt arcl'+(mine?' on':''),html:`<div><span class="ci">${clubIcon(clubKind(b.n))}</span>${esc(b.n)} <i>${Math.round(b.d)}</i></div>`,iconSize:[0,0]}),interactive:false}).addTo(L_.arcs);
+    // the real ground distance at the other end, when plays-like moved the arc (Jason, v1.39.0).
+    // v1.39.2: the club end shows just the club's own distance and this end says how far it really
+    // reaches here; "Dr plays 165" read as if the driver itself had changed
     if(two){const e2=at(m,bear-span),p2=map.latLngToContainerPoint(e2);if(!placed.some(q=>q.distanceTo(p2)<19)){placed.push(p2);
-      L.marker(e2,{icon:L.divIcon({className:'tgt arcl arcr'+(mine?' on':''),html:`<div>${Math.round(b.raw)} <i>yd</i></div>`,iconSize:[0,0]}),interactive:false}).addTo(L_.arcs)}}
+      L.marker(e2,{icon:L.divIcon({className:'tgt arcl arcr'+(mine?' on':''),html:`<div><i>reaches</i> ${Math.round(b.raw)} <i>yd</i></div>`,iconSize:[0,0]}),interactive:false}).addTo(L_.arcs)}}
   });
 }
 function onGPS(err){if(tab==='play'&&map)update(err);else if($('#gpsc'))paintWelcomeGps()}
@@ -2564,10 +2582,10 @@ function update(err){
   const gp=[];
   // only show GPS status when something needs attention: preview, no fix yet, or a poor fix
   if(preview&&previewWhy==='tut')gp.push(`<span class="chip">Practice round</span>`);
-  else if(preview){gp.push(previewWhy==='denied'?`<button class="chip warn" id="lochelp">Location blocked · How to fix</button>`:previewWhy==='explore'?`<span class="chip warn">Preview · nothing is saved</span>`:`<span class="chip warn">${`Preview · ${(away/1609).toFixed(1)} mi away`}</span>`);
+  else if(preview){if(previewWhy!=='denied')gp.push(satChip(me?acc:null));gp.push(previewWhy==='denied'?`<button class="chip warn" id="lochelp">Location blocked · How to fix</button>`:previewWhy==='explore'?`<span class="chip warn">Preview · nothing is saved</span>`:`<span class="chip warn">${`Preview · ${(away/1609).toFixed(1)} mi away`}</span>`);
     if(!PVHINT){PVHINT=1;toast('Preview: drag the grey dot to try distances')}}
   else if(!me)gp.push(err?`<button class="chip warn" id="lochelp">GPS off · How to fix</button>`:`<span class="chip warn">Waiting for GPS…</span>`);
-  else{const L=gpsLevel(acc);gp.push(`<button class="chip sat${L.b<=1?' warn':''}" id="satc" aria-label="${L.w}, about ±${Math.round(L.y)} yards">${SAT_SVG}${gpsBars(L.b)}${L.b<=1?`<span>±${Math.round(L.y)} yd</span>`:''}</button>`)}
+  else gp.push(satChip(acc));
   if(r.comp)gp.push(`<span class="chip">Tournament mode</span>`);
   if(!g.center||setGreenMode)gp.push(`<button class="chip warn" id="sg">${setGreenMode?'Tap the green centre…':'Set green'}</button>`);
   else if(!g.poly)gp.push(`<button class="chip" id="sg">Move green</button>`);
@@ -2578,7 +2596,7 @@ function update(err){
   $('#pvx')&&($('#pvx').onclick=()=>{PV.off=!PV.off;$('.view.play').classList.toggle('putt',PV.on&&!PV.off);fitHole(true);update()});
   $('#nxh')&&($('#nxh').onclick=()=>moveHole(1));
   $('#lochelp')&&($('#lochelp').onclick=locHelpSheet);
-  $('#satc')&&($('#satc').onclick=()=>{const L=gpsLevel(acc);toast(`${L.w} · distances within about ${Math.round(L.y)} yd`)});
+  $('#satc')&&($('#satc').onclick=()=>{const L=gpsLevel(me?acc:null);toast(L.y==null?'Finding GPS · Carry uses it as soon as your phone has a fix':`${L.w} · distances within about ${Math.round(L.y)} yd${preview?' · preview shows distances from the grey dot':''}`)});
   $('#sg')&&($('#sg').onclick=()=>{setGreenMode=!setGreenMode;update()});
   // player marker
   if(P){
@@ -2593,9 +2611,9 @@ function update(err){
     const y=fmb(P,g.poly,g.center);
     if(putt)setH($('#yd'),`<div class="mid">${Math.round(hav(P,g.center)*3.281)}<small style="font-size:22px;letter-spacing:0"> ft</small></div><div class="rec">On the green · to centre${g.poly?'':' (set point)'}</div><div class="small muted">Press and hold on the hole for an exact distance</div>${slopeOn()&&c.gs?.[r.hole]?.z?'<div class="small muted">Arrows point downhill · approximate</div>':''}`);
     else{const pl=!putt&&y.m<600?playsLike(P,g.center,y.m):null,pd=pl&&Math.abs(pl.d-y.m)>=2?pl.d:null,cd=pd??y.m,rc=y.m<600&&!compOn()&&recClub(cd);
-      setH($('#yd'),`<div class="r"><span>Back</span>${r0(y.b)}</div><div class="mid">${r0(y.m)}</div><div class="r"><span>Front</span>${r0(y.f)}</div><div class="rec">${pd!=null?`<span class="pl" title="${esc(plWhy(pl))}">Plays ${r0(pd)} ${pd>y.m?'▲':'▼'}</span>`:''}${rc?`<span class="ci">${clubIcon(clubKind(rc))}</span>${esc(clubName(rc))}`:''}</div>`);
+      setH($('#yd'),`<div class="r"><span>Back</span>${r0(y.b)}</div><div class="mid">${r0(y.m)}</div><div class="r"><span>Front</span>${r0(y.f)}</div><div class="rec">${rc?`<span class="ci">${clubIcon(clubKind(rc))}</span><span class="cn">${esc(clubName(rc))}</span>`:''}</div>${plOnNow()&&y.m<600?`<div class="pl" title="${esc(plWhy(pl))}">${pl?`Plays ${r0(pd??y.m)} ${pd==null?'<span class="pleq">same</span>':pd>y.m?'▲':'▼'}`:'&nbsp;'}</div>`:''}`);
       y.cd=cd}
-    L_.line.setLatLngs(target?[]:[P,g.center]);
+    L_.line.setLatLngs(target?[]:[P,g.center]);L_.lineH.setLatLngs(target?[]:[P,g.center]);
     clubArcs(!putt&&y.m<600&&y.m>=30?P:null,g.center,y.cd??y.m);
   }else{if(L_.arcs)L_.arcs.clearLayers();setH($('#yd'),`<div class="mid">–</div><div class="small muted">${g.center?'No position':'Green not mapped'}</div>`);}
   drawSlope(g,r.hole,c,putt&&slopeOn());
@@ -2603,10 +2621,10 @@ function update(err){
   if(L_.t){L_.t.remove();L_.t=null}
   if(target&&P){
     const a=dst(P,target),b=g.center&&!putt?dst(target,g.center):null;
-    L_.tline.setLatLngs(g.center&&!putt?[P,target,g.center]:[P,target]);
+    L_.tline.setLatLngs(g.center&&!putt?[P,target,g.center]:[P,target]);L_.tlineH.setLatLngs(L_.tline.getLatLngs());
     L_.t=L.layerGroup([L.circleMarker(target,{radius:7,color:'#ffd166',weight:3,fillOpacity:0}),
       L.marker(midpt(P,target),{icon:L.divIcon({className:'tgt',html:`<div>${a}</div>`,iconSize:[0,0]}),interactive:false})].concat(b!=null?[L.marker(midpt(target,g.center),{icon:L.divIcon({className:'tgt',html:`<div>${b}</div>`,iconSize:[0,0]}),interactive:false})]:[])).addTo(map);
-  }else L_.tline.setLatLngs([]);
+  }else{L_.tline.setLatLngs([]);L_.tlineH.setLatLngs([])}
   // hazards
   if(P&&h?.haz?.length&&g.center){
     const gd=yd(P,g.center);
@@ -3248,6 +3266,10 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.39.2',date:'2026-12-17',
+ changed:['Plays-like: wind counts for more. Into the wind is about 1% per mph and helping about 0.5% per mph, with no extra damping, and a crosswind now costs a little carry too, so turning to face a new direction moves the number.','The yardage box keeps one size: the club sits on its own line, the plays-like distance on a line below it, and a long club name like Pitching wedge shortens to fit.','The line to the green is thicker, with a dark edge, so it reads on bright grass.','Swing arcs: the club end now shows just the club’s own distance, and the other end says how far it reaches on the ground from where you stand. Before, “Dr plays 165” read as if your driver had changed.'],
+ fixed:['The GPS signal icon now shows in preview and explore rounds too, not only on the course.','Plays-like no longer disappears when it comes out within a yard or two of the real distance. The box says "same" and the arcs still show both numbers, so you can tell it is working.'],
+ added:['The practice round now covers Tournament mode, the GPS signal icon, plays-like on the yardage box and arcs, and green slope arrows.']},
   {v:'v1.39.1',date:'2026-12-17',
  fixed:['Round setup: the Tournament mode switch shows above Tee off again. On a phone it was squeezed out of sight, leaving only its heading.']},
   {v:'v1.39.0',date:'2026-12-17',
@@ -3388,7 +3410,7 @@ function tutWalk(n,xy,ms=6000){
     const now=Date.now(),k=Math.min(1,(now-t0)/ms),e=k<.5?2*k*k:1-(-2*k+2)**2/2;
     previewPos=[from[0]+(to[0]-from[0])*e,from[1]+(to[1]-from[1])*e];
     if(L_.drag)L_.drag.setLatLng(previewPos);
-    if(now-(TUT.upT||0)>=100){TUT.upT=now;update()}else{L_.me?.setLatLng(previewPos);if(L_.line&&!target){const g=greenOf(n-1);if(g.center)L_.line.setLatLngs([previewPos,g.center])}}
+    if(now-(TUT.upT||0)>=100){TUT.upT=now;update()}else{L_.me?.setLatLng(previewPos);if(L_.line&&!target){const g=greenOf(n-1);if(g.center){L_.line.setLatLngs([previewPos,g.center]);L_.lineH?.setLatLngs([previewPos,g.center])}}}
     if(k<1&&now-(TUT.fitT||0)>400){TUT.fitT=now;fitHole('lin')}  // the camera follows you down the hole, as it does on GPS
     if(k>=1){clearInterval(TUT.walk);TUT.walking=false;TUT.fitT=0;TUT.upT=0;update();fitHole(true)}},16);
 }
@@ -3426,13 +3448,15 @@ const TUT_STEPS=[
   {sec:T1,...onPlay('setup'),t:'.seg',title:'How many holes',body:'On a real course you pick all 18, the front 9 or the back 9. Practice Links only has 2.',next:'Next'},
   {sec:T1,...onPlay('setup'),t:'#tees',title:'Pick your tees',body:'Tap the tees you’re playing today, White or Blue.',done:()=>!!$('#tees [aria-pressed=true]')},
   {sec:T1,...onPlay('setup'),t:'.two.big',title:'Rating and slope',body:'They come with the tees, from the scorecard, and Carry uses them to work out your handicap. Change them here if your card says something different.',next:'Next'},
+  {sec:T1,...onPlay('setup'),t:'.tgrp',title:'Tournament mode',body:'Playing in a competition? Switch this on before you tee off. It turns off club picks, plays-like, wind and green slopes, which the rules count as advice. Your distances and scoring stay on. Leave it off today.',next:'Next'},
   {sec:T1,...onPlay('setup'),t:'#later',title:'Save for later',body:'Setting up before you get to the course? This puts it on your home screen, ready to tee off in one tap. You don’t need it today.',next:'Next'},
   {sec:T1,...onPlay('setup'),t:'#tee',title:'Tee off',body:'Tap Tee off to start the round.',done:()=>!!cur()},
   /* the round screen, standing on the first tee */
   {sec:T2,...onHole(1),ov:true,title:'The round screen',body:'This is where you’ll spend your round: the hole on a map with you on it. How far you have sits at the top, your score and the shot buttons at the bottom, and it all updates as you walk. Here’s each part.',next:'Next'},
   {sec:T2,...onHole(1),t:'.hbar',title:'The top bar',body:'Hole 1 is a par 4, and this is its length. When you walk onto the next tee, Carry moves to that hole by itself, so you rarely need the arrows.',next:'Next'},
-  {sec:T2,...onHole(1),t:'#yd',title:'Your yardages',body:'The front, middle and back of the green from where you stand, with the club for the middle underneath. The grey dot is you. On a real course it follows your GPS.',next:'Next'},
-  {sec:T2,...onHole(1),cam:()=>[camArcs(),.2,18],t:tutArcs,title:'Swing arcs',body:'Each arc shows how far a club carries from where you stand. The solid one is the club Carry suggests, and the dashed ones are a club more and a club less. They use your bag’s distances, then your real averages once you’ve marked some shots.',next:'Next'},
+  {sec:T2,...onHole(1),t:'#gps',title:'GPS signal',body:'On a real course the top right shows a small satellite with up to four bars for how good your GPS fix is. Tap it to see how close your yardages are. Today it just says Practice round.',next:'Next'},
+  {sec:T2,...onHole(1),t:'#yd',title:'Your yardages',body:'The front, middle and back of the green from where you stand, with the club for the middle underneath. On a real course a line below the club shows what the shot plays like once the slope, the wind and the air are counted, and says same when they cancel out. The grey dot is you, and on a real course it follows your GPS.',next:'Next'},
+  {sec:T2,...onHole(1),cam:()=>[camArcs(),.2,18],t:tutArcs,title:'Swing arcs',body:'Each arc shows how far a club carries from where you stand. The solid one is the club Carry suggests, and the dashed ones are a club more and a club less. They use your bag’s distances, then your real averages once you’ve marked some shots. On a real course each arc also sits where the ball really gets to once slope and wind are counted: the club’s own distance at one end, and how far it reaches on the ground here at the other.',next:'Next'},
   {sec:T2,...onHole(1),cam:()=>[(courseOf(cur())?.holes[0]?.haz||[]).slice(0,2).flatMap(z=>z.p),.15,18],t:()=>tutU([...document.querySelectorAll('#haz .chip')]),title:'Hazards',body:'Each hazard ahead, which side it’s on, and two numbers: the yards to reach it and the yards to carry it. The map has moved in on the water and the fairway bunker they’re about.',next:'Next'},
   {sec:T2,...onHole(1),enter:()=>{target=tutLL(-6,165);update()},leave:()=>{target=null;if(map&&cur())update()},cam:()=>{const P=playerPos(),t=target,g=greenOf(0).center;return[[midpt(P,t),t,midpt(t,g)],.35,18]},t:tutMeasure,free:true,title:'Measure any spot',body:'Press and hold anywhere on the map to see how far it is, and how far is left from there to the green. Here it’s a lay-up short of the water. Drag the yellow ring to try another spot.',next:'Next'},
   {sec:T2,...onHole(1),t:'#menu',title:'Round menu',body:'The whole-course map, the scorecard, your stats, your bag and Finish round are all in here.',next:'Next'},
@@ -3445,6 +3469,7 @@ const TUT_STEPS=[
   {sec:T3,...onHole(1),t:tutClubs,title:'Mark your approach',body:()=>tutOpen()?'Spot saved. After you swing, pick the club you used.':'Same again: tap Mark shot at your ball, then swing.',done:()=>tutHole(1)?.shots.length>=2&&!tutOpen()},
   {sec:T3,...onHole(1),t:'#fw',title:'Fairway hit',body:'Carry saw that you marked your second shot in the fairway, so it counted your drive as a fairway hit. Tap it to change it if it’s wrong.',next:'Next'},
   {sec:T3,...onHole(1),enter:()=>tutWalk(1,TUT_SPOT.green1,5000),t:'#yd',clear:true,at:'bottom',wait:true,next:'Next',title:'Walk to the green',body:()=>TUT.walking?'Your approach found the green, off to the right. Watch what happens as you walk onto it.':'You stepped onto the green, so Carry switched to putting by itself: the map zoomed in on the green, and the swing arcs and yardages went away. Here’s how the green works.'},
+  {sec:T3,...onHole(1),ov:true,at:'bottom',title:'Green slopes',body:'On courses with height data, putting view adds small arrows on the green that point downhill. They come from survey heights, so treat them as a rough read and trust your eyes. Practice Links has none.',next:'Next'},
   {sec:T3,...onHole(1),enter:()=>{target=tutLL(...TUT_SPOT.cut1);update()},leave:()=>{target=null;if(map&&cur())update()},cam:()=>[[playerPos(),target],.6,20],t:tutMeasure,free:true,title:'Your real putt',body:'Today the hole is cut at the back left. If you ever want a putt’s length, press and hold where the flag is and Carry shows it in feet, like this. Drag the yellow ring to try it.',next:'Next'},
   {sec:T3,...onHole(1),t:'#pvx',title:'See the whole hole',body:'Putting view keeps the green big. Tap Show whole hole to zoom back out.',done:()=>PV.off},
   {sec:T3,...onHole(1),t:'#pvx',title:'Back to the green',body:'Now tap Putting view to zoom back in on the green.',done:()=>PV.on&&!PV.off},
