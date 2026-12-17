@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.41.3">
+<html lang="en" data-version="v1.42.0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -1815,7 +1815,7 @@ function setTee(c,t,rating,slope,color){
    keeps the API key off this public site and remembers every course it looks up. Off until TEE_API
    holds the Worker's address. It adds tees you haven't saved and fills blanks in ones you have; it
    never changes a rating or slope you entered. */
-const TEE_API_URL='';   // the Worker's address goes here once it's set up
+const TEE_API_URL='https://carry-tees.jasoncow09.workers.dev';   // the Worker's address goes here once it's set up
 const TEE_API=(()=>{try{return localStorage.getItem('carry.teeApi')||''}catch(_){return''}})()||TEE_API_URL;   // a saved address wins, for tests and for trying a Worker first
 const teeApiOn=()=>!!TEE_API&&navigator.onLine!==false;
 async function teeApi(p){const r=await fetch(TEE_API.replace(/\/+$/,'')+p);
@@ -3742,6 +3742,8 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.42.0',date:'2026-12-17',
+    added:['Carry fills in each course’s tees, with rating, slope, yards and par, from a course database when you set up a round. Numbers you typed yourself are never changed.','Find tees online on a course in Settings looks them up for that course, and asks which course it is when it can’t tell.']},
   {v:'v1.41.3',date:'2026-12-17',
     fixed:['The practice round should no longer close at Next hole after hole 1. The tee arrow asks for compass access only when you tap Next hole.','The tee arrow turns smoothly instead of in steps.','In the practice round, Mark shot no longer works on the steps about the panel under the bar, so it can’t break the lesson.'],
     changed:['In the practice round the yards to the next tee count down when you really walk the way the arrow points.','If Carry ever closes in the middle of the practice round, or while asking for the compass, your next problem report says where.','The weather and GPS bar on the home screen uses two rows, so the forecast is never cut short.','The course map only zooms out a little past the whole course, and stays near it.']},
@@ -3970,7 +3972,7 @@ const TUT_STEPS=[
   {sec:T1,...onPlay('setup'),t:'.cinfo',title:'The course map',body:'Carry reads every hole from the map: tees, fairways, greens, water and bunkers. All your yardages come from it.',next:'Next'},
   {sec:T1,...onPlay('setup'),t:'.seg',title:'How many holes',body:'On a real course you pick all 18, the front 9 or the back 9. Practice Links only has 2.',next:'Next'},
   {sec:T1,...onPlay('setup'),t:'#tees',title:'Pick your tees',body:'Tap the tees you’re playing today, White or Blue.',done:()=>!!$('#tees [aria-pressed=true]')},
-  {sec:T1,...onPlay('setup'),t:'.two.big',title:'Rating and slope',body:'They come with the tees, from the scorecard, and Carry uses them to work out your handicap. Change them here if your card says something different.',next:'Next'},
+  {sec:T1,...onPlay('setup'),t:'.two.big',title:'Rating and slope',body:'They come with the tees, and Carry uses them to work out your handicap. For most courses Carry fills them in from a course database. Change them here if your scorecard says something different.',next:'Next'},
   {sec:T1,...onPlay('setup'),t:'.tgrp',title:'Tournament mode',body:'Playing in a competition? Switch this on before you tee off. It turns off what the rules count as advice: club picks, plays-like, wind and green slopes. Leave it off today.',next:'Next'},
   {sec:T1,...onPlay('setup'),t:'#later',title:'Save for later',body:'Setting up before you get to the course? This puts it on your home screen, ready to tee off in one tap. You don’t need it today.',next:'Next'},
   {sec:T1,...onPlay('setup'),t:'#tee',title:'Tee off',body:'Tap Tee off to start the round.',done:()=>!!cur()},
