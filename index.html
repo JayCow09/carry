@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.43.1">
+<html lang="en" data-version="v1.43.2">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -812,6 +812,7 @@ nav.tabs button[aria-current=true] .ti-f{display:block}
 /* v1.37.6 (Jason: padding and scale): room under Add tees, both buttons the same height on one line */
 .csheet #tadd{margin:6px 0 18px}.csheet .row{align-items:stretch;gap:10px}.csheet .row .btn{min-height:52px;white-space:nowrap;padding-left:10px;padding-right:10px}
 .csheet .teetab{table-layout:fixed}.csheet .teetab th:first-child{width:31%}.csheet .teetab td{padding:4px 3px}
+.csheet .teetab tbody th{white-space:normal;overflow-wrap:anywhere;line-height:1.15}.csheet .teetab tbody th .tdot{vertical-align:-1px}   /* long names like Forw/Comp (W) wrap instead of running under the box */
 .csheet #csdel{margin-top:10px!important}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .loc-act{margin-top:10px;width:100%}
@@ -3802,6 +3803,8 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.43.2',date:'2026-12-17',
+    fixed:['Long tee names on a course’s page, like Forw/Comp (W), wrap onto a second line instead of being cut off.']},
   {v:'v1.43.1',date:'2026-12-17',
     fixed:['Tee lookups now get each course’s tees. Before, every course came back with no numbers, and Find tees online said your tees already had them.','Find tees online picks the course with this name when one club has several (Pebble Beach Golf Links, not Spyglass Hill).','When a lookup fails, Find tees online says why: no tees in the database, no match, used up for today, offline, or the lookup refused.'],
     added:['Settings > About shows the tee lookup Carry uses.']},
