@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.39.0">
+<html lang="en" data-version="v1.39.1">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -195,6 +195,10 @@ body.focus nav.tabs{display:none}
 .two.big input{font-size:28px;font-weight:800;padding:14px;text-align:center;border-radius:14px;font-variant-numeric:tabular-nums}
 .two.big label{font-size:14px}
 .setup .hint{margin:0}
+/* v1.39.1: the setup screen is a flex column, and a box with overflow:hidden (the Tournament panel)
+   was squeezed to nothing on a phone when the screen ran out of room. Nothing in it may shrink. */
+.setup>*{flex-shrink:0}
+.setup .tlbl{margin-top:24px}
 .setup-foot{margin-top:auto;padding-top:24px;display:grid;gap:10px;padding-bottom:var(--safe-b)}
 </style>
 
@@ -1762,9 +1766,9 @@ function renderSetup(){
     <div class="two big"><div class="field"><label for="cr">Rating</label><input id="cr" type="number" step="0.1" inputmode="decimal" placeholder="69.8"></div>
       <div class="field"><label for="sl">Slope</label><input id="sl" type="number" inputmode="numeric" placeholder="121"></div></div>
     <p class="small muted hint" id="crh"></p>
-    <h2 class="lbl">Tournament</h2>
-    <div class="tgrp"><label class="trow"><span><b>Tournament mode</b><small>No club suggestion, plays-like yardage, wind adjustment or green slope arrows, which competition rules count as advice. Distances, hazards and scoring stay on.</small></span><span class="sw"><input type="checkbox" role="switch" id="comp" ${S.settings.comp?'checked':''}><i></i></span></label>
-      <label class="trow" id="comprow"${S.settings.comp?'':' hidden'}><span><b>Keep swing arcs</b><small>Shows your clubs’ distances from your bag, with no club picked out.</small></span><span class="sw"><input type="checkbox" role="switch" id="comparcs" ${S.settings.compArcs!==false?'checked':''}><i></i></span></label></div>
+    <h2 class="lbl tlbl">Tournament</h2>
+    <div class="tgrp"><label class="trow"><span><b>Tournament mode</b><small>Turns off club picks, plays-like, wind and green slopes, which competition rules count as advice. Distances and scoring stay on.</small></span><span class="sw"><input type="checkbox" role="switch" id="comp" ${S.settings.comp?'checked':''}><i></i></span></label>
+      <label class="trow" id="comprow"${S.settings.comp?'':' hidden'}><span><b>Keep swing arcs</b><small>Your clubs’ distances, none picked out.</small></span><span class="sw"><input type="checkbox" role="switch" id="comparcs" ${S.settings.compArcs!==false?'checked':''}><i></i></span></label></div>
     <div class="setup-foot"><button class="btn pri big" id="tee">Tee off</button><button class="btn ghost big" id="later">${later?'Update saved for later':'Save for later'}</button></div>
   </section>`;
   /* the tees row: tees saved for this course (with their numbers), tees just added with Other…, then Other… */
@@ -3244,6 +3248,8 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.39.1',date:'2026-12-17',
+ fixed:['Round setup: the Tournament mode switch shows above Tee off again. On a phone it was squeezed out of sight, leaving only its heading.']},
   {v:'v1.39.0',date:'2026-12-17',
  added:['Plays-like now counts the weather too: the wind along your shot, the temperature and the course’s height above sea level. A headwind adds about 1% a mph and a helping wind takes off about half that, both counted a bit lightly because the wind comes from the nearest forecast. Tap a club to see what went into the number.','The swing arcs sit where each club’s ball would really land, with the real yardage at one end and the club’s plays-like number at the other.','Club averages leave out the weather as well, using the wind and temperature saved with each shot from now on.','Green slope arrows in the putting view point downhill, yellow and orange where it’s steeper. They come from public lidar maps, so they’re approximate: good for which way a green tilts and where its tiers are, not the exact break of a putt. US courses, and you can turn them off in Settings › Course.','A GPS signal icon with bars on the round screen, and on the home screen bars with a word for how good the fix is, from GPS strong to GPS poor.'],
  changed:['Tournament mode also turns off the wind adjustment and the green slope arrows.']},
