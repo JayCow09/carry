@@ -25,28 +25,32 @@ export default{
       if(q.length<3||q.length>60||!/^[\p{L}\p{N} &'’.,()\/-]+$/u.test(q))return out({error:'bad name'},400);
       key='s:'+q.toLowerCase();path='/search?search_query='+encodeURIComponent(q);
     }else{
-      const m=/^\/course\/([0-9a-z]{8})$/i.exec(u.pathname);
+      const m=/^\/course\/([0-9a-z-]{1,40})$/i.exec(u.pathname);
       if(!m)return out({error:'not found'},404);
-      key='c2:'+m[1].toLowerCase();path='/courses/'+m[1].toLowerCase();   // c2: courses now carry front and back nine ratings
+      key='c3:'+m[1];path='/courses/'+encodeURIComponent(m[1]);   // c3: read the tees from inside "course" (earlier answers were cached empty)
     }
     const hit=await env.TEES.get(key,'json');
-    if(hit)return out(hit);
+    if(hit){console.log(key.slice(0,40),'from cache');return out(hit)}
     // a daily budget, so a busy day can't run past the plan's limit
     const today=new Date().toISOString().slice(0,10),nk='n:'+today,used=+(await env.TEES.get(nk)||0),lim=+(env.DAILY_LIMIT||30);
     if(used>=lim)return out({error:'daily limit reached, try tomorrow'},429);
     await env.TEES.put(nk,String(used+1),{expirationTtl:2*DAY});
-    let r;try{r=await fetch(API+path,{headers:{Authorization:'Bearer '+env.GCA_KEY,Accept:'application/json'}})}catch(e){return out({error:'lookup failed'},502)}
+    const ask=auth=>fetch(API+path,{headers:{Authorization:auth+' '+env.GCA_KEY,Accept:'application/json'}});
+    let r;try{r=await ask('Bearer');if(r.status===401||r.status===403)r=await ask('Key')}catch(e){return out({error:'lookup failed'},502)}   // some GolfCourseAPI examples use "Key"
+    console.log(path.split('?')[0],r.status);   // shows in the Worker's logs: which call, and what GolfCourseAPI answered
     if(r.status===404)return out({error:'not found'},404);
     if(!r.ok)return out({error:'lookup failed ('+r.status+')'},502);
     const j=await r.json();
-    const body=key.startsWith('s:')?{courses:(j.courses||[]).slice(0,15).map(slim)}:full(j);
-    // searches are kept for 30 days, courses for 90; ratings change rarely
-    await env.TEES.put(key,JSON.stringify(body),{expirationTtl:(key.startsWith('s:')?30:90)*DAY});
+    const body=key.startsWith('s:')?{courses:(j.courses||[]).slice(0,15).map(slim)}:full(j.course||j);   // GolfCourseAPI wraps one course in "course"
+    // searches are kept for 30 days, courses for 90; ratings change rarely. A course with no tees, or a
+    // search with no matches, is kept only a day, so it's asked again soon
+    const empty=key.startsWith('s:')?!body.courses.length:!(body.tees.male.length+body.tees.female.length);
+    await env.TEES.put(key,JSON.stringify(body),{expirationTtl:(empty?1:key.startsWith('s:')?30:90)*DAY});
     return out(body);
   }
 };
 const loc=l=>l?{city:l.city||'',state:l.state||'',country:l.country||'',lat:typeof l.latitude==='number'?l.latitude:null,lon:typeof l.longitude==='number'?l.longitude:null}:{};
-const slim=c=>({id:c.id,club:c.club_name||'',name:c.course_name||'',...loc(c.location)});
+const slim=c=>({id:String(c.id??''),club:c.club_name||'',name:c.course_name||'',...loc(c.location)});
 const nine=(r,s)=>r!=null||s!=null?{rating:r??null,slope:s??null}:null;
 const tee=t=>({name:String(t.tee_name||'').slice(0,24),rating:t.course_rating??null,slope:t.slope_rating??null,yards:t.total_yards??null,par:t.par_total??null,
   front:nine(t.front_course_rating,t.front_slope_rating),back:nine(t.back_course_rating,t.back_slope_rating),

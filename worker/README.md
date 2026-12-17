@@ -45,3 +45,9 @@ Send it over, and it goes into Carry's `TEE_API` setting.
 - Only two requests: `/search?q=<course name>` and `/course/<id>`.
 - Searches are kept for 30 days and courses for 90, so repeat lookups are free.
 - Past the daily limit it answers "try tomorrow" instead of asking GolfCourseAPI.
+
+## Checking it
+
+- **Updating it:** open the Worker, tap **Edit code**, delete everything, paste the new `worker.js`, then tap **Deploy**. The binding and the secret stay.
+- **Seeing requests:** open the Worker, then **Observability**, then **Live** (or **Logs**), and keep the page open while you use Find tees online in Carry. Each request shows a line such as `/search 200` or `/courses/<id> 200` (what GolfCourseAPI answered), or `from cache`. If nothing shows, Carry didn't reach the Worker. The **Metrics** tab can take a while to fill in.
+- **The address Carry uses** is in Carry under Settings > About > Tee lookup.

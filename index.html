@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.43.0">
+<html lang="en" data-version="v1.43.1">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -1852,10 +1852,14 @@ async function lookupTees(c){
   const m=list.map(x=>({...x,km:x.lat!=null&&x.lon!=null&&c.pos?hav(c.pos,[x.lat,x.lon])/1000:null})).sort((a,b)=>(a.km??1e9)-(b.km??1e9));
   const near=m.filter(x=>x.km!=null&&x.km<=3),k=nameKey(c.name);
   const named=near.filter(x=>{const a=nameKey(x.name),b=nameKey(x.club);return(a&&(k.includes(a)||a.includes(k)))||(b&&(k.includes(b)||b.includes(k)))});
-  return{pick:near.length===1?near[0]:named.length===1?named[0]:null,list:m};
+  // one course whose own name is this course's (Pebble Beach Golf Links, not Spyglass Hill at the same club)
+  const same=near.filter(x=>k&&nameKey(x.name)===k),sameClub=near.filter(x=>k&&!nameKey(x.name)&&nameKey(x.club)===k);
+  return{pick:near.length===1?near[0]:named.length===1?named[0]:same.length===1?same[0]:sameClub.length===1?sameClub[0]:null,list:m};
 }
 /* women's tees with the same name as men's go in as "Red (W)", so both sets of numbers are kept */
 function mergeTees(c,d){
+  const usable=t=>String(t?.name||'').trim()&&(num(t.rating,parseFloat)||num(t.slope,v=>parseInt(v)));
+  if(![...(d.tees?.male||[]),...(d.tees?.female||[])].some(usable)){c.teeApi={id:String(d.id||''),at:Date.now(),v:3,empty:1};delete c.teeMiss;return{added:0,filled:0,empty:true}}
   c.tees=c.tees||{};const have=n=>Object.keys(c.tees).find(x=>x.toLowerCase()===n.toLowerCase());let added=0,filled=0;
   const male=d.tees?.male||[],mn=new Set(male.map(t=>String(t.name).toLowerCase()));
   [...male.map(t=>[t,String(t.name).trim()]),...(d.tees?.female||[]).map(t=>[t,String(t.name).trim()+(mn.has(String(t.name).toLowerCase())?' (W)':'')])].forEach(([t,n])=>{
@@ -1867,22 +1871,32 @@ function mergeTees(c,d){
     const e=c.tees[h];let f=0;
     if(e.rating==null&&rating){e.rating=rating;f=1}if(e.slope==null&&slope){e.slope=slope;f=1}
     for(const x in extra)if(e[x]==null){e[x]=extra[x];f=1}filled+=f});
-  c.teeApi={id:d.id,at:Date.now(),v:2};delete c.teeMiss;   // v2: with each hole and the nines (v1.43.0)
+  c.teeApi={id:String(d.id||''),at:Date.now(),v:3};delete c.teeMiss;   // v3 (v1.43.1): read after the fix that found every course's tees empty
   return{added,filled};
 }
 async function applyTees(c,id){const n=mergeTees(c,await teeApi('/course/'+encodeURIComponent(id)));save();return n}
-const teeErr=e=>e?.status===429?'Tee lookups are used up for today. Try again tomorrow.':'Couldn’t look up tees right now.';
+/* what went wrong, in words; the Worker's own reason goes in brackets so it can be checked against its logs */
+const teeErr=e=>{const m=String(e?.message||'').slice(0,60),s=e?.status;
+  return s===429?'Tee lookups are used up for today. Try again tomorrow.'
+    :s===403?'The tee lookup turned Carry away (not allowed). Check the Worker’s allowed site.'
+    :s===503&&/not set up/.test(m)?'The tee lookup isn’t set up: the Worker is missing its key or storage.'
+    :s===404?'The course database couldn’t find that course.'
+    :!s?'Couldn’t reach the tee lookup. Check your signal and try again.'
+    :`Couldn’t look up tees right now (${m||'error '+s}).`};
 /* round setup: look once, by itself, for a course with no lookup yet (a miss waits 30 days) */
 function autoTees(c,after){
   if(!teeApiOn()||!c||c.demo)return;
   // looked up before v1.43.0: fetch that course again once, for each hole's par, difficulty and yards
-  if(c.teeApi?.id&&!c.teeApi.v){const id=c.teeApi.id;c.teeApi.v=1.5;applyTees(c,id).then(n=>{if(n.added+n.filled)after(n)}).catch(()=>{delete c.teeApi.v});return}
+  // v1.43.1: lookups before then read every course's tees as empty; and a course with no tees is asked again after a day
+  if(c.teeApi?.id&&((c.teeApi.v||0)<3||c.teeApi.empty&&Date.now()-c.teeApi.at>864e5)){const id=c.teeApi.id,was={...c.teeApi};c.teeApi.v=2.5;c.teeApi.at=Date.now();
+    applyTees(c,id).then(n=>{if(n.added+n.filled)after(n)}).catch(()=>{c.teeApi=was});return}
   if(c.teeApi||(c.teeMiss&&Date.now()-c.teeMiss<30*864e5))return;
   lookupTees(c).then(async({pick})=>{if(!pick){c.teeMiss=Date.now();save();return}
     const n=await applyTees(c,pick.id);if(n.added+n.filled)after(n)}).catch(()=>{});
 }
 /* the course sheet's Find tees online: picks by itself when it can, else lists the matches */
 async function findTees(c,b,done){
+  if(!teeApiOn()){toast(navigator.onLine===false?'You’re offline, so Carry didn’t ask the course database. Try again with signal.':'The tee lookup has no Worker address, so Carry didn’t ask.',4500);return}
   const t0=b.textContent;b.disabled=true;b.textContent='Looking…';
   try{const {pick,list}=await lookupTees(c);
     if(pick){const n=await applyTees(c,pick.id);done(n);return}
@@ -3518,7 +3532,7 @@ function courseSheet(id){
     el.querySelector('#taddb').onclick=()=>teePicker(c,[...tb.querySelectorAll('tr')].map(t=>t.dataset.t),(n,col)=>{
       const had=[...tb.querySelectorAll('tr')].find(t=>t.dataset.t===n);if(had)return had.querySelector('input').focus();
       if(col)pend[n]=col;el.querySelector('#tnone').hidden=true;tb.insertAdjacentHTML('beforeend',row(n,null));const tr=tb.lastElementChild;bind(tr);tr.querySelector('input').focus()});
-    const tf=el.querySelector('#tfind');if(tf)tf.onclick=()=>findTees(c,tf,n=>{el.remove();courseSheet(id);toast(n.added+n.filled?teeNote(n):'Your tees already have these numbers.')});
+    const tf=el.querySelector('#tfind');if(tf)tf.onclick=()=>findTees(c,tf,n=>{el.remove();courseSheet(id);toast(n.empty?'The course database has this course, but no tee numbers for it yet.':n.added+n.filled?teeNote(n):'Your tees already have these numbers.',n.empty?4500:undefined)});
     el.querySelector('#csplay').onclick=()=>{el.remove();pcourse=c;pstep='setup';go('play')};
     el.querySelector('#cslater').onclick=()=>{if(isLater(c.id)){el.remove();removeLater(c.id)}else{addLater(c,c.lastHoles&&holeChoices(c).some(o=>o[0]===c.lastHoles)?c.lastHoles:holeChoices(c)[0][0]);el.remove();refreshLaterViews();toast('Saved for later: tee off from the Play screen')}};
     el.querySelector('#csdel').onclick=()=>confirm2(`Delete ${c.name}? Its rounds and scores are kept.`,()=>{el.remove();deleteSaved(c.id,null)});
@@ -3719,7 +3733,7 @@ function renderSettings(){
       <p class="sfoot">Starts Carry over as if it were just installed: rounds, courses, saved maps, your bag and settings all go.</p>`,
     ideas:()=>`<p class="sfoot" style="margin-top:0">Have an idea for Carry? Send it as a feature request. Errors are logged on this phone, and you can send them, with a note, so they can be fixed. Both open a filled-in GitHub issue.</p>
       <div class="sgrp"><button class="srow sact" id="feat"><span class="sl">Request a feature</span></button><button class="srow sact" id="rep"><span class="sl">Report a problem</span></button></div>`,
-    about:()=>`<div class="sgrp"><div class="srow"><span class="sl">Version</span><span class="sv">${esc(ver.replace(/^v/,''))}</span></div></div>
+    about:()=>`<div class="sgrp"><div class="srow"><span class="sl">Version</span><span class="sv">${esc(ver.replace(/^v/,''))}</span></div><div class="srow"><span class="sl">Tee lookup</span><span class="sv" id="teeh">${esc(TEE_API?TEE_API.replace(/^https?:\/\//,'').replace(/\..*$/,''):'Off')}</span></div></div>
       <p class="sfoot">Satellite imagery © Esri, Maxar, Earthstar Geographics. Course maps © OpenStreetMap contributors (ODbL). Map display by Leaflet.</p>`};
   const mup=(S.settings.mapUp||'hole')==='hole'?'Tee at bottom':'North up',thm={auto:'Auto',sun:'Sun',dark:'Dark'}[S.settings.theme||'auto'];
   const kb=new Blob([localStorage.getItem(KEY)||'']).size;
@@ -3788,6 +3802,9 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.43.1',date:'2026-12-17',
+    fixed:['Tee lookups now get each course’s tees. Before, every course came back with no numbers, and Find tees online said your tees already had them.','Find tees online picks the course with this name when one club has several (Pebble Beach Golf Links, not Spyglass Hill).','When a lookup fails, Find tees online says why: no tees in the database, no match, used up for today, offline, or the lookup refused.'],
+    added:['Settings > About shows the tee lookup Carry uses.']},
   {v:'v1.43.0',date:'2026-12-17',
     added:['Each hole’s par and difficulty come from the scorecard when Carry finds the course in the course database. Round setup says where the map had them wrong.','Round setup also names holes whose map line doesn’t match the scorecard yardage, so you know their distances may be off. The top bar shows the scorecard yardage from your tees.','A 9-hole round uses that nine’s own rating and slope for your net score, when the scorecard has them.'],
     changed:['Refresh courses in Settings also checks the course database again, so tees that couldn’t be looked up on an earlier day (the daily limit, or no signal) come in. It tells you if lookups are still used up for today.']},
