@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.44.2">
+<html lang="en" data-version="v1.44.3">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -3201,8 +3201,8 @@ function update(err){
   }else{L_.tline.setLatLngs([]);L_.tlineH.setLatLngs([])}
   // hazards
   if(P&&h?.haz?.length&&g.center){
-    const gd=yd(P,g.center);
-    const list=h.haz.map(z=>{const[f,cy]=frontCarry(P,z.p),m=centroid(z.p);return{k:z.k,f,c:cy,s:side(P,g.center,m),b:bearing(P,m)}}).filter(z=>z.c>15&&z.f<gd+10).sort((a,b)=>a.f-b.f).slice(0,4);
+    const gd=yd(P,g.center),gb=bearing(P,g.center);   // v1.44.3 (Jason): hazards behind you (more than 90° off the line to the green) leave the list unless Settings says show them
+    const list=h.haz.map(z=>{const[f,cy]=frontCarry(P,z.p),m=centroid(z.p);return{k:z.k,f,c:cy,s:side(P,g.center,m),b:bearing(P,m)}}).filter(z=>z.c>15&&z.f<gd+10&&(S.settings.hazBehind===true||Math.abs(((z.b-gb)%360+540)%360-180)<=90)).sort((a,b)=>a.f-b.f).slice(0,4);
     setH($('#haz'),list.map(z=>`<span class="chip">${windArrow(z.b-180,ROT.a||0)}${z.k==='water'?'Water':'Bunker'}${z.s==='C'?'':' '+z.s} <i>${Math.max(0,Math.round(z.f))}</i>/${Math.round(z.c)}</span>`).join(''));
   }else setH($('#haz'),'');
   puttsSlot(rh);
@@ -3541,9 +3541,12 @@ function statTap(k){statInfo(k)}
    and Play / Save for later / Delete. Swipe left to delete; rounds are always kept. */
 function courseBits(c){
   const set=Object.keys(c.custom||{}).length,m=mappedN(c),n=holeCount(c),t=teeNames(c),rs=S.rounds.filter(r=>r.done&&r.courseId===c.id);
-  const bits=[m?`${n?n+' holes · ':''}${m===c.holes.length?'all':m+' of '+c.holes.length} mapped`:'No hole map'];
+  // v1.44.3 (Jason): how much is mapped as a whole percent, None at zero, All when every hole is
+  const hn=c.holes?.length||0,mp=!m?'None':m>=hn?'All':Math.round(m/hn*100)+'%';
+  const bits=[`${n?n+' holes · ':''}${mp} mapped`];
   if(set)bits.push(`${set} green${set>1?'s':''} set by you`);
-  if(t.length)bits.push(t.length>3?`${t.length} tees`:t.join(', ')+' tees');else if(c.rating)bits.push(`rating ${c.rating} / slope ${c.slope}`);
+  // v1.44.3 (Jason): the tee count only; the names are on the course's page
+  if(t.length)bits.push(`${t.length} tee${t.length>1?'s':''}`);else if(c.rating)bits.push(`rating ${c.rating} / slope ${c.slope}`);
   bits.push(rs.length?`${rs.length} round${rs.length>1?'s':''}`:'no rounds yet');
   return bits;
 }
@@ -3791,6 +3794,7 @@ function renderSettings(){
       ${tog('ah',S.settings.autoHole!==false,'Switch holes by location','Mapped courses. The arrows always work.')}
       ${tog('el',S.settings.elev!==false,'Plays-like yardage','Adds or takes off yards for uphill and downhill shots. US courses. Turned off in Tournament mode.')}
       ${tog('elwx',S.settings.wxPl!==false,'Include wind and temperature','Wind along your shot, the temperature and the course’s height above sea level. The wind is from the nearest forecast, so it counts for a bit less.')}
+      ${tog('hzb',S.settings.hazBehind!==true,'Hide hazards behind you','The hazard list leaves out any hazard more than a quarter turn away from the line to the green.')}
       ${tog('gsl',S.settings.slope!==false,'Green slopes','In the putting view, which way your putt breaks, a big arrow for the way the green falls and its steepest spots shaded. From public lidar, so approximate. US courses.')}</div>`,
     map:()=>`<div class="sgrp spad"><div class="field"><label>Map direction</label>
         <div class="fw" id="mup">${[['hole','Tee at bottom'],['north','North up']].map(([k,n])=>`<button data-up="${k}" aria-pressed="${(S.settings.mapUp||'hole')===k}">${n}</button>`).join('')}</div></div></div>
@@ -3841,6 +3845,7 @@ function renderSettings(){
   on('#el','onchange',e=>{S.settings.elev=e.target.checked;save()});
   on('#elwx','onchange',e=>{S.settings.wxPl=e.target.checked;avgCache=null;save()});
   on('#gsl','onchange',e=>{S.settings.slope=e.target.checked;save()});
+  on('#hzb','onchange',e=>{S.settings.hazBehind=!e.target.checked;save()});
   on('#calm','onchange',e=>{S.settings.calm=e.target.checked;save();applyTheme()});
   on('#refc','onclick',refreshSaved);
   on('#addc','onclick',addCourseSheet);
@@ -3888,6 +3893,9 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.44.3',date:'2026-12-17',
+    changed:['Settings › Courses shows how many tees each course has, not their names. Tap a course to see them.','Each course there shows how much of it is mapped as a percent, or None or All.'],
+    added:['Hazards behind you drop off the hazard list. To keep them, turn off Hide hazards behind you in Settings › On the course.']},
   {v:'v1.44.2',date:'2026-12-17',
     added:['Each hazard chip has a small arrow, like the wind’s, pointing to the hazard from where you stand.'],
     fixed:['On a course’s page, long tee names like Gold / Green get more room and keep their handle and colour beside them, so every row lines up.']},
@@ -4153,7 +4161,7 @@ const TUT_STEPS=[
     return `The number under ${cn?`${cn}`:'the club'} is how far the shot really plays once slope, wind and air are counted. This hole is uphill and into the wind, so ${n?`it plays ${n}`:'it plays longer'}. Tap it to see why.`},next:'Next'},
   {sec:T2,...onHole(1),cam:()=>[camArcs(),.2,18],t:tutArcs,title:'Swing arcs',body:'Each arc is how far a club carries. The solid one is the club Carry suggests, and the dashed ones are a club more and a club less.',next:'Next'},
   {sec:T2,...onHole(1),cam:()=>[camArcs(),.2,18],t:tutArcs,title:'Where the ball lands',body:'Each arc sits where the ball really lands once slope and wind are counted. The club’s own distance is at one end, and how far it reaches here is at the other.',next:'Next'},
-  {sec:T2,...onHole(1),cam:()=>[(courseOf(cur())?.holes[0]?.haz||[]).slice(0,2).flatMap(z=>z.p),.15,18],t:()=>tutU([...document.querySelectorAll('#haz .chip')]),title:'Hazards',body:'Each hazard ahead, an arrow pointing to it from where you stand, which side it’s on, and two numbers: the yards to reach it and the yards to carry it. The map has moved in on the water and the fairway bunker they’re about.',next:'Next'},
+  {sec:T2,...onHole(1),cam:()=>[(courseOf(cur())?.holes[0]?.haz||[]).slice(0,2).flatMap(z=>z.p),.15,18],t:()=>tutU([...document.querySelectorAll('#haz .chip')]),title:'Hazards',body:'Each hazard ahead, an arrow pointing to it from where you stand, which side it’s on, and two numbers: the yards to reach it and the yards to carry it. Ones behind you are left out. The map has moved in on the water and the fairway bunker they’re about.',next:'Next'},
   {sec:T2,...onHole(1),enter:()=>{target=tutLL(-6,165);update()},leave:()=>{target=null;if(map&&cur())update()},cam:()=>{const P=playerPos(),t=target,g=greenOf(0).center;return[[midpt(P,t),t,midpt(t,g)],.35,18]},t:tutMeasure,free:true,lock:'#mark,#fin,#undo,.more button',title:'Measure any spot',body:'Press and hold anywhere on the map to see how far it is, and how far is left from there to the green. Here it’s a lay-up short of the water. Drag the yellow ring to try another spot.',next:'Next'},
   {sec:T2,...onHole(1),t:'#menu',title:'Round menu',body:'The whole-course map, the scorecard, your stats, your bag and Finish round are all in here.',next:'Next'},
   {sec:T2,...onHole(1),enter:()=>setMore(false),t:'.ctrl',lock:'#mark,#fin,#undo,.more button',title:'Your score',body:'Your score adds itself up from the shots you mark. The bar keeps just that and Mark shot, so the map gets the room.',next:'Next'},
@@ -4362,7 +4370,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 go('play');
 setTimeout(checkWhatsNew,700);
 setTimeout(runQueue,1500);
-window.__yb={mergeTees,lookupTees,cardFor,cardCheck,cardNote, // hooks for automated tests only; nothing in the app calls these
+window.__yb={mergeTees,lookupTees,courseBits,cardFor,cardCheck,cardNote, // hooks for automated tests only; nothing in the app calls these
   get S(){return S},get map(){return map},slopeArrows,slopeRead,slopeSteep,slopeWords,walkOpen,walkClose,get walk(){return WALK},gpsLevel,playsLike,plWhy,get target(){return target},get tut(){return TUT},tutBack,get tab(){return tab},go,tutStart,tutEnd,tutNext,ROT,turn,courseOf,cur,screenPt,playerPos,greenOf,buildCourse,fmb,frontCarry,handicap,clubAverages,setPreview(p){preview=true;previewPos=p;update()},holeAt,autoHole,PV,AH,setLive(p,a){me=p;acc=a??5;preview=false;previewWhy=null;forceLive=true;onGPS()}};
 }
 </script>
