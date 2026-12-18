@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.44.4">
+<html lang="en" data-version="v1.44.5">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -1819,7 +1819,7 @@ function renderWait(){
 function beginRound(c,nh,explore){
   c.lastHoles=nh;
   const twice=nh==='9x2',range=c.demo?[0,c.holes.length]:nh==='9f'?[0,9]:nh==='9b'?[9,18]:[0,18];
-  const r={id:'r'+Date.now(),...(explore?{explore:true}:{}),courseId:c.id,course:c.name,date:new Date().toLocaleDateString('en-CA'),rating:c.rating,slope:c.slope,...(c.tee?{tee:c.tee}:{}),holes:[],hole:range[0],start:range[0],done:false,...(twice?{twice:true}:{}),...(S.settings.comp&&!explore&&!TUT?{comp:true}:{})};
+  const r={id:'r'+Date.now(),started:Date.now(),...(explore?{explore:true}:{}),courseId:c.id,course:c.name,date:new Date().toLocaleDateString('en-CA'),rating:c.rating,slope:c.slope,...(c.tee?{tee:c.tee}:{}),holes:[],hole:range[0],start:range[0],done:false,...(twice?{twice:true}:{}),...(S.settings.comp&&!explore&&!TUT?{comp:true}:{})};
   const v=courseOf(r)||c;
   // the scorecard's par and difficulty when Carry has it, and its yardage from the tees you picked (v1.43.0)
   const k=c.demo?null:cardFor(c,c.tee),own=k&&k.tee===c.tee;
@@ -3485,6 +3485,11 @@ function renderCard(){
 function finish(r){if(r.explore){S.rounds=S.rounds.filter(x=>x!==r);if(S.cur===r.id)S.cur=null;save();pstep='welcome';toast('Preview ended. Nothing was saved');go('play');return}
   const ch=courseHcp(r,handicap().idx);if(ch!=null)r.ch=ch;const nt=netOf(r);
   r.done=true;S.cur=null;
+  /* round length (v1.44.5, Jason): kept for the stats and post-round revamp, shown nowhere yet.
+     r.started is when Tee off began the round, r.ended the first time Finish round saved it, and
+     r.elapsed the seconds between. Reopening and finishing again keeps the first end, so fixing a
+     score later doesn't stretch the round. Rounds from before v1.44.5 have none of the three. */
+  if(r.started&&!r.ended){r.ended=Date.now();r.elapsed=Math.max(0,Math.round((r.ended-r.started)/1000))}
   // Settings › Courses › Keep courses after a round, off: this course goes, unless it's on Saved for later (#70)
   if(S.settings.keepCourses===false&&r.courseId&&S.courses[r.courseId]&&!isLater(r.courseId)){const c=S.courses[r.courseId];delete S.courses[r.courseId];S.queue=S.queue.filter(x=>x.id!==r.courseId);dropTiles(r.courseId,c)}
   save();try{wake&&wake.release()}catch(e){}toast(nt?`Round saved · net ${nt.net}`:'Round saved');go('stats')}
@@ -3826,7 +3831,7 @@ function renderSettings(){
       <div class="sgrp"><button class="srow sact" id="refc"><span class="sl">Refresh courses</span></button></div>
       <p class="sfoot">Gets the newest OpenStreetMap data for every course here (holes, greens, hazards), and checks the course database again for tees it couldn’t get before. Your set greens, tees, ratings and slopes are kept.</p>`,
     data:()=>`<div class="sgrp" id="stor" aria-live="polite"></div>
-      <p class="sfoot" id="storf">Everything is stored on this phone only.</p>
+      <p class="sfoot" id="storf" hidden></p>
       <div class="sgrp"><button class="srow sact" id="exp"><span class="sl">Copy backup</span></button><button class="srow sact" id="dlb"><span class="sl">Download backup</span></button></div>
       <p class="sfoot">Back up now and then, or to move Carry to a new phone.</p>
       <div class="sgrp"><div class="srow sfield"><textarea id="imp" rows="3" placeholder="Paste a backup here to restore it" aria-label="Backup to restore"></textarea></div><button class="srow sact" id="doimp"><span class="sl">Restore from pasted backup</span></button></div>
@@ -3882,23 +3887,24 @@ function renderSettings(){
    courses and bag live in this browser's local storage, which Safari and Chrome cap at about 5 MB
    per site. That cap is the one that matters, so the bar shows it, split into rounds, courses and
    the rest. Offline maps and app files sit in a separate, much larger cache (navigator.storage). */
-const fmtBytes=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(n<10240?1:0)+' KB':n<1073741824?(n/1048576).toFixed(n<10485760?1:0)+' MB':(n/1073741824).toFixed(n<10737418240?1:0)+' GB';
+/* v1.44.5 (Jason): every size shows one decimal, trailing zero and all, like 2.0 B or 5.0 MB */
+const fmtBytes=n=>n<1024?n.toFixed(1)+' B':n<1048576?(n/1024).toFixed(1)+' KB':n<1073741824?(n/1048576).toFixed(1)+' MB':(n/1073741824).toFixed(1)+' GB';
 async function fillStorage(){
   const el=$('#stor');if(!el)return;
   const sz=v=>new Blob([JSON.stringify(v)??'']).size,LIM=5*1048576;
   const all=new Blob([localStorage.getItem(KEY)||'']).size,rd=sz(S.rounds),cs=sz(S.courses),ot=Math.max(0,all-rd-cs);
   const pc=v=>Math.max(v?0.6:0,v/LIM*100).toFixed(2)+'%';
   const nC=Object.keys(S.courses).length,nR=S.rounds.length;
-  let est=null;try{est=await navigator.storage?.estimate?.()}catch(e){}
   if(!$('#stor'))return;
   const pl=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
-  el.innerHTML=`<div class="stor"><div class="stor-h"><b>${fmtBytes(all)} used</b><span>of about 5 MB</span></div>
+  el.innerHTML=`<div class="stor"><div class="stor-h"><b>${fmtBytes(all)} used</b><span>of 5.0 MB</span></div>
     <div class="stor-bar" role="img" aria-label="${Math.round(all/LIM*100)} percent of the space for your data is used"><i class="sr" style="width:${pc(rd)}"></i><i class="sc" style="width:${pc(cs)}"></i><i class="so" style="width:${pc(ot)}"></i></div></div>
     <div class="srow stor-k"><i class="sr"></i><span class="sl">Rounds<small>${pl(nR,'round')}</small></span><span class="sv">${fmtBytes(rd)}</span></div>
     <div class="srow stor-k"><i class="sc"></i><span class="sl">Courses<small>${pl(nC,'course')}</small></span><span class="sv">${fmtBytes(cs)}</span></div>
     <div class="srow stor-k"><i class="so"></i><span class="sl">Bag and settings</span><span class="sv">${fmtBytes(ot)}</span></div>`;
   const f=$('#storf');
-  if(f)f.textContent='Everything is stored on this phone only. Nothing is kept on GitHub Pages, which only sends the app to your phone.'+(est&&est.usage!=null?` Offline maps and app files use another ${fmtBytes(Math.max(0,est.usage-all))}${est.quota?`, with room for about ${fmtBytes(est.quota)}`:''}.`:'')+(all>LIM*.8?' You’re close to the limit, so download a backup and delete courses you no longer play.':'');
+  // v1.44.5 (Jason): the note under the card is gone; it only appears to warn when space runs low
+  if(f){const low=all>LIM*.8;f.hidden=!low;f.textContent=low?'You’re close to the limit, so download a backup and delete courses you no longer play.':''}
 }
 
 /* ================= What's new =================
@@ -3906,6 +3912,9 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.44.5',date:'2026-12-18',
+    added:['Carry now keeps how long each round takes, ready for the stats update coming next.'],
+    changed:['Your data shows every size to one decimal, like 5.0 MB, and drops the note under the storage bar.']},
   {v:'v1.44.4',date:'2026-12-17',
     added:['The bar at the top of the start screen shows the town you’re in, like Bristol, RI, above your GPS signal.']},
   {v:'v1.44.3',date:'2026-12-17',
@@ -4385,7 +4394,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 go('play');
 setTimeout(checkWhatsNew,700);
 setTimeout(runQueue,1500);
-window.__yb={fillWelcomeLoc,mergeTees,lookupTees,courseBits,cardFor,cardCheck,cardNote, // hooks for automated tests only; nothing in the app calls these
+window.__yb={fmtBytes,fillWelcomeLoc,mergeTees,lookupTees,courseBits,cardFor,cardCheck,cardNote, // hooks for automated tests only; nothing in the app calls these
   get S(){return S},get map(){return map},slopeArrows,slopeRead,slopeSteep,slopeWords,walkOpen,walkClose,get walk(){return WALK},gpsLevel,playsLike,plWhy,get target(){return target},get tut(){return TUT},tutBack,get tab(){return tab},go,tutStart,tutEnd,tutNext,ROT,turn,courseOf,cur,screenPt,playerPos,greenOf,buildCourse,fmb,frontCarry,handicap,clubAverages,setPreview(p){preview=true;previewPos=p;update()},holeAt,autoHole,PV,AH,setLive(p,a){me=p;acc=a??5;preview=false;previewWhy=null;forceLive=true;onGPS()}};
 }
 </script>
