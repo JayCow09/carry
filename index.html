@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.44.5">
+<html lang="en" data-version="v1.44.6">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -767,7 +767,7 @@ nav.tabs button[aria-current=true] .ti-f{display:block}
 .wl-bar:not(:has(>:not(.hide))){display:none}
 .wb{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap;font-variant-numeric:tabular-nums}
 .wb.hide{display:none}
-.wb .wi{width:20px;height:20px;flex:none}
+.wb .wi{width:20px;height:20px;flex:none}.wb .wwi{width:16px;height:16px;flex:none}
 .wb b{font-size:14px;font-weight:750}
 .wb .w1{font-weight:600;white-space:normal;overflow-wrap:anywhere}
 .wb .w2{opacity:.9}
@@ -1275,7 +1275,8 @@ const WX_ICON={
   rain:'<path d="M7.5 15h9.2a3.8 3.8 0 0 0 .4-7.6 5.3 5.3 0 0 0-10.1 1.3 3.2 3.2 0 0 0 .5 6.3Z"/><path d="M9 18l-1 2.5M13 18l-1 2.5M17 18l-1 2.5"/>',
   snow:'<path d="M7.5 15h9.2a3.8 3.8 0 0 0 .4-7.6 5.3 5.3 0 0 0-10.1 1.3 3.2 3.2 0 0 0 .5 6.3Z"/><path d="M8.5 19h.01M12 20.5h.01M15.5 19h.01"/>',
   storm:'<path d="M7.5 15h9.2a3.8 3.8 0 0 0 .4-7.6 5.3 5.3 0 0 0-10.1 1.3 3.2 3.2 0 0 0 .5 6.3Z"/><path d="M12.5 15.5l-2 3.5h3l-2 3"/>',
-  fog:'<path d="M4 9h16M6 13h12M4 17h16"/>'};
+  fog:'<path d="M4 9h16M6 13h12M4 17h16"/>',
+  wind:'<path d="M3 8h9.5a2.5 2.5 0 1 0-2.5-2.5M3 12h15a2.5 2.5 0 1 1-2.5 2.5M3 16h7a2 2 0 1 1-2 2"/>'};
 const wxSvg=(k,cls)=>`<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${WX_ICON[k]||WX_CLOUD}</svg>`;
 /* an arrow that points the way the wind blows (from wd towards wd+180), turned by `turn` degrees */
 const windArrow=(wd,turn=0)=>`<svg class="wa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate(${Math.round(wd+180+turn)}deg)" aria-hidden="true"><path d="M12 20V4.5M6 10.5l6-6 6 6"/></svg>`;
@@ -1299,7 +1300,9 @@ function getWx(pos){
 async function fillWelcomeWx(){
   if(TUT)return;                                              // the practice round asks for no location
   const show=w=>{const el=$('#wx');if(!el||!w||w.t==null)return;const [sky,ic]=wxKind(w.code,w.day);
-    el.innerHTML=`<span class="wr1">${wxSvg(ic,'wi')}<b>${w.t}°</b><span class="w1">${esc(sky)}${w.rain!=null&&w.rain>=10?` · ${w.rain}% rain`:''}</span></span><span class="wr2 w2">${w.ws<3?'Calm':`${windArrow(w.wd)} ${w.ws} mph${w.wg>w.ws+4?` · gusts ${w.wg}`:''}`}</span>`;
+    el.innerHTML=`<span class="wr1">${wxSvg(ic,'wi')}<b>${w.t}°</b><span class="w1">${esc(sky)}${w.rain!=null&&w.rain>=10?` · ${w.rain}% rain`:''}</span></span><span class="wr2 w2">${w.ws<3?'Calm':`${wxSvg('wind','wwi')} ${w.ws} mph ${compass(w.wd)}${w.wg>w.ws+4?` · gusts ${w.wg}`:''}`}</span>`;
+    /* v1.44.6 (Jason): the start screen shows a plain wind icon and where the wind comes from, like
+       "4 mph SE", since nothing here knows which way you face. The round's wind keeps its arrow */
     el.classList.remove('hide')};
   if(S.wx&&Date.now()-S.wx.at<6*3600e3)show(S.wx);           // last reading straight away
   let pos=me;
@@ -3912,6 +3915,8 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.44.6',date:'2026-12-18',
+    changed:['The start screen shows the wind with a wind icon and the direction it comes from, like 4 mph SE.']},
   {v:'v1.44.5',date:'2026-12-18',
     added:['Carry now keeps how long each round takes, ready for the stats update coming next.'],
     changed:['Your data shows every size to one decimal, like 5.0 MB, and drops the note under the storage bar.']},
