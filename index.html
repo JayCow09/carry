@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.44.7">
+<html lang="en" data-version="v1.44.8">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -3409,7 +3409,7 @@ function shotDistances(){
         let nx=h.shots.slice(i+1).find(x=>x.pos)?.pos;
         if(!nx)nx=holeEnd(r,c,h);
         if(!nx)return;
-        let d=yd(s.pos,nx);if(!(d>5&&d<380))return;
+        let d=yd(s.pos,nx);if(!(d>5&&d<380))return;   // a dribble of 5 yd or less (or a mismarked 380+) never counts, before anything else
         /* flat-ground distance (v1.38.0): a shot to a spot 15 ft above you would have gone about 5 yd
            farther on the flat, so the club average isn't skewed by hills and plays-like isn't counted twice */
         if(S.settings.elev!==false&&c){const z0=elevAt(c,s.pos,false),z1=elevAt(c,nx,false);
@@ -3422,7 +3422,7 @@ function shotDistances(){
     }}
   return out;
 }
-const CLUB_ROLL=20;   // how many of your latest shots with a club make its average
+const CLUB_ROLL=30;   // how many of your latest shots with a club make its average (v1.44.8, Jason: 30)
 function clubAverages(){
   if(avgCache)return avgCache;
   const m={};shotDistances().forEach(({club,d})=>{(m[club]=m[club]||[]).push(d)});
@@ -3571,7 +3571,7 @@ const STAT_INFO={
   fir:['Fairways hit','How often your tee shot finishes in the fairway on par 4s and 5s (par 3s don\'t count). Carry sets it from where your next shot was marked: inside a mapped fairway is a hit, otherwise left or right of the hole. You can change it on the hole. The left and right counts show which way you tend to miss.'],
   gir:['Greens in regulation','Reaching the green with two putts left for par: in 1 stroke on a par 3, 2 on a par 4, 3 on a par 5. Carry counts your strokes and penalties before putting. More greens in regulation usually means lower scores.'],
   bypar:['Average score by par','Your average strokes on par 3s, 4s and 5s across finished rounds. Compare each with its par to see where you lose the most shots.'],
-  clubs:['Club distances','How far each club goes on average, from shots you marked: the distance from where you hit to where your next shot, or your first putt, was marked. It uses your latest 20 shots with each club, so changes show up quickly. With 6 or more, the longest and shortest are left out. Chips aren’t counted.'],
+  clubs:['Club distances','How far each club goes on average, from shots you marked: the distance from where you hit to where your next shot, or your first putt, was marked. It uses your latest 30 shots with each club, so changes show up quickly. Shots of 5 yards or less and chips aren’t counted, and with 6 or more shots the longest and shortest are left out.'],
 };
 function statInfo(k){const t=STAT_INFO[k];if(!t)return;sheet(`<h3>${t[0]}</h3><p style="margin:6px 0 14px;line-height:1.5">${t[1]}</p><button class="btn" style="width:100%" onclick="this.closest('.sheet').remove()">Got it</button>`)}
 /* tapping a stat tile: the info for now; later this opens its trend over time */
@@ -3978,6 +3978,8 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.44.8',date:'2026-12-19',
+    changed:['Club distances use your latest 30 shots with each club, leaving out any of 5 yards or less.']},
   {v:'v1.44.7',date:'2026-12-19',
     added:['A Chip button sits next to Mark putt, for a chip from just off the green that Carry thinks is on it. Chips stay out of your club averages.',
       'Club distances use your latest 20 shots with each club, so getting longer or shorter shows up sooner.',
