@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.44.6">
+<html lang="en" data-version="v1.44.7">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -297,7 +297,9 @@ body.focus nav.tabs{display:none}
 .step b{min-width:22px;text-align:center;font-variant-numeric:tabular-nums}
 .step label{font-size:12px;color:var(--mute);font-weight:700;padding-left:8px}
 .acts{display:grid;grid-template-columns:1fr;gap:8px}
-.acts.pm{grid-template-columns:1fr 1fr}
+.acts.pm{grid-template-columns:auto 1fr 1fr}
+#chipb{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;padding:0 14px;background:var(--panel);touch-action:manipulation}
+#chipb.hide{display:none}#chipb small{font-size:11px;font-weight:500;opacity:.75;margin-top:2px}
 #fin{white-space:nowrap;background:var(--acc);color:var(--on-acc)}
 #mark,#fin{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;transition:transform .5s,filter .5s}
 #mark small,#fin small{font-size:11px;font-weight:500;opacity:.75;margin-top:2px}
@@ -358,6 +360,8 @@ body.focus nav.tabs{display:none}
 /* card + stats */
 .vhead{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:14px}
 .vhead h1{font-size:34px}
+.vhead .vt{display:flex;align-items:flex-start;gap:2px;min-width:0}.vhead .vt .back{margin:-2px 0 0 -12px}
+.rv-none{position:absolute;left:0;right:0;top:40%;text-align:center;color:var(--mute);font-weight:600}
 /* v1.41.0 (Jason: make the total "stand out with some contrasting green" like the score badge in the
    round, in the same spot): the scorecard total sits in a green block, its to-par on one line */
 .vhead .cscore{flex:none;align-self:flex-start;background:var(--acc);color:var(--on-acc);border-radius:18px;padding:10px 14px 9px;min-width:78px;font:700 34px/1 var(--sysd);font-variant-numeric:tabular-nums}
@@ -1305,7 +1309,7 @@ async function fillWelcomeWx(){
        "4 mph SE", since nothing here knows which way you face. The round's wind keeps its arrow */
     el.classList.remove('hide')};
   if(S.wx&&Date.now()-S.wx.at<6*3600e3)show(S.wx);           // last reading straight away
-  let pos=me;
+  let pos=me;fillWelcomeWx.live=!!me;
   if(!pos){const st=await locState();if(st==='granted'||st==='unknown')try{pos=await getOnce()}catch(e){}}
   pos=pos||S.wx?.pos||S.lastCenter;
   if(!pos)return;
@@ -1446,7 +1450,8 @@ async function fillWelcomeGps(){
   const el=$('#gpsc');if(!el||TUT)return;
   const st=await locState();if(!$('#gpsc'))return;
   if(st==='denied'){el.innerHTML=`${SAT_SVG}${gpsBars(0)}<span class="gw">Location blocked</span>`;el.onclick=locHelpSheet;el.classList.remove('hide');return}
-  if(st==='prompt'){el.innerHTML=`${SAT_SVG}${gpsBars(0)}<span class="gw">GPS off</span>`;el.onclick=()=>{startGPS();paintWelcomeGps()};el.classList.remove('hide');return}
+  // v1.44.7 (Jason): this said "GPS off", which read as broken; location just isn't asked for yet
+  if(st==='prompt'){el.innerHTML=`${SAT_SVG}${gpsBars(0)}<span class="gw">Tap for GPS</span>`;el.onclick=()=>{startGPS();paintWelcomeGps()};el.classList.remove('hide');return}
   startGPS();paintWelcomeGps();
 }
 /* v1.44.4 (Jason: 'add the current location above the gps thing so for example "Bristol, RI"'): one
@@ -1461,6 +1466,9 @@ async function fillWelcomeLoc(){
 }
 function paintWelcomeGps(){
   const el=$('#gpsc');if(!el||TUT)return;const L=gpsLevel(me?acc:null);fillWelcomeLoc();
+  /* v1.44.7 (Jason): weather drawn from the last saved spot gets fetched again once GPS has a fix,
+     so it isn't an old town's weather after a drive (getWx reuses its reading within 5 km) */
+  if(me&&!fillWelcomeWx.live)fillWelcomeWx();
   el.innerHTML=`${SAT_SVG}${gpsBars(L.b)}<span class="gw">${me?esc(L.w):'Finding GPS'}</span>`;
   el.className='wb gpsc lv'+L.b;el.onclick=()=>toast(me?`${L.w} · distances within about ${Math.round(L.y)} yd. Open sky gives the best signal.`:'Waiting for your phone to find its position');
 }
@@ -2129,7 +2137,7 @@ function renderHole(){
       </div>
       <div class="main">
         <div class="score" id="sc">${holeScore(rh)||'–'}<small>score</small></div>
-        <div class="acts" id="acts"><button class="btn pri" id="mark">Mark shot<small>Hold to add a stroke only</small></button><button class="btn pri fin hide" id="fin">Mark hole<small>Next hole ›</small></button></div>
+        <div class="acts" id="acts"><button class="btn chipb hide" id="chipb">Chip<small>not a putt</small></button><button class="btn pri" id="mark">Mark shot<small>Hold to add a stroke only</small></button><button class="btn pri fin hide" id="fin">Mark hole<small>Next hole ›</small></button></div>
       </div>
     </div></section>`;
   $('#menu').onclick=roundMenu;
@@ -2157,6 +2165,10 @@ function renderHole(){
   ['pointerup','pointerleave','pointercancel'].forEach(e=>mk.addEventListener(e,endHold));
   mk.addEventListener('contextmenu',e=>e.preventDefault());
   mk.onclick=()=>{if(held){held=false;return}const moved=autoHole(playerPos(),'mark'),r2=cur(),h2=moved?r2.holes.find(h=>h.n===r2.hole+1):rh;guard(h2,()=>{if(!puttHere(h2))clubSheet(h2)})};
+  /* Chip (v1.44.7, Jason): close to the green Carry can think you're on it and count every stroke as a
+     putt. Chip marks a normal shot from where you stand instead: pick the club, and the next putt
+     still marks where the chip ended */
+  $('#chipb').onclick=()=>guard(rh,()=>clubSheet(rh,{chip:true}));
   /* Mark hole closes the hole (v1.39.4, Jason: Mark putt counts every putt, the one that drops too;
      Mark hole adds no stroke). It keeps where the hole was cut (rh.pin), the end of the ball's path,
      then shows the hole overview (v1.39.6), and Next hole goes to the next tee */
@@ -2350,7 +2362,7 @@ function refreshCtrl(){
   renderFw(r,rh);
   if($('#topar')){$('#topar').textContent=toParText(r);if(was[3]!==$('#topar').textContent)bump($('#topar'))}
   const mk=$('#mark'),pm=puttMode();if(mk&&mk.dataset.pm!==String(pm)){mk.dataset.pm=pm;mk.innerHTML=pm?'Mark putt<small>+1 putt</small>':'Mark shot<small>Hold to add a stroke only</small>';
-    $('#fin').classList.toggle('hide',!pm);$('#acts').classList.toggle('pm',pm)}
+    $('#fin').classList.toggle('hide',!pm);$('#chipb')?.classList.toggle('hide',!pm);$('#acts').classList.toggle('pm',pm)}
   puttsSlot(rh);
 }
 /* Putts only matter on the green: off it, Pen takes the row (in the panel under the bar since v1.40.0). Kept when putts are already
@@ -3358,7 +3370,7 @@ function puttView(P,g){
   return true;
 }
 const midpt=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
-function clubSheet(rh){
+function clubSheet(rh,o={}){
   const P=playerPos(),g=greenOf(cur().hole);
   const d0=P&&g.center?yd(P,g.center):null,pl=playsLike(P,g.center,d0),dist=pl&&Math.abs(pl.d-d0)>=2?pl.d:d0,rec=compOn()?null:recClub(dist);
   const avgs=clubAverages();
@@ -3367,11 +3379,11 @@ function clubSheet(rh){
   const bag=S.bag.filter(b=>b.on&&b.n!=='Pt'),A=P&&g.center?arcSet(P,g.center,dist):null,
     top=A?bag.filter(b=>A.show.some(x=>x.n===b.n)):[],rest=bag.filter(b=>!top.includes(b)),
     btn=b=>`<button data-c="${esc(b.n)}" class="${b.n===rec?'rec':''}"><i class="ci">${clubIcon(clubKind(b.n))}</i>${esc(b.n)}<small>${Math.round(clubYd(b,avgs))}</small></button>`;
-  sheet(`<h3>Shot ${rh.shots.length+1} · which club?</h3>
+  sheet(`<h3>${o.chip?'Chip':`Shot ${rh.shots.length+1}`} · which club?</h3>
     ${top.length?`<div class="clubs top3">${top.map(btn).join('')}</div>`:''}
     <div class="clubs${top.length?' rest':''}">${rest.map(btn).join('')}<button data-putt="1"><i class="ci">${clubIcon('putter')}</i>Putt<small>+1</small></button></div>
     ${P?'':'<p class="small muted" style="margin-top:10px">No position yet, so the shot is counted without a location.</p>'}`,el=>{el.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{
-      const w=P&&wxNow(P);rh.shots.push({club:b.dataset.c,pos:P?[+P[0].toFixed(6),+P[1].toFixed(6)]:null,t:Date.now(),...(w?{wx:{ws:w.ws,wd:w.wd,t:w.t}}:{})});save();el.remove();refreshCtrl();drawShots();update();
+      const w=P&&wxNow(P);rh.shots.push({club:b.dataset.c,pos:P?[+P[0].toFixed(6),+P[1].toFixed(6)]:null,t:Date.now(),...(o.chip?{chip:true}:{}),...(w?{wx:{ws:w.ws,wd:w.wd,t:w.t}}:{})});save();el.remove();refreshCtrl();drawShots();update();
     });
     el.querySelector('[data-putt]').onclick=()=>{ // a putt from off the green (fringe), or when the green isn't found
       if(!rh.putts&&!rh.on&&P)rh.on=[+P[0].toFixed(6),+P[1].toFixed(6)];
@@ -3393,7 +3405,7 @@ function shotDistances(){
   for(const r of S.rounds){const c=courseOf(r);
     for(const h of r.holes){
       h.shots.forEach((s,i)=>{
-        if(!s.club||!s.pos)return;
+        if(!s.club||!s.pos||s.chip)return;     // a chip (v1.44.7) would drag its wedge's full-swing average down
         let nx=h.shots.slice(i+1).find(x=>x.pos)?.pos;
         if(!nx)nx=holeEnd(r,c,h);
         if(!nx)return;
@@ -3410,14 +3422,18 @@ function shotDistances(){
     }}
   return out;
 }
+const CLUB_ROLL=20;   // how many of your latest shots with a club make its average
 function clubAverages(){
   if(avgCache)return avgCache;
   const m={};shotDistances().forEach(({club,d})=>{(m[club]=m[club]||[]).push(d)});
   const mean=a=>a.reduce((s,v)=>s+v,0)/a.length;
-  const o={};for(const k in m){const seq=m[k];const a=[...seq].sort((x,y)=>x-y);const trim=a.length>=6?a.slice(1,-1):a;
+  const o={};for(const k in m){const seq=m[k];const all=[...seq].sort((x,y)=>x-y);
+    /* rolling (v1.44.7, Jason: "so if you improve or get worse it shows up sooner"): only your latest
+       CLUB_ROLL shots with a club count, oldest first in seq since rounds are kept in the order played */
+    const a=seq.slice(-CLUB_ROLL).sort((x,y)=>x-y),trim=a.length>=6?a.slice(1,-1):a;
     /* with only a few shots the middle one stands for the club, so one mishit can't drag it */
     const mid=a.length%2?a[(a.length-1)/2]:(a[a.length/2-1]+a[a.length/2])/2;
-    o[k]={avg:a.length>=6?mean(trim):mid,max:a[a.length-1],n:a.length};
+    o[k]={avg:a.length>=6?mean(trim):mid,max:all[all.length-1],n:seq.length};
     /* trend: your latest shots (a third, 3 to 10 of them) against the ones before, in % */
     if(seq.length>=6){const r=Math.min(10,Math.max(3,Math.floor(seq.length/3)));const old=mean(seq.slice(0,-r));if(old>0)o[k].trend=(mean(seq.slice(-r))-old)/old*100}}
   return avgCache=o;
@@ -3469,19 +3485,22 @@ function renderCard(){
   const tp=v=>v>0?'+'+v:v===0?'E':''+v;
   const tot=r.holes.reduce((s,h)=>s+holeScore(h),0),par=r.holes.filter(played).reduce((s,h)=>s+h.par,0),toPar=tot-par;
   $('#main').innerHTML=`<section class="view">
-    <div class="vhead"><div><h1>${esc(r.course)}</h1><span class="muted small">${esc(r.date)}${r.done?' · finished':' · in progress'}</span></div>
+    <div class="vhead"><div class="vt">${tab==='stats'?'<button class="back" id="cback" aria-label="Back to Stats">‹</button>':''}<div><h1>${esc(r.course)}</h1><span class="muted small">${esc(r.date)}${r.done?' · finished':' · in progress'}</span></div></div>
     <div class="score cscore${tot?'':' none'}">${tot||'–'}<small>${tot?(toPar>0?'+':'')+(toPar||'E')+' to par':''}</small></div></div>
     ${tot?nt?`<div class="netl"><span>Net <b>${nt.net}</b> · ${tp(nt.toPar)} net to par</span><span class="muted small">Course handicap ${nt.ch}${nt.rough?' · no rating/slope, so rough':''} · dots mark your strokes</span></div>`
-      :`<p class="small muted netl0">Net score shows once you have a handicap (3 finished 18-hole rounds).</p>`:''}
+      :`<p class="small muted netl0">Your net score shows here once you’ve finished three full 18-hole rounds.</p>`:''}
     <table class="sc"><thead><tr><th>Hole</th><th>Par</th><th>Score</th><th>Putts</th><th>FW</th><th>GIR</th></tr></thead><tbody>
     ${f.length?rows(f,'Out'):''}${b.length?rows(b,'In'):''}</tbody></table>
-    ${r.done?`<div class="row" style="margin-top:16px"><button class="btn ghost" id="reopen">Reopen round</button><button class="btn ghost" id="del">Delete</button></div>`:
+    ${r.done?`<div class="row" style="margin-top:16px"><button class="btn pri" id="review" style="flex:1">Review round</button><button class="btn ghost" id="del">Delete</button></div>`:
     `<div class="row" style="margin-top:16px"><button class="btn pri" id="fin" style="flex:1">${r.explore?'End preview':'Finish round'}</button><button class="btn ghost" id="del">Discard</button></div>`}
-    <p class="note">Tap a hole to jump to it. GIR is worked out from strokes before putting.</p>
+    <p class="note">${r.done?'Tap a hole to see how you played it.':'Tap a hole to jump to it.'} GIR is worked out from strokes before putting.</p>
   </section>`;
-  document.querySelectorAll('tr[data-h]').forEach(t=>t.onclick=()=>{if(r.done)return;if(r.id===S.cur)holdAuto();r.hole=+t.dataset.h;PV.on=false;PV.off=false;PV.left=false;save();go('play')});
+  document.querySelectorAll('tr[data-h]').forEach(t=>t.onclick=()=>{if(r.done)return reviewRound(r,r.holes.findIndex(h=>h.n===+t.dataset.h+1));if(r.id===S.cur)holdAuto();r.hole=+t.dataset.h;PV.on=false;PV.off=false;PV.left=false;save();go('play')});
   $('#fin')&&($('#fin').onclick=()=>askFinish(r));
-  $('#reopen')&&($('#reopen').onclick=()=>{r.done=false;S.cur=r.id;save();syncChrome();renderCard()});
+  /* v1.44.7 (Jason): a finished round is reviewed hole by hole, like the overview after Mark hole,
+     instead of reopened; the scorecard from Stats gets a back button */
+  $('#review')&&($('#review').onclick=()=>reviewRound(r,Math.max(0,r.holes.findIndex(played))));
+  $('#cback')&&($('#cback').onclick=()=>{viewRound=null;renderStats()});
   // after discarding or deleting, go somewhere useful: the opening page for a discarded round in progress, Stats for a finished one
   $('#del').onclick=()=>confirm2(r.done?'Delete this round for good?':'Discard this round? Its scores will be lost.',()=>{const live=!r.done;S.rounds=S.rounds.filter(x=>x!==r);if(S.cur===r.id)S.cur=null;save();toast(live?'Round discarded':'Round deleted');if(live){pstep='welcome';go('play')}else go('stats')});
 }
@@ -3552,7 +3571,7 @@ const STAT_INFO={
   fir:['Fairways hit','How often your tee shot finishes in the fairway on par 4s and 5s (par 3s don\'t count). Carry sets it from where your next shot was marked: inside a mapped fairway is a hit, otherwise left or right of the hole. You can change it on the hole. The left and right counts show which way you tend to miss.'],
   gir:['Greens in regulation','Reaching the green with two putts left for par: in 1 stroke on a par 3, 2 on a par 4, 3 on a par 5. Carry counts your strokes and penalties before putting. More greens in regulation usually means lower scores.'],
   bypar:['Average score by par','Your average strokes on par 3s, 4s and 5s across finished rounds. Compare each with its par to see where you lose the most shots.'],
-  clubs:['Club distances','How far each club goes on average, from shots you marked: the distance from where you hit to where your next shot, or your first putt, was marked. With 6 or more shots, the longest and shortest are left out.'],
+  clubs:['Club distances','How far each club goes on average, from shots you marked: the distance from where you hit to where your next shot, or your first putt, was marked. It uses your latest 20 shots with each club, so changes show up quickly. With 6 or more, the longest and shortest are left out. Chips aren’t counted.'],
 };
 function statInfo(k){const t=STAT_INFO[k];if(!t)return;sheet(`<h3>${t[0]}</h3><p style="margin:6px 0 14px;line-height:1.5">${t[1]}</p><button class="btn" style="width:100%" onclick="this.closest('.sheet').remove()">Got it</button>`)}
 /* tapping a stat tile: the info for now; later this opens its trend over time */
@@ -3649,7 +3668,51 @@ function courseSheet(id){
 }
 let viewRound=null;
 function renderCardFor(r){const saveCur=S.cur;S.cur=r.id;renderCard();S.cur=saveCur;
-  document.querySelectorAll('tr[data-h]').forEach(t=>t.onclick=null);}
+  if(!r.done)document.querySelectorAll('tr[data-h]').forEach(t=>t.onclick=null);}
+/* Round review (v1.44.7, Jason: "instead of being able to reopen the round how about we just let you
+   preview your game similar to the hole overview"): each hole on the satellite map with your shots,
+   putts and score, in the same card as the overview after Mark hole, with the holes either side.
+   Read only. North up, and it works for a round whose course was deleted (the card alone) */
+const scoreWord=d=>d===0?'par':d<0?(d===-1?'birdie':d===-2?'eagle':`${d}`):(d===1?'bogey':d===2?'double bogey':`+${d}`);
+function reviewRound(r,i){
+  const hs=r.holes;if(!hs.length)return;i=Math.max(0,Math.min(hs.length-1,i|0));const rh=hs[i],c=courseOf(r),fromStats=tab==='stats';
+  destroyMap();setRotation(0);document.body.classList.add('focus');
+  const ci=rh.n-1,h=c?.holes?.[ci]||{},cu=c?.custom?.[ci],g=cu?{center:cu,poly:null}:{center:h.green||h.line?h.center:null,poly:h.green||null};
+  const pl=played(rh),sc=holeScore(rh),W=pl?scoreWord(sc-rh.par):'not played',pin=rh.pin||g.center;
+  const st=[`${rh.shots.length} ${rh.shots.length===1?'shot':'shots'}`,`${rh.putts} ${rh.putts===1?'putt':'putts'}`];if(rh.pen)st.push(`${rh.pen} pen`);
+  const shots=rh.shots.filter(x=>x.pos).map(x=>x.pos),pts=[...(h.line||[]),...(g.poly||(g.center?[g.center]:[])),...shots,...(pin?[pin]:[]),...(rh.on?[rh.on]:[])].filter(Boolean);
+  const prev=hs[i-1],next=hs[i+1];
+  $('#main').innerHTML=`<section class="view play rvv hov">
+    <div class="mapwrap"><div id="map"></div>${pts.length?'':'<p class="rv-none">No map saved for this hole</p>'}</div>
+    <header class="hbar cmh"><button id="rvback" aria-label="Back to the scorecard">‹</button><div class="t"><h2>${esc(r.course)}</h2><span>${esc(r.date)}</span></div><span></span></header>
+    <div class="hovc" id="hovc"><div class="hv-t"><div><h3>Hole ${rh.n}</h3><div class="hv-s">Par ${rh.par} · ${st.join(' · ')}</div></div><div class="hv-sc"><b>${pl?sc:'–'}</b><em>${esc(W)}</em></div></div>
+      <div class="hv-b">${prev?`<button class="btn" id="rvprev">‹ Hole ${prev.n}</button>`:''}<button class="btn pri" id="rvnext">${next?`Hole ${next.n} ›`:'Scorecard'}</button></div></div>
+  </section>`;
+  const back=()=>{HOV=null;destroyMap();document.body.classList.remove('focus');if(fromStats)renderCardFor(r);else renderCard()};
+  $('#rvback').onclick=back;
+  $('#rvprev')&&($('#rvprev').onclick=()=>reviewRound(r,i-1));
+  $('#rvnext').onclick=()=>next?reviewRound(r,i+1):back();
+  if(!pts.length)return;
+  HOV={id:r.id,n:rh.n,review:true};
+  map=L.map('map',{zoomControl:false,attributionControl:false,maxZoom:20,zoomSnap:.25});
+  L.tileLayer(TILE,{maxZoom:20,maxNativeZoom:19}).addTo(map);
+  // the view first: lines can't be drawn on a map that has none yet
+  const wr=$('.rvv .mapwrap').getBoundingClientRect(),hb=$('.rvv .hbar').getBoundingClientRect(),cd=$('#hovc').getBoundingClientRect();
+  const top=Math.max(14,hb.bottom-wr.top+40),bot=Math.max(14,wr.bottom-(cd.top||wr.bottom)+44);
+  const b=L.latLngBounds(pts);
+  if(b.getNorthEast().equals(b.getSouthWest()))map.setView(b.getCenter(),18,{animate:false});
+  else map.fitBounds(b,{paddingTopLeft:[18,top],paddingBottomRight:[18,bot],maxZoom:19,animate:false});
+  L_.shots=L.layerGroup().addTo(map);
+  if(h.line)L.polyline(h.line,{color:'#fff',weight:2,opacity:.55,dashArray:'4 6',interactive:false}).addTo(map);
+  if(g.poly)L.polygon(g.poly,{color:'#fff',weight:2,fillOpacity:.08,interactive:false}).addTo(map);
+  const line=[...shots];const end=shots.length&&holeEnd(r,c,rh);if(end)line.push(end);
+  if(line.length>1)L.polyline(line,{color:'#8fd3ff',weight:2.5,opacity:.95,interactive:false}).addTo(L_.shots);
+  if(rh.on&&pin&&hav(rh.on,pin)>.5)L.polyline([rh.on,pin],{color:'#fff',weight:2.5,opacity:.95,dashArray:'2 6',lineCap:'round',interactive:false}).addTo(L_.shots);
+  if(pin)L.circleMarker(pin,{radius:6,color:'#fff',weight:2.5,fillColor:'#161314',fillOpacity:1,interactive:false}).addTo(L_.shots);
+  rh.shots.forEach((x,k)=>{if(!x.pos)return;L.circleMarker(x.pos,{radius:5,color:'#161314',weight:2,fillColor:'#fff',fillOpacity:1,interactive:false}).addTo(L_.shots);
+    L.marker(x.pos,{interactive:false,icon:L.divIcon({className:'tgt shl',html:`<div>${k+1}${x.club?' · '+esc(x.club):''}${x.chip?' chip':''}</div>`,iconSize:[0,0]})}).addTo(L_.shots)});
+  map.on('moveend',spreadShots);
+}
 
 /* ================= BAG / SETTINGS ================= */
 /* club type from its short name: driver / wood / hybrid / iron / wedge / putter */
@@ -3915,6 +3978,12 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.44.7',date:'2026-12-19',
+    added:['A Chip button sits next to Mark putt, for a chip from just off the green that Carry thinks is on it. Chips stay out of your club averages.',
+      'Club distances use your latest 20 shots with each club, so getting longer or shorter shows up sooner.',
+      'Review round replaces Reopen round on a finished round: see each hole on the map with your shots and score. Tap a hole on the scorecard to jump straight to it.'],
+    fixed:['The start screen says Tap for GPS instead of GPS off, and the weather updates for where you are once GPS is on.',
+      'A round opened from Stats has a back button, and its net score note is clearer.']},
   {v:'v1.44.6',date:'2026-12-18',
     changed:['The start screen shows the wind with a wind icon and the direction it comes from, like 4 mph SE.']},
   {v:'v1.44.5',date:'2026-12-18',
@@ -4207,7 +4276,7 @@ const TUT_STEPS=[
   {sec:T3,...onHole(1),t:'#yd',title:'Green slopes',body:'On the green, the top-left box reads your putt: uphill or downhill, and which way it breaks. It comes from survey heights, so trust your eyes too.',next:'Next'},
   {sec:T3,...onHole(1),t:()=>tutU(tutLayers(L_.slope)),title:'The slope map',body:'The big arrow shows which way the whole green falls. Orange marks its steepest spots, deeper where it\'s steeper.',next:'Next'},
   {sec:T3,...onHole(1),enter:()=>{target=tutLL(...TUT_SPOT.cut1);update()},leave:()=>{target=null;if(map&&cur())update()},cam:()=>[[playerPos(),target],.6,20],t:tutMeasure,free:true,lock:'#mark,#fin,#undo,.more button',title:'Your real putt',body:'Today the hole is cut at the back left. If you ever want a putt’s length, press and hold where the flag is and Carry shows it in feet, like this. Drag the yellow ring to try it.',next:'Next'},
-  {sec:T3,...onHole(1),t:'#mark',title:'Mark each putt',body:'On the green, Mark shot becomes Mark putt. Tap it at your ball before each putt, and every putt counts.',done:()=>tutHole(1)?.putts>=1},
+  {sec:T3,...onHole(1),t:'#mark',title:'Mark each putt',body:'On the green, Mark shot becomes Mark putt. Tap it at your ball before each putt, and every putt counts. Chipping from the edge? Tap Chip instead.',done:()=>tutHole(1)?.putts>=1},
   {sec:T3,...onHole(1),enter:()=>tutWalk(1,TUT_SPOT.tap1,2500),t:'#yd',clear:true,at:'bottom',wait:true,next:'Next',title:'Walk up to it',body:()=>TUT.walking?'Your first putt stopped just short. Walk up to your ball.':'A tap-in left, and you’re standing right by the hole.'},
   {sec:T3,...onHole(1),t:'#mark',title:'The tap-in',body:'A tap-in is a putt too, so tap Mark putt before you hit it.',done:()=>tutHole(1)?.putts>=2},
   {sec:T3,...onHole(1),enter:()=>setMore(true),leave:()=>setMore(false),t:()=>$('#pt')?.parentElement,title:'Fixing the count',body:'Forgot to mark a putt, or marked one too many? Under the bar, the − and + change your putts at any time.',next:'Next'},
@@ -4399,7 +4468,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 go('play');
 setTimeout(checkWhatsNew,700);
 setTimeout(runQueue,1500);
-window.__yb={fmtBytes,fillWelcomeLoc,mergeTees,lookupTees,courseBits,cardFor,cardCheck,cardNote, // hooks for automated tests only; nothing in the app calls these
+window.__yb={fmtBytes,shotDistances,clubAverages,fillWelcomeLoc,mergeTees,lookupTees,courseBits,cardFor,cardCheck,cardNote, // hooks for automated tests only; nothing in the app calls these
   get S(){return S},get map(){return map},slopeArrows,slopeRead,slopeSteep,slopeWords,walkOpen,walkClose,get walk(){return WALK},gpsLevel,playsLike,plWhy,get target(){return target},get tut(){return TUT},tutBack,get tab(){return tab},go,tutStart,tutEnd,tutNext,ROT,turn,courseOf,cur,screenPt,playerPos,greenOf,buildCourse,fmb,frontCarry,handicap,clubAverages,setPreview(p){preview=true;previewPos=p;update()},holeAt,autoHole,PV,AH,setLive(p,a){me=p;acc=a??5;preview=false;previewWhy=null;forceLive=true;onGPS()}};
 }
 </script>
