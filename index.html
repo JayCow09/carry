@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.44.8">
+<html lang="en" data-version="v1.44.9">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -3400,12 +3400,16 @@ function holeEnd(r,c,h){
   if(!holed)return null;
   return h.on||h.pin||c?.custom?.[h.n-1]||c?.holes?.[h.n-1]?.center||null;
 }
+const CHIP_YD=40;     // a wedge this close to the green is a chip, kept out of club averages (v1.44.9)
 function shotDistances(){
   const out=[];
   for(const r of S.rounds){const c=courseOf(r);
     for(const h of r.holes){
       h.shots.forEach((s,i)=>{
         if(!s.club||!s.pos||s.chip)return;     // a chip (v1.44.7) would drag its wedge's full-swing average down
+        /* and so does a wedge from near the green, marked with Mark shot (v1.44.9, Jason): within CHIP_YD of
+           where the hole was cut, else the middle of the green, it counts as a chip. Works on old shots too */
+        if(clubKind(s.club)==='wedge'){const gc=h.pin||c?.custom?.[h.n-1]||(c?.holes?.[h.n-1]?.green?c.holes[h.n-1].center:null);if(gc&&yd(s.pos,gc)<=CHIP_YD)return}
         let nx=h.shots.slice(i+1).find(x=>x.pos)?.pos;
         if(!nx)nx=holeEnd(r,c,h);
         if(!nx)return;
@@ -3571,7 +3575,7 @@ const STAT_INFO={
   fir:['Fairways hit','How often your tee shot finishes in the fairway on par 4s and 5s (par 3s don\'t count). Carry sets it from where your next shot was marked: inside a mapped fairway is a hit, otherwise left or right of the hole. You can change it on the hole. The left and right counts show which way you tend to miss.'],
   gir:['Greens in regulation','Reaching the green with two putts left for par: in 1 stroke on a par 3, 2 on a par 4, 3 on a par 5. Carry counts your strokes and penalties before putting. More greens in regulation usually means lower scores.'],
   bypar:['Average score by par','Your average strokes on par 3s, 4s and 5s across finished rounds. Compare each with its par to see where you lose the most shots.'],
-  clubs:['Club distances','How far each club goes on average, from shots you marked: the distance from where you hit to where your next shot, or your first putt, was marked. It uses your latest 30 shots with each club, so changes show up quickly. Shots of 5 yards or less and chips aren’t counted, and with 6 or more shots the longest and shortest are left out.'],
+  clubs:['Club distances','How far each club goes on average, from shots you marked: the distance from where you hit to where your next shot, or your first putt, was marked. It uses your latest 30 shots with each club, so changes show up quickly. Shots of 5 yards or less and chips aren’t counted (a wedge within 40 yards of the green counts as a chip), and with 6 or more shots the longest and shortest are left out.'],
 };
 function statInfo(k){const t=STAT_INFO[k];if(!t)return;sheet(`<h3>${t[0]}</h3><p style="margin:6px 0 14px;line-height:1.5">${t[1]}</p><button class="btn" style="width:100%" onclick="this.closest('.sheet').remove()">Got it</button>`)}
 /* tapping a stat tile: the info for now; later this opens its trend over time */
@@ -3978,6 +3982,8 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.44.9',date:'2026-12-19',
+    changed:['A wedge shot within 40 yards of the green counts as a chip, so it stays out of your club averages. Full wedge swings from farther out still count.']},
   {v:'v1.44.8',date:'2026-12-19',
     changed:['Club distances use your latest 30 shots with each club, leaving out any of 5 yards or less.']},
   {v:'v1.44.7',date:'2026-12-19',
