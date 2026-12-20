@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.45.0">
+<html lang="en" data-version="v1.45.1">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -3563,9 +3563,11 @@ function renderStats(){
   const miss=fwH.length?{L:fwH.filter(h=>h.fw==='L').length,R:fwH.filter(h=>h.fw==='R').length}:null;
   $('#main').innerHTML=`<section class="view">
     <div class="vhead"><h1>Your game</h1><span class="muted small">${done.length} round${done.length===1?'':'s'}</span></div>
-    <div class="fw statn" id="statn" role="group" aria-label="Rounds the stats use">${STAT_N.map(n=>`<button data-sn="${n}" aria-pressed="${n===N}">${n?'Last '+n:'All'}</button>`).join('')}</div>
-    <div class="kpis">
+    <div class="kpis khcp">
       <div class="kpi big" data-stat="hcp"><button class="sinfo" data-info="hcp" aria-label="What is this?">i</button><span>Handicap estimate</span><b>${hc.idx==null?'–':hc.idx}</b><span>${hc.idx==null?`Needs 3 finished 18-hole rounds (${hc.n} so far)`:`From ${hc.n} round${hc.n>1?'s':''}${hc.rough?' · rough: some rounds have no rating/slope':''}`}</span></div>
+    </div>
+    <div class="fw statn" style="margin-top:14px" id="statn" role="group" aria-label="Rounds the stats use">${STAT_N.map(n=>`<button data-sn="${n}" aria-pressed="${n===N}">${n?'Last '+n:'All'}</button>`).join('')}</div>
+    <div class="kpis">
       <div class="kpi" data-stat="avg"><button class="sinfo" data-info="avg" aria-label="What is this?">i</button><span>Scoring avg (18)</span><b>${scoreAvg==null?'–':scoreAvg.toFixed(1)}</b>${statTrendTag('avg')}</div>
       <div class="kpi" data-stat="putts"><button class="sinfo" data-info="putts" aria-label="What is this?">i</button><span>Putts / round</span><b>${putts==null?'–':putts.toFixed(1)}</b>${statTrendTag('putts')}</div>
       <div class="kpi" data-stat="fir"><button class="sinfo" data-info="fir" aria-label="What is this?">i</button><span>Fairways hit</span><b>${fir==null?'–':Math.round(fir)+'%'}</b>${miss?`<span>${miss.L} left · ${miss.R} right</span>`:''}${statTrendTag('fir')}</div>
@@ -4069,6 +4071,8 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.45.1',date:'2026-12-20',
+    changed:['On Stats, your handicap sits on top, above the Last 5, 10, 20 or All switch, since it doesn’t use it.']},
   {v:'v1.45.0',date:'2026-12-20',
     added:['Scoring average, putts, fairways and greens on Stats now use your last 10 rounds, so they follow how you play now. Pick Last 5, 10, 20 or All above the tiles.',
       'Tap a stat for a graph of every round, the stat over time and a trend line, with whether you’re improving.']},
