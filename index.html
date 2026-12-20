@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.45.5">
+<html lang="en" data-version="v1.45.6">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -189,8 +189,8 @@ body.focus nav.tabs{display:none}
 .ld-acts{display:grid;gap:10px;width:100%;max-width:360px;margin-top:6px}
 /* round setup */
 .setup .cinfo{margin:-6px 0 22px;color:var(--mute)}
-.smapw{margin:-2px 0 16px;border-radius:22px;overflow:hidden;box-shadow:var(--gshadow);background:light-dark(#dfe5dc,#1b1d1c)}
-#smap{height:clamp(170px,26vh,250px);pointer-events:none}
+.smapw{position:relative;height:clamp(170px,26vh,250px);margin:-2px 0 16px;border-radius:22px;overflow:hidden;box-shadow:var(--gshadow);background:light-dark(#dfe5dc,#1b1d1c)}
+#smap{position:absolute;inset:0;pointer-events:none;transform-origin:50% 50%}
 .setup .tfst{margin:-12px 0 20px}
 .setup .cardn{margin:-14px 0 20px;line-height:1.45}.csheet .cardn{margin:10px 0 4px;line-height:1.45}
 .lbl{font-family:"Public Sans",system-ui,sans-serif;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:0 0 10px}
@@ -422,6 +422,15 @@ table.sc{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;f
 .hero .bagsum{margin:2px 0 0}.hero .bagsum span{background:color-mix(in srgb,var(--on-acc) 14%,transparent);color:var(--on-acc);opacity:1}.hero .bagsum b{color:var(--on-acc)}
 .sover{position:relative;z-index:1;background:var(--bg);margin:0 -16px;padding:22px 16px 4px;border-radius:0;box-shadow:0 -10px 24px rgba(0,0,0,.12);min-height:60vh}
 body:has(.view.hashero:not(.past)){--sbar:var(--acc)}
+/* v1.45.6 (Jason: "make it feel similar to the play page but more toned down, maybe it is the fairway
+   texture"): mown stripes in the drawn map's fairway greens under a soft shade, like the start screen's hole
+   but quieter. Settings › Display › Page headers › Plain green goes back to the flat band */
+:root:not([data-hero=plain]) .hero{background:linear-gradient(180deg,rgba(8,36,18,.42) 0%,rgba(8,36,18,.26) 45%,rgba(8,36,18,.34) 100%),repeating-linear-gradient(125deg,#6ea845 0 26px,#78b24e 26px 52px);color:#fff}
+:root:not([data-hero=plain]) .hero h1{text-shadow:0 1px 3px rgba(0,0,0,.35)}
+:root:not([data-hero=plain]) .hero .kpi.big b{text-shadow:0 1px 4px rgba(0,0,0,.3)}
+:root:not([data-hero=plain]) .view.hashero,:root:not([data-hero=plain]) .view.sets.hashero{background:linear-gradient(#4a7a32 0 40%,var(--bg) 40%)}
+:root:not([data-hero=plain]) .view.sets.hashero{background:linear-gradient(#4a7a32 0 40%,var(--spage) 40%)}
+:root:not([data-hero=plain]) body:has(.view.hashero:not(.past)){--sbar:rgba(14,40,20,.55)}
 .view.sets.hashero{background:linear-gradient(var(--acc) 0 40%,var(--spage) 40%)}.view.sets .sover{background:var(--spage)}
 .kpi .ktr{display:block;margin-top:4px;font-size:12px}.kpi .ktr.up{color:var(--acc2)}.kpi .ktr.down{color:#c2410c}
 .sgnow{display:flex;align-items:baseline;gap:10px;margin:-2px 0 10px}.sgnow b{font:700 34px/1 var(--sysd);font-variant-numeric:tabular-nums}.sgnow span{font-size:13px;font-weight:600;color:var(--mute)}
@@ -908,6 +917,7 @@ function applyTheme(){
   const t=S&&S.settings&&S.settings.theme,d=document.documentElement;
   if(t==='sun'||t==='dark')d.dataset.theme=t;else delete d.dataset.theme;
   d.classList.toggle('calm',!!(S&&S.settings&&S.settings.calm));   // Settings > Reduce motion
+  d.dataset.hero=S?.settings?.hero==='plain'?'plain':'fairway';     // Settings > Display > Page headers (v1.45.6)
   const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='sun'?'#ffffff':t==='dark'?'#121011':'#4f8236';
 }
 load();
@@ -2146,12 +2156,23 @@ function destroyMap(){stopGlide(false);if(map){map.remove();map=null;L_={}}if(SM
    it, else satellite, with the fog outside the course); no hole numbers on something this small, instead
    the holes you pick are filled in. Still, so the page scrolls */
 let SMAP=null;
+/* v1.45.6 (Jason: "rotate it in whatever direction makes it fill the most space in the map box ... minimize
+   as much blank side space on the sides"): the map turns to the angle where the course fills the box best
+   (the same search the whole-course view uses), and zooms so the turned course just fits */
 function setupMap(c,nh){
   if(SMAP){SMAP.m.remove();SMAP=null}
-  const el=$('#smap');if(!el||!window.L)return;
-  const m=L.map(el,{zoomControl:false,attributionControl:false,dragging:false,touchZoom:false,doubleClickZoom:false,scrollWheelZoom:false,boxZoom:false,keyboard:false,tap:false,maxZoom:18,zoomSnap:.25});
+  const el=$('#smap'),w=el?.parentElement;if(!el||!w||!window.L)return;
   const pts=[];c.holes.forEach(h=>{if(h?.line)pts.push(...h.line)});
-  if(pts.length>1)m.fitBounds(L.latLngBounds(pts),{padding:[16,16],animate:false});else m.setView(c.pos||[41.67,-71.27],15,{animate:false});
+  const W=w.clientWidth||340,H=w.clientHeight||200,pad=14,a=pts.length>1?bestTurn(pts,W-2*pad,H-2*pad):0,D=Math.ceil(Math.hypot(W,H))+2;
+  el.style.cssText=`width:${D}px;height:${D}px;left:${(W-D)/2}px;top:${(H-D)/2}px;transform:rotate(${a}deg)`;
+  const m=L.map(el,{zoomControl:false,attributionControl:false,dragging:false,touchZoom:false,doubleClickZoom:false,scrollWheelZoom:false,boxZoom:false,keyboard:false,tap:false,maxZoom:18,zoomSnap:0});
+  if(pts.length>1){const z0=16,r=a*Math.PI/180,P=pts.map(q=>L.CRS.EPSG3857.latLngToPoint(L.latLng(q),z0)),
+      R=P.map(p=>[p.x*Math.cos(r)-p.y*Math.sin(r),p.x*Math.sin(r)+p.y*Math.cos(r)]),
+      x0=Math.min(...R.map(q=>q[0])),x1=Math.max(...R.map(q=>q[0])),y0=Math.min(...R.map(q=>q[1])),y1=Math.max(...R.map(q=>q[1])),
+      cx=(x0+x1)/2,cy=(y0+y1)/2,ux=cx*Math.cos(-r)-cy*Math.sin(-r),uy=cx*Math.sin(-r)+cy*Math.cos(-r),
+      z=Math.min(18,z0+Math.log2(Math.min((W-2*pad)/(x1-x0||1),(H-2*pad)/(y1-y0||1))));
+    m.setView(L.CRS.EPSG3857.pointToLatLng(L.point(ux,uy),z0),z,{animate:false})}
+  else m.setView(c.pos||[41.67,-71.27],15,{animate:false});
   const drawn=mapStyle(c)==='drawn';el.classList.toggle('drawn',drawn);
   // the course art and fog draw onto the global map; lend it this one for a moment (no await in between)
   const keep=map;map=m;
@@ -2161,12 +2182,34 @@ function setupMap(c,nh){
   if(!pts.length&&c.pos)L.circleMarker(c.pos,{radius:7,color:'#fff',weight:2.5,fillColor:'#d62f2f',fillOpacity:1,interactive:false}).addTo(m);
   setupMapHoles(nh);
 }
+/* the picked holes' corridors merged into one shape (the outline of a distance field, as the whole-course fog
+   does), which the dimming leaves clear (v1.45.6) */
+function selRings(c,idx,W=26){
+  const hs=idx.map(i=>[c.holes[i],greenOf(i,c)]).filter(([h])=>h?.line?.length>1);if(!hs.length)return[];
+  const o=hs[0][0].line[0],kx=Math.cos(o[0]*RAD)*111320,ky=110540;
+  const xy=p=>[(p[1]-o[1])*kx,(o[0]-p[0])*ky],ll=q=>[o[0]-q[1]/ky,o[1]+q[0]/kx];
+  const segs=[],discs=[];
+  hs.forEach(([h,g])=>{const pts=[...h.line];if(g?.center&&hav(pts[pts.length-1],g.center)>10)pts.push(g.center);
+    const P=pts.map(xy);for(let i=0;i<P.length-1;i++)segs.push([...P[i],...P[i+1]]);
+    const gc=g?.center||pts[pts.length-1],gr=g?.poly?Math.max(...g.poly.map(q=>hav(q,gc))):16;discs.push([...xy(gc),Math.max(W,gr+12)])});
+  const all=[...segs.flatMap(s=>[[s[0],s[1]],[s[2],s[3]]]),...discs],M=W+40,step=7;
+  const box=[Math.min(...all.map(q=>q[0]))-M,Math.min(...all.map(q=>q[1]))-M,Math.max(...all.map(q=>q[0]))+M,Math.max(...all.map(q=>q[1]))+M];
+  const nx=Math.ceil((box[2]-box[0])/step)+1,ny=Math.ceil((box[3]-box[1])/step)+1,F=new Float32Array(nx*ny);
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const x=box[0]+i*step,y=box[1]+j*step;let m=1e9;
+    for(const[ax,ay,bx,by]of segs){const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));m=Math.min(m,Math.hypot(x-ax-t*dx,y-ay-t*dy)-W)}
+    for(const[cx,cy,r]of discs)m=Math.min(m,Math.hypot(x-cx,y-cy)-r);F[j*nx+i]=m}
+  return fieldRings(F,box,step,0).map(r=>smooth(r,true,2).map(ll));
+}
 function setupMapHoles(nh){
   if(!SMAP)return;const{c,g}=SMAP;g.clearLayers();
-  const on=i=>nh==='9f'?i<9:nh==='9b'?i>=9:true;
-  c.holes.forEach((h,i)=>{if(!h?.line||h.line.length<2||!on(i))return;
-    let ring=null;try{ring=holeCorridor(h,greenOf(i,c),-22)}catch(e){}
-    if(ring)L.polygon(ring,{color:'#ffd166',weight:1.5,opacity:.9,fillColor:'#ffd166',fillOpacity:.28,interactive:false,lineJoin:'round'}).addTo(g)});
+  const idx=c.holes.map((h,i)=>i).filter(i=>nh==='9f'?i<9:nh==='9b'?i>=9:true);
+  /* v1.45.6 (Jason: "dimming the unselected holes into the background so the selected holes stand out more"):
+     a white wash in light mode, a dark one in dark mode, over everything outside the holes you picked */
+  if(idx.length===c.holes.length)return;
+  let rings=[];try{rings=selRings(c,idx)}catch(e){}
+  if(!rings.length)return;
+  const o=rings[0][0],d=.2,outer=[[o[0]-d,o[1]-d*1.4],[o[0]-d,o[1]+d*1.4],[o[0]+d,o[1]+d*1.4],[o[0]+d,o[1]-d*1.4]],dk=darkUI();
+  L.polygon([outer,...rings],{stroke:false,fillRule:'evenodd',fillColor:dk?'#0d0f0e':'#ffffff',fillOpacity:dk?.62:.58,interactive:false,className:'sdim'}).addTo(g);
 }
 let lastView=null;
 function renderHole(){
@@ -4061,6 +4104,9 @@ function renderSettings(){
     display:()=>`<div class="sgrp spad"><div class="field"><label>Screen colours</label>
         <div class="fw" id="thm">${[['auto','Auto'],['sun','Sun'],['dark','Dark']].map(([k,n])=>`<button data-th="${k}" aria-pressed="${(S.settings.theme||'auto')===k}">${n}</button>`).join('')}</div></div></div>
       <p class="sfoot">Sun is extra bold and high contrast for bright daylight. Auto follows your phone.</p>
+      <div class="sgrp spad"><div class="field"><label>Page headers</label>
+        <div class="fw" id="hrs">${[['fairway','Fairway'],['plain','Plain green']].map(([k,n])=>`<button data-hero="${k}" aria-pressed="${(S.settings.hero==='plain'?'plain':'fairway')===k}">${n}</button>`).join('')}</div></div></div>
+      <p class="sfoot">The band at the top of Stats, Bag and Settings: mown fairway stripes, or flat green.</p>
       <div class="sgrp">${tog('calm',S.settings.calm,'Reduce motion')}</div>
       <p class="sfoot">Turns off animations. They’re also off when your phone’s Reduce Motion is on.</p>`,
     courses:()=>`${coursesLibrary()}
@@ -4112,6 +4158,7 @@ function renderSettings(){
   document.querySelectorAll('[data-meas]').forEach(b=>b.onclick=()=>{S.settings.measure=b.dataset.meas;save();renderSettings()});
   document.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{S.settings.mapUp=b.dataset.up;save();renderSettings()});
   document.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>{S.settings.theme=b.dataset.th;save();applyTheme();renderSettings()});
+  document.querySelectorAll('#hrs [data-hero]').forEach(b=>b.onclick=()=>{S.settings.hero=b.dataset.hero;save();applyTheme();renderSettings()});
   on('#rep','onclick',()=>window.carryReport?window.carryReport.open():toast('Reporter not loaded. Reopen the app while online.'));
   on('#feat','onclick',()=>window.carryReport?window.carryReport.feature():toast('Reporter not loaded. Reopen the app while online.'));
   on('#exp','onclick',async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S));toast('Backup copied')}catch(e){$('#imp').value=JSON.stringify(S);toast('Copy the text in the box')}});
@@ -4150,6 +4197,9 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.45.6',date:'2026-12-20',
+    changed:['Try it: the band at the top of Stats, Bag and Settings shows mown fairway stripes. Settings › Display › Page headers switches back to plain green.',
+      'The round setup map turns the course to fill its box, and fades the holes you didn’t pick into the background.']},
   {v:'v1.45.5',date:'2026-12-20',
     changed:['Stats, Bag and Settings open on a green band across the top, and the page below slides up over it as you scroll.']},
   {v:'v1.45.4',date:'2026-12-20',
