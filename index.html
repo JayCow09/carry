@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.45.1">
+<html lang="en" data-version="v1.45.2">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -407,6 +407,10 @@ table.sc{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;f
 .kpi.big span{color:var(--on-acc);opacity:.85}
 .kpi.big b{font-size:52px}
 .statn{margin:0 0 12px}.statn button{flex:1}
+.srec{margin-top:0}.srec h2{margin-bottom:2px}.srec-s{margin:0 0 12px}
+/* v1.45.2 (Jason): the stats below the handicap are a sheet that slides up over it as you scroll */
+.khcp{position:relative;z-index:0;transform-origin:50% 0;will-change:transform,opacity}
+.sover{position:relative;z-index:1;background:var(--bg);margin:20px -16px 0;padding:22px 16px 4px;border-radius:26px 26px 0 0;box-shadow:0 -1px 0 var(--line),0 -12px 28px rgba(0,0,0,.10)}
 .kpi .ktr{display:block;margin-top:4px;font-size:12px}.kpi .ktr.up{color:var(--acc2)}.kpi .ktr.down{color:#c2410c}
 .sgnow{display:flex;align-items:baseline;gap:10px;margin:-2px 0 10px}.sgnow b{font:700 34px/1 var(--sysd);font-variant-numeric:tabular-nums}.sgnow span{font-size:13px;font-weight:600;color:var(--mute)}
 .sgc{width:100%;height:auto;display:block;margin:4px 0 6px;overflow:visible}
@@ -3566,20 +3570,26 @@ function renderStats(){
     <div class="kpis khcp">
       <div class="kpi big" data-stat="hcp"><button class="sinfo" data-info="hcp" aria-label="What is this?">i</button><span>Handicap estimate</span><b>${hc.idx==null?'–':hc.idx}</b><span>${hc.idx==null?`Needs 3 finished 18-hole rounds (${hc.n} so far)`:`From ${hc.n} round${hc.n>1?'s':''}${hc.rough?' · rough: some rounds have no rating/slope':''}`}</span></div>
     </div>
-    <div class="fw statn" style="margin-top:14px" id="statn" role="group" aria-label="Rounds the stats use">${STAT_N.map(n=>`<button data-sn="${n}" aria-pressed="${n===N}">${n?'Last '+n:'All'}</button>`).join('')}</div>
+    <div class="sover">
+    <div class="sec srec"><h2>Your recent rounds</h2><p class="small muted srec-s">Scores, putts, fairways and greens from the rounds you pick. Tap one for its graph.</p>
+    <div class="fw statn" id="statn" role="group" aria-label="Rounds the stats use">${STAT_N.map(n=>`<button data-sn="${n}" aria-pressed="${n===N}">${n?'Last '+n:'All'}</button>`).join('')}</div>
     <div class="kpis">
       <div class="kpi" data-stat="avg"><button class="sinfo" data-info="avg" aria-label="What is this?">i</button><span>Scoring avg (18)</span><b>${scoreAvg==null?'–':scoreAvg.toFixed(1)}</b>${statTrendTag('avg')}</div>
       <div class="kpi" data-stat="putts"><button class="sinfo" data-info="putts" aria-label="What is this?">i</button><span>Putts / round</span><b>${putts==null?'–':putts.toFixed(1)}</b>${statTrendTag('putts')}</div>
       <div class="kpi" data-stat="fir"><button class="sinfo" data-info="fir" aria-label="What is this?">i</button><span>Fairways hit</span><b>${fir==null?'–':Math.round(fir)+'%'}</b>${miss?`<span>${miss.L} left · ${miss.R} right</span>`:''}${statTrendTag('fir')}</div>
       <div class="kpi" data-stat="gir"><button class="sinfo" data-info="gir" aria-label="What is this?">i</button><span>Greens in reg.</span><b>${gir==null?'–':Math.round(gir)+'%'}</b>${statTrendTag('gir')}</div>
-    </div>
+    </div></div>
     <div class="sec" data-stat="bypar"><h2>Average score by par<button class="sinfo" data-info="bypar" aria-label="What is this?">i</button></h2><div class="bars">${byPar.map(b=>`<div class="bar"><span>Par ${b.p}</span><div class="tr"><i style="width:${b.v?Math.min(100,b.v/(b.p+4)*100):0}%"></i></div><b>${b.v?b.v.toFixed(2):'–'}</b></div>`).join('')}</div></div>
     <div class="sec" data-stat="clubs"><h2>Club distances<button class="sinfo" data-info="clubs" aria-label="What is this?">i</button></h2>${clubs.length?`<div class="bars">${clubs.map(c=>`<div class="bar"><span>${esc(c.name)}</span><div class="tr"><i style="width:${c.avg/mx*100}%"></i></div><b>${Math.round(c.avg)} yd</b></div>`).join('')}</div><p class="note">Your latest 30 shots with each club, longest and shortest left out once there are 6. The club picker uses these once a club has 3 shots.</p>`:'<p class="muted">Mark shots with a club on the course and your real distances show up here.</p>'}</div>
     <div class="sec"><h2>Rounds</h2><div class="list">${[...done].reverse().map(r=>{const t=r.holes.reduce((s,h)=>s+holeScore(h),0),p=r.holes.filter(played).reduce((s,h)=>s+h.par,0);return`<button class="item" data-r="${esc(r.id)}"><span><b>${esc(r.course)}</b><span class="muted small">${esc(r.date)} · ${r.holes.length} holes${r.tee?' · '+esc(r.tee)+' tees':''}${r.diff!=null&&r.holes.length===18?' · diff '+r.diff:''}</span></span><b>${t} <span class="muted small">${t-p>0?'+':''}${t-p||'E'}</span></b></button>`}).join('')||'<p class="muted">Finished rounds will list here.</p>'}</div></div>
+    </div>
   </section>`;
   document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const r=S.rounds.find(x=>x.id===b.dataset.r);viewRound=r;renderCardFor(r)});
   document.querySelectorAll('[data-info]').forEach(b=>b.onclick=e=>{e.stopPropagation();statInfo(b.dataset.info)});
   document.querySelectorAll('.kpi[data-stat]').forEach(t=>t.onclick=()=>statTap(t.dataset.stat));
+  /* parallax (v1.45.2, Jason: "when you scroll up make the handicap get covered up"): the handicap
+     moves at about half speed and fades, so the stats sheet below catches up and covers it */
+  {const v=$('.view'),hk=$('.khcp');if(v&&hk&&!RM()){const f=()=>{const y=Math.max(0,v.scrollTop);hk.style.transform=y?`translateY(${(y*.5).toFixed(1)}px) scale(${Math.max(.94,1-y/3000).toFixed(3)})`:'';hk.style.opacity=y?Math.max(0,1-y/260).toFixed(2):''};v.addEventListener('scroll',f,{passive:true});f()}}
   document.querySelectorAll('[data-sn]').forEach(b=>b.onclick=()=>{S.settings.statN=+b.dataset.sn;save();const y=$('.view')?.scrollTop||0;renderStats();const v=$('.view');if(v)v.scrollTop=y});
 }
 /* What each stat means and how Carry works it out (the ⓘ buttons on Stats) */
@@ -4071,6 +4081,8 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.45.2',date:'2026-12-20',
+    changed:['On Stats, your recent rounds sit in their own section under the handicap, and it slides up over the handicap as you scroll.']},
   {v:'v1.45.1',date:'2026-12-20',
     changed:['On Stats, your handicap sits on top, above the Last 5, 10, 20 or All switch, since it doesn’t use it.']},
   {v:'v1.45.0',date:'2026-12-20',
