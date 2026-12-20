@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.46.2">
+<html lang="en" data-version="v1.46.3">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -303,6 +303,12 @@ body.focus nav.tabs{display:none}
 /* v1.46.2 (Jason: "on the course i could of cared less about tracking exact gps locations of my putts"):
    on the green the bar is a putt counter, − count +, with Chip and Mark hole under it. No spot per putt */
 .acts.pm #mark{display:none}
+.gwait{display:grid;gap:8px;text-align:center;padding-top:4px}
+.gwait .gw-k{font-weight:700;font-size:17px}
+.gwait b{font-family:Newsreader;font-size:40px;font-weight:600;color:var(--warn);line-height:1.1}
+.gwait p{margin:0 0 4px;line-height:1.45}
+.gw-bar{height:6px;border-radius:3px;background:var(--panel);overflow:hidden;margin-bottom:6px}
+.gw-bar i{display:block;height:100%;width:0;background:var(--acc2);border-radius:3px;transition:width .2s linear}
 .ctrl .main.pm{grid-template-columns:auto 1fr;row-gap:8px}
 .ctrl .main.pm .acts{grid-column:1/-1}
 .pstep{display:grid;grid-template-columns:64px 1fr 64px;align-items:center;min-height:60px;padding:4px;border-radius:18px;background:var(--panel)}
@@ -467,6 +473,8 @@ body:has(.view.hashero:not(.past)){--sbar:var(--acc)}
 .spk line{stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
 .spk line.tl{stroke:var(--ink);stroke-width:1.5;stroke-dasharray:4 3;opacity:.55}
 .spk.one path{opacity:.35}
+/* v1.46.3 (Jason: "a fade off on the edges of the graphs ... very subtle"): the small graphs fade in and out at their ends */
+.spk{-webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,.15),#000 7%,#000 93%,rgba(0,0,0,.15));mask-image:linear-gradient(90deg,rgba(0,0,0,.15),#000 7%,#000 93%,rgba(0,0,0,.15))}
 .kpi .spk{display:block;width:100%;height:26px;margin-top:8px;overflow:visible}
 .lrow .lv{display:grid;justify-items:end;line-height:1.15}
 .lrow .lv small{font-size:11px;font-weight:700;color:var(--mute)}.lrow .lv small.up{color:var(--acc2)}.lrow .lv small.down{color:#c2410c}
@@ -1420,7 +1428,7 @@ function satChip(a){const L=gpsLevel(a),y=L.y==null?'':`, about ±${Math.round(L
 const gpsBars=b=>`<svg class="sat-b" viewBox="0 0 20 16" aria-hidden="true">${[0,1,2,3].map(i=>`<rect x="${i*5+1}" y="${12-i*3.6}" width="3.2" height="${3.2+i*3.6}" rx="1" ${i<b?'':'class="off"'}/>`).join('')}</svg>`;
 function startGPS(){
   if(watchId!=null||!navigator.geolocation)return;
-  watchId=navigator.geolocation.watchPosition(p=>{me=[p.coords.latitude,p.coords.longitude];acc=p.coords.accuracy;onGPS()},e=>{acc=null;if(e&&e.code===1&&!me){preview=true;previewWhy='denied'}onGPS(e)},{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
+  watchId=navigator.geolocation.watchPosition(p=>{me=[p.coords.latitude,p.coords.longitude];acc=p.coords.accuracy;gpsSeen(p);onGPS()},e=>{acc=null;if(e&&e.code===1&&!me){preview=true;previewWhy='denied'}onGPS(e)},{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
 }
 /* one location fix. If the precise fix fails for any reason but "not allowed", ask once more for a
    rough one: iPads and Macs on Wi-Fi often can't give a precise fix in 15 seconds (v1.35.0, #71) */
@@ -2303,11 +2311,11 @@ function renderHole(){
   mk.addEventListener('pointerdown',()=>{if(tutLocked(mk))return;held=false;mk.classList.add('holding');hold=setTimeout(()=>{held=true;endHold();navigator.vibrate&&navigator.vibrate(30);guard(rh,()=>{if(puttHere(rh))return;rh.shots.push({club:null,pos:null});save();refreshCtrl();toast('Stroke added')})},500)});
   ['pointerup','pointerleave','pointercancel'].forEach(e=>mk.addEventListener(e,endHold));
   mk.addEventListener('contextmenu',e=>e.preventDefault());
-  mk.onclick=()=>{if(held){held=false;return}const moved=autoHole(playerPos(),'mark'),r2=cur(),h2=moved?r2.holes.find(h=>h.n===r2.hole+1):rh;guard(h2,()=>{if(!puttHere(h2))clubSheet(h2)})};
+  mk.onclick=()=>{if(held){held=false;return}const moved=autoHole(playerPos(),'mark'),r2=cur(),h2=moved?r2.holes.find(h=>h.n===r2.hole+1):rh;guard(h2,()=>{if(!puttHere(h2))gpsWait(low=>clubSheet(h2,{low}))})};
   /* Chip (v1.44.7, Jason): close to the green Carry can think you're on it and count every stroke as a
      putt. Chip marks a normal shot from where you stand instead: pick the club, and the next putt
      still marks where the chip ended */
-  $('#chipb').onclick=()=>guard(rh,()=>clubSheet(rh,{chip:true}));
+  $('#chipb').onclick=()=>guard(rh,()=>gpsWait(low=>clubSheet(rh,{chip:true,low})));
   $('#pplus').onclick=()=>{if(tutLocked($('#pplus')))return;const moved=autoHole(playerPos(),'mark'),r2=cur(),h2=moved?r2.holes.find(h=>h.n===r2.hole+1):rh;
     guard(h2,()=>{if(!h2.putts&&!h2.on){const P=playerPos();if(P)h2.on=[+P[0].toFixed(6),+P[1].toFixed(6)]}h2.putts++;save();refreshCtrl();drawShots()})};
   $('#pminus').onclick=()=>{if(tutLocked($('#pminus'))||!rh.putts)return;if(!--rh.putts)delete rh.on;save();refreshCtrl();drawShots()};
@@ -3514,6 +3522,39 @@ function puttView(P,g){
   return true;
 }
 const midpt=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
+/* v1.46.3 (Jason: "a forced waiting screen when adding a tracked shot when ... gps accuracy is like really
+   really bad", then "Build the short wait"): when the fix is worse than GPS_OK_YD (the weak and poor
+   signal, the same point where the GPS chip turns orange), Mark shot waits up to GPS_WAIT ms for it to
+   settle. A good fix carries straight on; Mark it now skips the wait. If it never gets better, the shot
+   is still saved, marked lowAcc, and left out of club distances. Not in preview or the practice round. */
+const GPS_OK_YD=20,GPS_WAIT=5000;
+/* and (Jason: "turning the phone off then on can cause that issue and made my first hole wonky"): right
+   after the phone wakes, the first fixes can be old ones from before it slept. Until two new fixes taken
+   after the wake have come in, the spot counts as stale and Mark shot waits the same way */
+let gpsWake=0,gpsSince=0;
+function gpsSeen(p){const t=+p?.timestamp||Date.now();if(t>=gpsWake)gpsSince++}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){gpsWake=Date.now();gpsSince=0}});
+const gpsStale=()=>gpsWake>0&&gpsSince<2;
+const gpsBad=()=>!preview&&!TUT&&me!=null&&(acc!=null&&acc*YD>GPS_OK_YD||gpsStale());
+function gpsWait(fn){
+  if(!gpsBad())return fn(false);
+  const t0=Date.now();let iv=null,done=false;
+  const end=(el,low)=>{if(done)return;done=true;clearInterval(iv);el.remove();fn(low)};
+  const why=()=>gpsStale()&&!(acc*YD>GPS_OK_YD)?'Your phone just woke up, so the GPS is still catching up. Carry gives it a few seconds.':'Your spot could be off by that much, so Carry gives the GPS a few seconds to settle.';
+  sheet(`<div class="gwait"><div class="gw-k">Waiting for a better GPS fix</div><b id="gwy">${acc!=null?'±'+Math.round(acc*YD)+' yd':'…'}</b>
+    <p class="small muted" id="gws">${why()}</p>
+    <div class="gw-bar"><i id="gwb"></i></div>
+    <button class="btn" id="gwnow" style="width:100%">Mark it now</button></div>`,el=>{
+    el.querySelector('#gwnow').onclick=()=>end(el,gpsBad());
+    el.querySelector('.sx').onclick=()=>{done=true;clearInterval(iv);el.remove()};   // closing it marks nothing
+    el.addEventListener('click',e=>{if(e.target===el){done=true;clearInterval(iv)}});
+    const tick=()=>{if(done)return;if(!el.isConnected||el.classList.contains('m-gone')){done=true;clearInterval(iv);return}
+      if(!gpsBad())return end(el,false);
+      const f=Math.min(1,(Date.now()-t0)/GPS_WAIT),b=el.querySelector('#gwb'),y=el.querySelector('#gwy');
+      if(b)b.style.width=(f*100).toFixed(0)+'%';if(y&&acc!=null)y.textContent=`±${Math.round(acc*YD)} yd`;
+      if(f>=1)end(el,true)};
+    iv=setInterval(tick,200);tick()});
+}
 function clubSheet(rh,o={}){
   const P=playerPos(),g=greenOf(cur().hole);
   const d0=P&&g.center?yd(P,g.center):null,pl=playsLike(P,g.center,d0),dist=pl&&Math.abs(pl.d-d0)>=2?pl.d:d0,rec=compOn()?null:recClub(dist);
@@ -3527,7 +3568,7 @@ function clubSheet(rh,o={}){
     ${top.length?`<div class="clubs top3">${top.map(btn).join('')}</div>`:''}
     <div class="clubs${top.length?' rest':''}">${rest.map(btn).join('')}<button data-putt="1"><i class="ci">${clubIcon('putter')}</i>Putt<small>+1</small></button></div>
     ${P?'':'<p class="small muted" style="margin-top:10px">No position yet, so the shot is counted without a location.</p>'}`,el=>{el.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{
-      const w=P&&wxNow(P);rh.shots.push({club:b.dataset.c,pos:P?[+P[0].toFixed(6),+P[1].toFixed(6)]:null,t:Date.now(),...(o.chip?{chip:true}:{}),...(w?{wx:{ws:w.ws,wd:w.wd,t:w.t}}:{})});save();el.remove();refreshCtrl();drawShots();update();
+      const w=P&&wxNow(P);rh.shots.push({club:b.dataset.c,pos:P?[+P[0].toFixed(6),+P[1].toFixed(6)]:null,t:Date.now(),...(o.chip?{chip:true}:{}),...(P&&!preview&&acc!=null?{acc:Math.round(acc)}:{}),...(o.low&&P?{lowAcc:true}:{}),...(w?{wx:{ws:w.ws,wd:w.wd,t:w.t}}:{})});save();el.remove();refreshCtrl();drawShots();update();
     });
     el.querySelector('[data-putt]').onclick=()=>{ // a putt from off the green (fringe), or when the green isn't found
       if(!rh.putts&&!rh.on&&P)rh.on=[+P[0].toFixed(6),+P[1].toFixed(6)];
@@ -3554,7 +3595,9 @@ function shotDistances(){
         /* and so does a wedge from near the green, marked with Mark shot (v1.44.9, Jason): within CHIP_YD of
            where the hole was cut, else the middle of the green, it counts as a chip. Works on old shots too */
         if(clubKind(s.club)==='wedge'){const gc=h.pin||c?.custom?.[h.n-1]||(c?.holes?.[h.n-1]?.green?c.holes[h.n-1].center:null);if(gc&&yd(s.pos,gc)<=CHIP_YD)return}
-        let nx=h.shots.slice(i+1).find(x=>x.pos)?.pos;
+        if(s.lowAcc)return;   // v1.46.3: saved on a poor GPS fix, so its distance can't be trusted
+        const nxs=h.shots.slice(i+1).find(x=>x.pos);if(nxs?.lowAcc)return;
+        let nx=nxs?.pos;
         if(!nx)nx=holeEnd(r,c,h);
         if(!nx)return;
         let d=yd(s.pos,nx);if(!(d>5&&d<380))return;   // a dribble of 5 yd or less (or a mismarked 380+) never counts, before anything else
@@ -3736,7 +3779,7 @@ const STAT_INFO={
   fir:['Fairways hit','How often your tee shot finishes in the fairway on par 4s and 5s (par 3s don\'t count), over the holes of your last rounds. Carry sets it from where your next shot was marked: inside a mapped fairway is a hit, otherwise left or right of the hole. You can change it on the hole. The left and right counts show which way you tend to miss.'],
   gir:['Greens in regulation','Reaching the green with two putts left for par: in 1 stroke on a par 3, 2 on a par 4, 3 on a par 5. Carry counts your strokes and penalties before putting, over the holes of your last rounds. More greens in regulation usually means lower scores.'],
   bypar:['Average score by par','Your average strokes on par 3s, 4s and 5s over your last finished rounds (pick how many under Your recent rounds). Compare each with its par to see where you lose the most shots. The line shows how each one moved; tap a par for its graph.'],
-  clubs:['Club distances','How far each club goes on average, from shots you marked: the distance from where you hit to where your next shot, or your first putt, was marked. It uses your latest 30 shots with each club, so changes show up quickly. Shots of 5 yards or less and chips aren’t counted (a wedge within 40 yards of the green counts as a chip), and with 6 or more shots the longest and shortest are left out.'],
+  clubs:['Club distances','How far each club goes on average, from shots you marked: the distance from where you hit to where your next shot, or your first putt, was marked. It uses your latest 30 shots with each club, so changes show up quickly. Shots of 5 yards or less, chips (a wedge within 40 yards of the green counts as a chip) and shots marked on a poor GPS signal aren’t counted, and with 6 or more shots the longest and shortest are left out.'],
 };
 function statInfo(k){const t=STAT_INFO[k];if(!t)return;sheet(`<h3>${t[0]}</h3><p style="margin:6px 0 14px;line-height:1.5">${t[1]}</p><button class="btn" style="width:100%" onclick="this.closest('.sheet').remove()">Got it</button>`)}
 /* Green header (v1.45.5, Jason: "the green becomes the background color and fills that whole top of the page",
@@ -4278,6 +4321,7 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.46.3',date:'2026-12-20',added:['When your GPS signal is weak (your spot could be off by more than 20 yards), Mark shot waits up to 5 seconds for a better fix. It carries on by itself as soon as the signal improves, and Mark it now skips the wait.','Right after your phone wakes up, Mark shot also waits for two fresh GPS fixes, since the first ones can be from before it slept.','A shot that still had a poor fix is saved, but left out of your club distances.'],changed:['The small graphs on Stats fade softly at their left and right ends.']},
   {v:'v1.46.2',date:'2026-12-20',changed:['On the green the bar is a simple putt counter: tap + for each putt and − to take one off. Carry no longer marks a spot for every putt. Chip and Mark hole sit under it, and Penalty and Undo stay under the bar.','The Find the tee screen’s button now reads Arrived at Tee Box. It still closes by itself about 25 yards from the tee.','The average lines on Stats are smooth curves now. They still pass through every real value.','Each small graph on Stats, the four tiles included, shows the dashed trend line too. The green or orange figure beside a row is how far that trend line moves.','A club’s graph no longer asks for more shots while it already shows a trend line. Both need 3 shots.']},
   {v:'v1.46.1',date:'2026-12-20',changed:['Average score by par and Club distances on Stats are line graphs now, so you can see how each one changes over time. Each row shows the change, and tapping a par or a club opens its full graph.','Average score by par now uses your last rounds, the same as the tiles above it.']},
   {v:'v1.46.0',date:'2026-12-20',changed:['In Choose a course, a course you already have is a plain card like the rest, with a small green Downloaded tag by its name. Its bottom line shows only the distance.']},
