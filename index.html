@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.44.9">
+<html lang="en" data-version="v1.45.0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -406,6 +406,17 @@ table.sc{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;f
 .kpi.big{grid-column:1/-1;background:var(--acc);color:var(--on-acc)}
 .kpi.big span{color:var(--on-acc);opacity:.85}
 .kpi.big b{font-size:52px}
+.statn{margin:0 0 12px}.statn button{flex:1}
+.kpi .ktr{display:block;margin-top:4px;font-size:12px}.kpi .ktr.up{color:var(--acc2)}.kpi .ktr.down{color:#c2410c}
+.sgnow{display:flex;align-items:baseline;gap:10px;margin:-2px 0 10px}.sgnow b{font:700 34px/1 var(--sysd);font-variant-numeric:tabular-nums}.sgnow span{font-size:13px;font-weight:600;color:var(--mute)}
+.sgc{width:100%;height:auto;display:block;margin:4px 0 6px;overflow:visible}
+.sgc text{font:600 10px var(--sys);fill:var(--mute)}.sgc .g{stroke:var(--line,rgba(127,127,127,.3));stroke-width:1}
+.sgc .d{fill:var(--mute);opacity:.55}.sgc .l{fill:none;stroke:var(--acc2);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.sgc .t{stroke:var(--ink);stroke-width:1.5;stroke-dasharray:5 5;opacity:.7}
+.sgkey{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:600;color:var(--mute);margin:0 0 8px}
+.sgkey i{display:inline-block;flex:none}.sgkey i.d{width:7px;height:7px;border-radius:50%;background:var(--mute);opacity:.55}.sgkey i.l{width:16px;height:3px;border-radius:2px;background:var(--acc2);margin-left:6px}
+.sgkey i.t{width:16px;border-top:2px dashed var(--ink);opacity:.7;margin-left:6px}
+.sgsay{font-weight:600;margin:0 0 8px;line-height:1.4}
 .bars{display:grid;gap:8px}
 .bar{display:grid;grid-template-columns:54px 1fr 64px;align-items:center;gap:8px;font-size:14px;font-variant-numeric:tabular-nums}
 .bar .tr{height:14px;background:var(--panel);border-radius:7px;overflow:hidden}
@@ -3543,43 +3554,119 @@ function renderStats(){
   const full=done.filter(r=>r.holes.length===18);
   const allH=done.flatMap(r=>r.holes.filter(played));
   const avg=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:null;
-  const scoreAvg=avg(full.map(r=>r.holes.reduce((s,h)=>s+holeScore(h),0)));
-  const putts=avg(full.map(r=>r.holes.reduce((s,h)=>s+h.putts,0)));
-  const fwH=allH.filter(h=>h.par>=4&&h.fw);const fir=fwH.length?fwH.filter(h=>h.fw==='Hit').length/fwH.length*100:null;
-  const gir=allH.length?allH.filter(h=>h.shots.length+h.pen<=h.par-2).length/allH.length*100:null;
+  /* v1.45.0 (Jason): scoring average, putts, fairways and greens are worked out over your last N rounds
+     (statN, Last 5 / 10 / 20 / All above the tiles), so they follow how you play now. Tap one for its graph */
+  const N=statN(),scoreAvg=statNow('avg'),putts=statNow('putts'),fir=statNow('fir'),gir=statNow('gir');
+  const fwH=statWin('fir').flatMap(r=>r.holes.filter(h=>played(h)&&h.par>=4&&h.fw));
   const byPar=[3,4,5].map(p=>{const a=allH.filter(h=>h.par===p).map(holeScore);return{p,v:avg(a),n:a.length}});
   const ca=clubAverages();const clubs=S.bag.filter(b=>ca[b.n]).map(b=>({...ca[b.n],name:b.n}));const mx=Math.max(1,...clubs.map(c=>c.max));
   const miss=fwH.length?{L:fwH.filter(h=>h.fw==='L').length,R:fwH.filter(h=>h.fw==='R').length}:null;
   $('#main').innerHTML=`<section class="view">
     <div class="vhead"><h1>Your game</h1><span class="muted small">${done.length} round${done.length===1?'':'s'}</span></div>
+    <div class="fw statn" id="statn" role="group" aria-label="Rounds the stats use">${STAT_N.map(n=>`<button data-sn="${n}" aria-pressed="${n===N}">${n?'Last '+n:'All'}</button>`).join('')}</div>
     <div class="kpis">
       <div class="kpi big" data-stat="hcp"><button class="sinfo" data-info="hcp" aria-label="What is this?">i</button><span>Handicap estimate</span><b>${hc.idx==null?'–':hc.idx}</b><span>${hc.idx==null?`Needs 3 finished 18-hole rounds (${hc.n} so far)`:`From ${hc.n} round${hc.n>1?'s':''}${hc.rough?' · rough: some rounds have no rating/slope':''}`}</span></div>
-      <div class="kpi" data-stat="avg"><button class="sinfo" data-info="avg" aria-label="What is this?">i</button><span>Scoring avg (18)</span><b>${scoreAvg==null?'–':scoreAvg.toFixed(1)}</b></div>
-      <div class="kpi" data-stat="putts"><button class="sinfo" data-info="putts" aria-label="What is this?">i</button><span>Putts / round</span><b>${putts==null?'–':putts.toFixed(1)}</b></div>
-      <div class="kpi" data-stat="fir"><button class="sinfo" data-info="fir" aria-label="What is this?">i</button><span>Fairways hit</span><b>${fir==null?'–':Math.round(fir)+'%'}</b>${miss?`<span>${miss.L} left · ${miss.R} right</span>`:''}</div>
-      <div class="kpi" data-stat="gir"><button class="sinfo" data-info="gir" aria-label="What is this?">i</button><span>Greens in reg.</span><b>${gir==null?'–':Math.round(gir)+'%'}</b></div>
+      <div class="kpi" data-stat="avg"><button class="sinfo" data-info="avg" aria-label="What is this?">i</button><span>Scoring avg (18)</span><b>${scoreAvg==null?'–':scoreAvg.toFixed(1)}</b>${statTrendTag('avg')}</div>
+      <div class="kpi" data-stat="putts"><button class="sinfo" data-info="putts" aria-label="What is this?">i</button><span>Putts / round</span><b>${putts==null?'–':putts.toFixed(1)}</b>${statTrendTag('putts')}</div>
+      <div class="kpi" data-stat="fir"><button class="sinfo" data-info="fir" aria-label="What is this?">i</button><span>Fairways hit</span><b>${fir==null?'–':Math.round(fir)+'%'}</b>${miss?`<span>${miss.L} left · ${miss.R} right</span>`:''}${statTrendTag('fir')}</div>
+      <div class="kpi" data-stat="gir"><button class="sinfo" data-info="gir" aria-label="What is this?">i</button><span>Greens in reg.</span><b>${gir==null?'–':Math.round(gir)+'%'}</b>${statTrendTag('gir')}</div>
     </div>
     <div class="sec" data-stat="bypar"><h2>Average score by par<button class="sinfo" data-info="bypar" aria-label="What is this?">i</button></h2><div class="bars">${byPar.map(b=>`<div class="bar"><span>Par ${b.p}</span><div class="tr"><i style="width:${b.v?Math.min(100,b.v/(b.p+4)*100):0}%"></i></div><b>${b.v?b.v.toFixed(2):'–'}</b></div>`).join('')}</div></div>
-    <div class="sec" data-stat="clubs"><h2>Club distances<button class="sinfo" data-info="clubs" aria-label="What is this?">i</button></h2>${clubs.length?`<div class="bars">${clubs.map(c=>`<div class="bar"><span>${esc(c.name)}</span><div class="tr"><i style="width:${c.avg/mx*100}%"></i></div><b>${Math.round(c.avg)} yd</b></div>`).join('')}</div><p class="note">Average of tracked shots (outliers trimmed once there are 6+). The club picker uses these once a club has 3 shots.</p>`:'<p class="muted">Mark shots with a club on the course and your real distances show up here.</p>'}</div>
+    <div class="sec" data-stat="clubs"><h2>Club distances<button class="sinfo" data-info="clubs" aria-label="What is this?">i</button></h2>${clubs.length?`<div class="bars">${clubs.map(c=>`<div class="bar"><span>${esc(c.name)}</span><div class="tr"><i style="width:${c.avg/mx*100}%"></i></div><b>${Math.round(c.avg)} yd</b></div>`).join('')}</div><p class="note">Your latest 30 shots with each club, longest and shortest left out once there are 6. The club picker uses these once a club has 3 shots.</p>`:'<p class="muted">Mark shots with a club on the course and your real distances show up here.</p>'}</div>
     <div class="sec"><h2>Rounds</h2><div class="list">${[...done].reverse().map(r=>{const t=r.holes.reduce((s,h)=>s+holeScore(h),0),p=r.holes.filter(played).reduce((s,h)=>s+h.par,0);return`<button class="item" data-r="${esc(r.id)}"><span><b>${esc(r.course)}</b><span class="muted small">${esc(r.date)} · ${r.holes.length} holes${r.tee?' · '+esc(r.tee)+' tees':''}${r.diff!=null&&r.holes.length===18?' · diff '+r.diff:''}</span></span><b>${t} <span class="muted small">${t-p>0?'+':''}${t-p||'E'}</span></b></button>`}).join('')||'<p class="muted">Finished rounds will list here.</p>'}</div></div>
   </section>`;
   document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const r=S.rounds.find(x=>x.id===b.dataset.r);viewRound=r;renderCardFor(r)});
   document.querySelectorAll('[data-info]').forEach(b=>b.onclick=e=>{e.stopPropagation();statInfo(b.dataset.info)});
   document.querySelectorAll('.kpi[data-stat]').forEach(t=>t.onclick=()=>statTap(t.dataset.stat));
+  document.querySelectorAll('[data-sn]').forEach(b=>b.onclick=()=>{S.settings.statN=+b.dataset.sn;save();const y=$('.view')?.scrollTop||0;renderStats();const v=$('.view');if(v)v.scrollTop=y});
 }
 /* What each stat means and how Carry works it out (the ⓘ buttons on Stats) */
 const STAT_INFO={
   hcp:['Handicap estimate','Roughly how many strokes over a course\'s difficulty you usually shoot. Each finished 18-hole round becomes a score differential (your score, with any hole capped at net double bogey, compared with the course rating and slope), and Carry averages your best few of your last 20. It needs 3 rounds. Without a rating and slope it uses par, so treat it as rough.'],
-  avg:['Scoring average','Your average total score over finished 18-hole rounds. 9-hole rounds aren\'t included.'],
-  putts:['Putts per round','How many putts you take in a finished 18-hole round, on average. Tour pros average about 29; many amateurs are in the mid 30s. On the green, Mark putt counts each one for you.'],
-  fir:['Fairways hit','How often your tee shot finishes in the fairway on par 4s and 5s (par 3s don\'t count). Carry sets it from where your next shot was marked: inside a mapped fairway is a hit, otherwise left or right of the hole. You can change it on the hole. The left and right counts show which way you tend to miss.'],
-  gir:['Greens in regulation','Reaching the green with two putts left for par: in 1 stroke on a par 3, 2 on a par 4, 3 on a par 5. Carry counts your strokes and penalties before putting. More greens in regulation usually means lower scores.'],
+  avg:['Scoring average','Your average total score over your last finished 18-hole rounds (pick how many above the tiles). 9-hole rounds aren\'t included.'],
+  putts:['Putts per round','How many putts you take in a finished 18-hole round, on average over your last rounds. Tour pros average about 29; many amateurs are in the mid 30s. On the green, Mark putt counts each one for you.'],
+  fir:['Fairways hit','How often your tee shot finishes in the fairway on par 4s and 5s (par 3s don\'t count), over the holes of your last rounds. Carry sets it from where your next shot was marked: inside a mapped fairway is a hit, otherwise left or right of the hole. You can change it on the hole. The left and right counts show which way you tend to miss.'],
+  gir:['Greens in regulation','Reaching the green with two putts left for par: in 1 stroke on a par 3, 2 on a par 4, 3 on a par 5. Carry counts your strokes and penalties before putting, over the holes of your last rounds. More greens in regulation usually means lower scores.'],
   bypar:['Average score by par','Your average strokes on par 3s, 4s and 5s across finished rounds. Compare each with its par to see where you lose the most shots.'],
   clubs:['Club distances','How far each club goes on average, from shots you marked: the distance from where you hit to where your next shot, or your first putt, was marked. It uses your latest 30 shots with each club, so changes show up quickly. Shots of 5 yards or less and chips aren’t counted (a wedge within 40 yards of the green counts as a chip), and with 6 or more shots the longest and shortest are left out.'],
 };
 function statInfo(k){const t=STAT_INFO[k];if(!t)return;sheet(`<h3>${t[0]}</h3><p style="margin:6px 0 14px;line-height:1.5">${t[1]}</p><button class="btn" style="width:100%" onclick="this.closest('.sheet').remove()">Got it</button>`)}
-/* tapping a stat tile: the info for now; later this opens its trend over time */
-function statTap(k){statInfo(k)}
+/* ===== Stats over your last rounds (v1.45.0, Jason: "take the approach doordash has for many of its
+   stats ... calculated using the past X games, these values can then be graphed ... and lets you see
+   where you are trending w/ a trend line"). Each round gives a share [amount, out of]; a stat is the
+   shares of your last N rounds added up, so fairways and greens count holes, not round averages. */
+const STAT_N=[5,10,20,0];                                   // 0 = every round
+const statN=()=>{const n=S.settings.statN;return STAT_N.includes(n)?n:10};
+const isGir=h=>h.shots.length+h.pen<=h.par-2;
+const STAT_DEF={
+  avg:{t:'Scoring average',low:true,pct:false,f:r=>r.holes.length===18?[r.holes.reduce((s,h)=>s+holeScore(h),0),1]:null},
+  putts:{t:'Putts per round',low:true,pct:false,f:r=>r.holes.length===18?[r.holes.reduce((s,h)=>s+h.putts,0),1]:null},
+  fir:{t:'Fairways hit',low:false,pct:true,f:r=>{const a=r.holes.filter(h=>played(h)&&h.par>=4&&h.fw);return a.length?[a.filter(h=>h.fw==='Hit').length,a.length]:null}},
+  gir:{t:'Greens in regulation',low:false,pct:true,f:r=>{const a=r.holes.filter(played);return a.length?[a.filter(isGir).length,a.length]:null}}};
+/* the finished rounds a stat can use, oldest first, each with its share */
+function statRounds(k){const D=STAT_DEF[k];
+  return S.rounds.filter(r=>r.done&&!r.explore).sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id)).map(r=>({r,s:D.f(r)})).filter(x=>x.s)}
+const statOf=(k,xs)=>{const a=xs.reduce((t,x)=>t+x.s[0],0),b=xs.reduce((t,x)=>t+x.s[1],0);return b?a/b*(STAT_DEF[k].pct?100:1):null};
+const statWin=k=>{const xs=statRounds(k),n=statN();return(n?xs.slice(-n):xs).map(x=>x.r)};
+function statNow(k){const xs=statRounds(k),n=statN();return xs.length?statOf(k,n?xs.slice(-n):xs):null}
+/* every round as a point: its own value, and the stat over the N rounds up to it */
+function statSeries(k){const xs=statRounds(k),n=statN();
+  return xs.map((x,i)=>({r:x.r,v:statOf(k,[x]),roll:statOf(k,xs.slice(n?Math.max(0,i-n+1):0,i+1))}))}
+/* straight-line fit through each round's own value: the change per round */
+function trendOf(pts){const n=pts.length;if(n<3)return null;const mx=(n-1)/2,my=pts.reduce((s,p)=>s+p.v,0)/n;
+  let a=0,b=0;pts.forEach((p,i)=>{a+=(i-mx)*(p.v-my);b+=(i-mx)*(i-mx)});const m=b?a/b:0;return{m,c:my-m*mx}}
+const statFmt=(k,v)=>v==null?'–':STAT_DEF[k].pct?Math.round(v)+'%':v.toFixed(1);
+/* the small "improving" line under a tile, from the trend over the rounds the graph shows */
+function statTrendTag(k){const P=statSeries(k).slice(-STAT_SHOW),t=trendOf(P);if(!t)return'';
+  const ch=t.m*(P.length-1),D=STAT_DEF[k],big=D.pct?Math.abs(ch)>=3:Math.abs(ch)>=.5;if(!big)return'<span class="ktr">Holding steady</span>';
+  const good=D.low?ch<0:ch>0;return`<span class="ktr ${good?'up':'down'}">${good?'Improving':'Slipping'}</span>`}
+const STAT_SHOW=30;                                         // rounds on the graph
+function statTap(k){
+  if(k==='hcp')return hcpGraph();
+  const D=STAT_DEF[k];if(!D)return statInfo(k);
+  const all=statSeries(k),P=all.slice(-STAT_SHOW),n=statN(),now=statNow(k),t=trendOf(P);
+  const lbl=n?`Your last ${Math.min(n,all.length)} round${Math.min(n,all.length)===1?'':'s'}`:'All your rounds';
+  let say='';
+  if(t){const ch=t.m*(P.length-1),sig=D.pct?Math.abs(ch)>=3:Math.abs(ch)>=.5,good=D.low?ch<0:ch>0,amt=D.pct?`${Math.round(Math.abs(ch))} points`:`${Math.abs(ch).toFixed(1)} ${k==='avg'?'strokes':'putts'}`;
+    say=sig?`${good?'Getting better':'Getting worse'}: the trend line ${D.low?(ch<0?'drops':'climbs'):(ch>0?'climbs':'drops')} ${amt} over these ${P.length} rounds.`:`Holding steady over these ${P.length} rounds.`}
+  else say=all.length?'Play a few more rounds to see a trend.':'Finish a round to start this graph.';
+  sheet(`<h3>${D.t}</h3><div class="sgnow"><b>${statFmt(k,now)}</b><span>${esc(lbl)}${k==='avg'||k==='putts'?' · 18-hole rounds':''}</span></div>
+    ${P.length?statChart(P,D):''}
+    ${P.length?`<p class="sgkey"><i class="d"></i>Each round <i class="l"></i>Last ${n||'all'}${n?' rounds':''} <i class="t"></i>Trend</p>`:''}
+    <p class="sgsay">${esc(say)}</p>
+    <p class="small muted" style="margin:0 0 14px;line-height:1.5">${STAT_INFO[k][1]}</p>
+    <button class="btn" style="width:100%" onclick="this.closest('.sheet').remove()">Got it</button>`);
+}
+/* the graph: a dot for each round, a line for the stat over your last N, a dashed trend line. Better is up */
+function statChart(P,D,o={}){
+  const W=320,H=150,L=34,R=8,T=10,B=22,vs=P.flatMap(p=>[p.v,p.roll]).filter(v=>v!=null);
+  let lo=Math.min(...vs),hi=Math.max(...vs);if(hi-lo<(D.pct?10:2)){const m=(hi+lo)/2,h=(D.pct?10:2)/2;lo=m-h;hi=m+h}
+  const pad=(hi-lo)*.1;lo-=pad;hi+=pad;if(D.pct){lo=Math.max(0,lo);hi=Math.min(100,hi)}
+  const x=i=>P.length>1?L+(W-L-R)*i/(P.length-1):L+(W-L-R)/2,
+    y=v=>D.low?T+(H-T-B)*(v-lo)/(hi-lo):T+(H-T-B)*(hi-v)/(hi-lo);     // lower scores sit higher, so up is always better
+  const f=v=>D.pct?Math.round(v)+'%':(Math.round(v*10)/10).toString(),t=trendOf(P);
+  const line=P.map((p,i)=>`${i?'L':'M'}${x(i).toFixed(1)} ${y(p.roll).toFixed(1)}`).join('');
+  const top=D.low?lo:hi,bot=D.low?hi:lo,d0=P[0].r.date,d1=P[P.length-1].r.date;
+  return`<svg class="sgc" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(D.t)} over your last ${P.length} rounds">
+    <line x1="${L}" x2="${W-R}" y1="${T}" y2="${T}" class="g"/><line x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}" class="g"/>
+    <text x="${L-6}" y="${T+4}" text-anchor="end">${f(top)}</text><text x="${L-6}" y="${H-B+4}" text-anchor="end">${f(bot)}</text>
+    <text x="${L}" y="${H-5}">${esc(d0.slice(5).replace('-','/'))}</text><text x="${W-R}" y="${H-5}" text-anchor="end">${esc(d1.slice(5).replace('-','/'))}</text>
+    ${P.map((p,i)=>`<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="3" class="d"/>`).join('')}
+    ${P.length>1?`<path d="${line}" class="l"/>`:''}
+    ${t?`<line x1="${x(0).toFixed(1)}" y1="${y(t.c).toFixed(1)}" x2="${x(P.length-1).toFixed(1)}" y2="${y(t.c+t.m*(P.length-1)).toFixed(1)}" class="t"/>`:''}
+    ${o.extra||''}
+  </svg>`;
+}
+/* the handicap estimate over time: each 18-hole round's differential, and the estimate after it */
+function hcpGraph(){
+  const hc=handicap(),rounds=S.rounds.filter(r=>r.done&&r.holes.length===18&&r.holes.every(played)&&r.diff!=null).sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
+  const diffs=[],P=[];rounds.forEach(r=>{diffs.push(r.diff);const idx=indexFrom(diffs);P.push({r,v:r.diff,roll:idx})});
+  const Q=P.filter(p=>p.roll!=null).slice(-STAT_SHOW),D={t:'Handicap estimate',low:true,pct:false};
+  sheet(`<h3>Handicap estimate</h3><div class="sgnow"><b>${hc.idx==null?'–':hc.idx}</b><span>${hc.idx==null?`Needs 3 finished 18-hole rounds (${hc.n} so far)`:`From your last ${Math.min(20,hc.n)} 18-hole round${hc.n>1?'s':''}`}</span></div>
+    ${Q.length?statChart(Q,D)+`<p class="sgkey"><i class="d"></i>Each round’s differential <i class="l"></i>Estimate <i class="t"></i>Trend</p>`:''}
+    <p class="small muted" style="margin:0 0 14px;line-height:1.5">${STAT_INFO.hcp[1]}</p>
+    <button class="btn" style="width:100%" onclick="this.closest('.sheet').remove()">Got it</button>`);
+}
 /* ===== Courses library (v1.35.0, #70 #72 #73): every course downloaded to this phone, in Settings.
    Moved here from Stats. Tap one for its tees (rating and slope per tees), your record there,
    and Play / Save for later / Delete. Swipe left to delete; rounds are always kept. */
@@ -3982,6 +4069,9 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.45.0',date:'2026-12-20',
+    added:['Scoring average, putts, fairways and greens on Stats now use your last 10 rounds, so they follow how you play now. Pick Last 5, 10, 20 or All above the tiles.',
+      'Tap a stat for a graph of every round, the stat over time and a trend line, with whether you’re improving.']},
   {v:'v1.44.9',date:'2026-12-19',
     changed:['A wedge shot within 40 yards of the green counts as a chip, so it stays out of your club averages. Full wedge swings from farther out still count.']},
   {v:'v1.44.8',date:'2026-12-19',
