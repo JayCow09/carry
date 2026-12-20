@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.46.1">
+<html lang="en" data-version="v1.46.2">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -299,7 +299,20 @@ body.focus nav.tabs{display:none}
 .step b{min-width:22px;text-align:center;font-variant-numeric:tabular-nums}
 .step label{font-size:12px;color:var(--mute);font-weight:700;padding-left:8px}
 .acts{display:grid;grid-template-columns:1fr;gap:8px}
-.acts.pm{grid-template-columns:auto 1fr 1fr}
+.acts.pm{grid-template-columns:auto 1fr}
+/* v1.46.2 (Jason: "on the course i could of cared less about tracking exact gps locations of my putts"):
+   on the green the bar is a putt counter, − count +, with Chip and Mark hole under it. No spot per putt */
+.acts.pm #mark{display:none}
+.ctrl .main.pm{grid-template-columns:auto 1fr;row-gap:8px}
+.ctrl .main.pm .acts{grid-column:1/-1}
+.pstep{display:grid;grid-template-columns:64px 1fr 64px;align-items:center;min-height:60px;padding:4px;border-radius:18px;background:var(--panel)}
+.pstep.hide{display:none}
+.pstep button{height:52px;border-radius:14px;font-size:30px;font-weight:700;line-height:1;color:var(--ink);touch-action:manipulation}
+.pstep #pplus{background:var(--acc);color:var(--on-acc)}
+.pstep #pminus:disabled{opacity:.3}
+.pstep .pc{display:grid;justify-items:center;line-height:1}
+.pstep .pc b{font-family:Newsreader;font-size:32px;font-weight:600;font-variant-numeric:tabular-nums}
+.pstep .pc small{font-size:11px;font-weight:600;color:var(--mute);margin-top:2px}
 #chipb{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;padding:0 14px;background:var(--panel);touch-action:manipulation}
 #chipb.hide{display:none}#chipb small{font-size:11px;font-weight:500;opacity:.75;margin-top:2px}
 #fin{white-space:nowrap;background:var(--acc);color:var(--on-acc)}
@@ -449,10 +462,12 @@ body:has(.view.hashero:not(.past)){--sbar:var(--acc)}
    chart they should be a line graph"): by par and club rows show a small line of how each one moved */
 .lrow{grid-template-columns:54px 1fr 74px;min-height:44px;width:100%;padding:0;background:none;border:0;color:inherit;font:inherit;text-align:left}
 .lrow .spk{display:block;width:100%;height:34px;overflow:visible}
-.lrow .spk path{fill:none;stroke:var(--acc2);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
-.lrow .spk path.fl{fill:color-mix(in srgb,var(--acc2) 14%,transparent);stroke:none}
-.lrow .spk line{stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
-.lrow .spk.one path{opacity:.35}
+.spk path{fill:none;stroke:var(--acc2);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.spk path.fl{fill:color-mix(in srgb,var(--acc2) 14%,transparent);stroke:none}
+.spk line{stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
+.spk line.tl{stroke:var(--ink);stroke-width:1.5;stroke-dasharray:4 3;opacity:.55}
+.spk.one path{opacity:.35}
+.kpi .spk{display:block;width:100%;height:26px;margin-top:8px;overflow:visible}
 .lrow .lv{display:grid;justify-items:end;line-height:1.15}
 .lrow .lv small{font-size:11px;font-weight:700;color:var(--mute)}.lrow .lv small.up{color:var(--acc2)}.lrow .lv small.down{color:#c2410c}
 .note{font-size:13px;color:var(--mute);margin-top:8px}
@@ -2260,6 +2275,7 @@ function renderHole(){
       </div>
       <div class="main">
         <div class="score" id="sc">${holeScore(rh)||'–'}<small>score</small></div>
+        <div class="pstep hide" id="pstep" role="group" aria-label="Putts on this hole"><button id="pminus" aria-label="One putt fewer">−</button><span class="pc"><b id="pc">${rh.putts}</b><small id="pcl">${rh.putts===1?'putt':'putts'}</small></span><button id="pplus" aria-label="Add a putt">+</button></div>
         <div class="acts" id="acts"><button class="btn chipb hide" id="chipb">Chip<small>not a putt</small></button><button class="btn pri" id="mark">Mark shot<small>Hold to add a stroke only</small></button><button class="btn pri fin hide" id="fin">Mark hole<small>Next hole ›</small></button></div>
       </div>
     </div></section>`;
@@ -2292,6 +2308,9 @@ function renderHole(){
      putt. Chip marks a normal shot from where you stand instead: pick the club, and the next putt
      still marks where the chip ended */
   $('#chipb').onclick=()=>guard(rh,()=>clubSheet(rh,{chip:true}));
+  $('#pplus').onclick=()=>{if(tutLocked($('#pplus')))return;const moved=autoHole(playerPos(),'mark'),r2=cur(),h2=moved?r2.holes.find(h=>h.n===r2.hole+1):rh;
+    guard(h2,()=>{if(!h2.putts&&!h2.on){const P=playerPos();if(P)h2.on=[+P[0].toFixed(6),+P[1].toFixed(6)]}h2.putts++;save();refreshCtrl();drawShots()})};
+  $('#pminus').onclick=()=>{if(tutLocked($('#pminus'))||!rh.putts)return;if(!--rh.putts)delete rh.on;save();refreshCtrl();drawShots()};
   /* Mark hole closes the hole (v1.39.4, Jason: Mark putt counts every putt, the one that drops too;
      Mark hole adds no stroke). It keeps where the hole was cut (rh.pin), the end of the ball's path,
      then shows the hole overview (v1.39.6), and Next hole goes to the next tee */
@@ -2320,7 +2339,7 @@ let MORE=false,MOREH='';
    simple interface that is similar to apple's find my with air tags that points them in the direction").
    A big arrow turns toward the next tee, with the yards to it underneath. It uses the phone's compass
    when the phone shares it; otherwise the way you're walking, so it asks you to start walking first.
-   It closes by itself about 25 yd from the tee, or with Show the map. */
+   It closes by itself about 25 yd (23 m) from the tee, or with Arrived at Tee Box. */
 let WALK=null;
 const onOri=e=>{if(!WALK)return;const h=e.webkitCompassHeading!=null?e.webkitCompassHeading:e.absolute&&e.alpha!=null?360-e.alpha:null;if(h!=null)WALK.cmp=(h+(screen.orientation?.angle||0))%360};
 /* v1.41.3: the practice round twice closed itself at Next hole after hole 1 (Jason) with nothing in the
@@ -2344,9 +2363,9 @@ function walkOpen(n,demo){
   walkClose();const v=$('.view.play'),h=courseOf(cur())?.holes?.[n],tee=h?.tee||h?.line?.[0];if(!v||!tee)return false;
   v.insertAdjacentHTML('beforeend',`<div class="walk" id="walk" role="dialog" aria-label="Find the hole ${n+1} tee"><div class="wk-k">Hole ${n+1} tee</div>
     <div class="wk-a wait" id="wka"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 6 84 86 50 68 16 86Z"/></svg></div>
-    <div class="wk-d" id="wkd">–</div><div class="wk-s" id="wks"></div><button class="btn" id="wkx">Show the map</button></div>`);
+    <div class="wk-d" id="wkd">–</div><div class="wk-s" id="wks"></div><button class="btn" id="wkx">Arrived at Tee Box</button></div>`);
   v.classList.add('walking');WALK={n,tee,demo:!!demo,last:null,hd:null,cmp:null,shown:null,want:null,me0:null,t:setInterval(walkTick,250)};WALK.raf=requestAnimationFrame(walkFrame);
-  $('#wkx').onclick=()=>walkClose();
+  $('#wkx').onclick=()=>walkClose(true);     // v1.46.2 (Jason): "Arrived at Tee Box", not "Show the map"
   if(!oriNeedsAsk())walkCompass();   // no ask needed (Android): listen straight away; an iPhone asked in the Next hole tap
   walkTick();return true;
 }
@@ -2481,18 +2500,20 @@ function refreshCtrl(){
   const r=cur(),rh=r.holes.find(h=>h.n===r.hole+1);
   const was=[$('#sc').firstChild?.textContent,$('#pt').textContent,$('#pn').textContent,$('#topar')?.textContent];
   $('#sc').innerHTML=`${holeScore(rh)||'–'}<small>score</small>`;$('#pt').textContent=rh.putts;$('#pn').textContent=rh.pen;
+  if($('#pc')){const pw=$('#pc').textContent;$('#pc').textContent=rh.putts;$('#pcl').textContent=rh.putts===1?'putt':'putts';$('#pminus').disabled=!rh.putts;if(pw!==String(rh.putts))bump($('#pc'))}
   if(was[0]!==String(holeScore(rh)||'–'))bump($('#sc'));if(was[1]!==String(rh.putts))bump($('#pt'));if(was[2]!==String(rh.pen))bump($('#pn'));
   renderFw(r,rh);
   if($('#topar')){$('#topar').textContent=toParText(r);if(was[3]!==$('#topar').textContent)bump($('#topar'))}
   const mk=$('#mark'),pm=puttMode();if(mk&&mk.dataset.pm!==String(pm)){mk.dataset.pm=pm;mk.innerHTML=pm?'Mark putt<small>+1 putt</small>':'Mark shot<small>Hold to add a stroke only</small>';
-    $('#fin').classList.toggle('hide',!pm);$('#chipb')?.classList.toggle('hide',!pm);$('#acts').classList.toggle('pm',pm)}
+    $('#fin').classList.toggle('hide',!pm);$('#chipb')?.classList.toggle('hide',!pm);$('#acts').classList.toggle('pm',pm);
+    $('#pstep')?.classList.toggle('hide',!pm);$('.ctrl .main')?.classList.toggle('pm',pm)}
   puttsSlot(rh);
 }
 /* Putts only matter on the green: off it, Pen takes the row (in the panel under the bar since v1.40.0). Kept when putts are already
    counted (a putt from the fringe) or there's no position to know where you are. */
 function puttsSlot(rh){
   const ps=$('#ptstep');if(!ps||!rh)return;
-  ps.classList.toggle('hide',!(puttMode()||rh.putts>0||!playerPos()))}
+  ps.classList.toggle('hide',puttMode()||!(rh.putts>0||!playerPos()))}
 /* Fairway hit or missed, worked out from where the tee shot landed (the next marked spot, or
    your first putt): inside a mapped fairway = Hit, else left or right of the hole line.
    It shows as one small chip once known; tap it to correct (one tap picks, and it folds back).
@@ -3688,13 +3709,13 @@ function renderStats(){
     <div class="sec srec"><h2>Your recent rounds</h2><p class="small muted srec-s">Scores, putts, fairways and greens from the rounds you pick. Tap one for its graph.</p>
     <div class="fw statn" id="statn" role="group" aria-label="Rounds the stats use">${STAT_N.map(n=>`<button data-sn="${n}" aria-pressed="${n===N}">${n?'Last '+n:'All'}</button>`).join('')}</div>
     <div class="kpis">
-      <div class="kpi" data-stat="avg"><button class="sinfo" data-info="avg" aria-label="What is this?">i</button><span>Scoring avg (18)</span><b>${scoreAvg==null?'–':scoreAvg.toFixed(1)}</b>${statTrendTag('avg')}</div>
-      <div class="kpi" data-stat="putts"><button class="sinfo" data-info="putts" aria-label="What is this?">i</button><span>Putts / round</span><b>${putts==null?'–':putts.toFixed(1)}</b>${statTrendTag('putts')}</div>
-      <div class="kpi" data-stat="fir"><button class="sinfo" data-info="fir" aria-label="What is this?">i</button><span>Fairways hit</span><b>${fir==null?'–':Math.round(fir)+'%'}</b>${miss?`<span>${miss.L} left · ${miss.R} right</span>`:''}${statTrendTag('fir')}</div>
-      <div class="kpi" data-stat="gir"><button class="sinfo" data-info="gir" aria-label="What is this?">i</button><span>Greens in reg.</span><b>${gir==null?'–':Math.round(gir)+'%'}</b>${statTrendTag('gir')}</div>
+      <div class="kpi" data-stat="avg"><button class="sinfo" data-info="avg" aria-label="What is this?">i</button><span>Scoring avg (18)</span><b>${scoreAvg==null?'–':scoreAvg.toFixed(1)}</b>${statTrendTag('avg')}${sparkSvg(statSeries('avg').slice(-STAT_SHOW),true,26)}</div>
+      <div class="kpi" data-stat="putts"><button class="sinfo" data-info="putts" aria-label="What is this?">i</button><span>Putts / round</span><b>${putts==null?'–':putts.toFixed(1)}</b>${statTrendTag('putts')}${sparkSvg(statSeries('putts').slice(-STAT_SHOW),true,26)}</div>
+      <div class="kpi" data-stat="fir"><button class="sinfo" data-info="fir" aria-label="What is this?">i</button><span>Fairways hit</span><b>${fir==null?'–':Math.round(fir)+'%'}</b>${miss?`<span>${miss.L} left · ${miss.R} right</span>`:''}${statTrendTag('fir')}${sparkSvg(statSeries('fir').slice(-STAT_SHOW),false,26)}</div>
+      <div class="kpi" data-stat="gir"><button class="sinfo" data-info="gir" aria-label="What is this?">i</button><span>Greens in reg.</span><b>${gir==null?'–':Math.round(gir)+'%'}</b>${statTrendTag('gir')}${sparkSvg(statSeries('gir').slice(-STAT_SHOW),false,26)}</div>
     </div></div>
-    <div class="sec" data-stat="bypar"><h2>Average score by par<button class="sinfo" data-info="bypar" aria-label="What is this?">i</button></h2><div class="bars">${[3,4,5].map(p=>{const k='par'+p;return sparkRow(k,'Par '+p,statSeries(k).slice(-STAT_SHOW),statFmt(k,statNow(k)),true,v=>v.toFixed(2),.05)}).join('')}</div><p class="note">Over your ${N?'last '+N+' rounds':'rounds'}. Each line shows how it moved. Tap a par for its graph.</p></div>
-    <div class="sec" data-stat="clubs"><h2>Club distances<button class="sinfo" data-info="clubs" aria-label="What is this?">i</button></h2>${clubs.length?`<div class="bars">${clubs.map(c=>sparkRow('club:'+c.name,c.name,clubSeries(c.name).slice(-60),Math.round(c.avg)+' yd',false,v=>Math.round(v)+' yd',1.5)).join('')}</div><p class="note">Your latest 30 shots with each club, longest and shortest left out once there are 6. Each line shows how the average moved. Tap a club for its graph. The club picker uses these once a club has 3 shots.</p>`:'<p class="muted">Mark shots with a club on the course and your real distances show up here.</p>'}</div>
+    <div class="sec" data-stat="bypar"><h2>Average score by par<button class="sinfo" data-info="bypar" aria-label="What is this?">i</button></h2><div class="bars">${[3,4,5].map(p=>{const k='par'+p;return sparkRow(k,'Par '+p,statSeries(k).slice(-STAT_SHOW),statFmt(k,statNow(k)),true,v=>v.toFixed(2),.15)}).join('')}</div><p class="note">Over your ${N?'last '+N+' rounds':'rounds'}. Each line shows how it moved. Tap a par for its graph.</p></div>
+    <div class="sec" data-stat="clubs"><h2>Club distances<button class="sinfo" data-info="clubs" aria-label="What is this?">i</button></h2>${clubs.length?`<div class="bars">${clubs.map(c=>sparkRow('club:'+c.name,c.name,clubSeries(c.name).slice(-60),Math.round(c.avg)+' yd',false,v=>Math.round(v)+' yd',3)).join('')}</div><p class="note">Your latest 30 shots with each club, longest and shortest left out once there are 6. Each line shows how the average moved. Tap a club for its graph. The club picker uses these once a club has 3 shots.</p>`:'<p class="muted">Mark shots with a club on the course and your real distances show up here.</p>'}</div>
     <div class="sec"><h2>Rounds</h2><div class="list">${[...done].reverse().map(r=>{const t=r.holes.reduce((s,h)=>s+holeScore(h),0),p=r.holes.filter(played).reduce((s,h)=>s+h.par,0);return`<button class="item" data-r="${esc(r.id)}"><span><b>${esc(r.course)}</b><span class="muted small">${esc(r.date)} · ${r.holes.length} holes${r.tee?' · '+esc(r.tee)+' tees':''}${r.diff!=null&&r.holes.length===18?' · diff '+r.diff:''}</span></span><b>${t} <span class="muted small">${t-p>0?'+':''}${t-p||'E'}</span></b></button>`}).join('')||'<p class="muted">Finished rounds will list here.</p>'}</div></div>
     </div>
   </section>`;
@@ -3711,7 +3732,7 @@ function renderStats(){
 const STAT_INFO={
   hcp:['Handicap estimate','Roughly how many strokes over a course\'s difficulty you usually shoot. Each finished 18-hole round becomes a score differential (your score, with any hole capped at net double bogey, compared with the course rating and slope), and Carry averages your best few of your last 20. It needs 3 rounds. Without a rating and slope it uses par, so treat it as rough.'],
   avg:['Scoring average','Your average total score over your last finished 18-hole rounds (pick how many above the tiles). 9-hole rounds aren\'t included.'],
-  putts:['Putts per round','How many putts you take in a finished 18-hole round, on average over your last rounds. Tour pros average about 29; many amateurs are in the mid 30s. On the green, Mark putt counts each one for you.'],
+  putts:['Putts per round','How many putts you take in a finished 18-hole round, on average over your last rounds. Tour pros average about 29; many amateurs are in the mid 30s. On the green, the putt counter on the bar keeps the count.'],
   fir:['Fairways hit','How often your tee shot finishes in the fairway on par 4s and 5s (par 3s don\'t count), over the holes of your last rounds. Carry sets it from where your next shot was marked: inside a mapped fairway is a hit, otherwise left or right of the hole. You can change it on the hole. The left and right counts show which way you tend to miss.'],
   gir:['Greens in regulation','Reaching the green with two putts left for par: in 1 stroke on a par 3, 2 on a par 4, 3 on a par 5. Carry counts your strokes and penalties before putting, over the holes of your last rounds. More greens in regulation usually means lower scores.'],
   bypar:['Average score by par','Your average strokes on par 3s, 4s and 5s over your last finished rounds (pick how many under Your recent rounds). Compare each with its par to see where you lose the most shots. The line shows how each one moved; tap a par for its graph.'],
@@ -3763,14 +3784,30 @@ function statTrendTag(k){const P=statSeries(k).slice(-STAT_SHOW),t=trendOf(P);if
 const STAT_SHOW=30;                                         // rounds on the graph
 /* v1.46.1: a row's small line graph of how a stat moved (the rolling value, so it ends at the number
    shown), better always up, with the change it shows. low: lower is better. fmt: how to show a change */
+/* v1.46.2 (Jason: "can the average lines be smoothed out like a bezier curve"): a monotone cubic curve
+   (Fritsch-Carlson) through the points. It still passes through every real value and never bulges past
+   the points either side, so a smooth line can't show a high or low that never happened */
+function smoothPath(xy){const n=xy.length;if(n<3)return xy.map(([x,y],i)=>`${i?'L':'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('');
+  const dx=[],m=[],t=new Array(n);for(let i=0;i<n-1;i++){dx[i]=xy[i+1][0]-xy[i][0];m[i]=dx[i]?(xy[i+1][1]-xy[i][1])/dx[i]:0}
+  t[0]=m[0];t[n-1]=m[n-2];for(let i=1;i<n-1;i++)t[i]=m[i-1]*m[i]<=0?0:(m[i-1]+m[i])/2;
+  for(let i=0;i<n-1;i++){if(!m[i]){t[i]=t[i+1]=0;continue}const a=t[i]/m[i],b=t[i+1]/m[i],h=a*a+b*b;if(h>9){const k=3/Math.sqrt(h);t[i]=k*a*m[i];t[i+1]=k*b*m[i]}}
+  let d=`M${xy[0][0].toFixed(1)} ${xy[0][1].toFixed(1)}`;
+  for(let i=0;i<n-1;i++){const [x0,y0]=xy[i],[x1,y1]=xy[i+1],h=dx[i]/3;d+=`C${(x0+h).toFixed(1)} ${(y0+t[i]*h).toFixed(1)} ${(x1-h).toFixed(1)} ${(y1-t[i+1]*h).toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}`}
+  return d}
+/* the small graph itself: the average as a smooth line with a soft fill, and (v1.46.2, Jason: "still
+   overlay the trend line") the same dashed trend line as the full graph, fit through each point */
+function sparkSvg(P,low,H=34){
+  const Q=P.filter(p=>p.roll!=null),R=Q.map(p=>p.roll),W=100;
+  if(R.length<2)return`<svg class="spk one" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="M0 ${H/2}H${W}"/></svg>`;
+  const t=trendOf(Q),n=R.length,ends=t?[t.c,t.c+t.m*(n-1)]:[];
+  let lo=Math.min(...R,...ends),hi=Math.max(...R,...ends);if(hi-lo<1e-9){lo-=1;hi+=1}
+  const y=v=>{const f=(v-lo)/(hi-lo);return 3+(H-6)*(low?f:1-f)},x=i=>W*i/(n-1);
+  const d=smoothPath(R.map((v,i)=>[x(i),y(v)]));
+  return`<svg class="spk" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="${W}" y1="${H-.5}" y2="${H-.5}"/><path class="fl" d="${d}L${W} ${H}L0 ${H}Z"/><path d="${d}"/>${t?`<line class="tl" x1="0" y1="${y(ends[0]).toFixed(1)}" x2="${W}" y2="${y(ends[1]).toFixed(1)}"/>`:''}</svg>`}
 function sparkRow(id,label,P,val,low,fmt,big){
-  const R=P.map(p=>p.roll).filter(v=>v!=null),W=100,H=34;let svg,ch='';
-  if(R.length<2)svg=`<svg class="spk one" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="M0 ${H/2}H${W}"/></svg>`;
-  else{let lo=Math.min(...R),hi=Math.max(...R);if(hi-lo<1e-9){lo-=1;hi+=1}
-    const y=v=>{const f=(v-lo)/(hi-lo);return(3+(H-6)*(low?f:1-f)).toFixed(1)},x=i=>(W*i/(R.length-1)).toFixed(1);
-    const d=R.map((v,i)=>`${i?'L':'M'}${x(i)} ${y(v)}`).join('');
-    svg=`<svg class="spk" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="${W}" y1="${H-.5}" y2="${H-.5}"/><path class="fl" d="${d}L${W} ${H}L0 ${H}Z"/><path d="${d}"/></svg>`;
-    const c=R[R.length-1]-R[0];if(Math.abs(c)>=big){const good=low?c<0:c>0;ch=`<small class="${good?'up':'down'}">${c>0?'+':'−'}${fmt(Math.abs(c))}</small>`}
+  const Q=P.filter(p=>p.roll!=null),t=trendOf(Q),svg=sparkSvg(P,low);let ch='';
+  if(t){
+    const c=t.m*(Q.length-1);if(Math.abs(c)>=big){const good=low?c<0:c>0;ch=`<small class="${good?'up':'down'}">${c>0?'+':'−'}${fmt(Math.abs(c))}</small>`}
     else ch='<small>Steady</small>'}
   return`<button class="bar lrow" data-line="${esc(id)}" aria-label="${esc(label)}: ${esc(val)}. Tap for its graph"><span>${esc(label)}</span>${svg}<span class="lv"><b>${esc(val)}</b>${ch}</span></button>`}
 function statTap(k){
@@ -3792,7 +3829,7 @@ function statTap(k){
 /* v1.46.1: a club's graph: a dot for each shot, its average over time, a dashed trend line */
 function clubGraph(club){
   const all=clubSeries(club),P=all.slice(-60),D={t:club+' distance',low:false,pct:false},t=trendOf(P),avg=clubAverages()[club]?.avg;
-  let say='';if(t&&P.length>=6){const ch=t.m*(P.length-1);say=Math.abs(ch)>=3?`${ch>0?'Going longer':'Going shorter'}: the trend line ${ch>0?'climbs':'drops'} ${Math.round(Math.abs(ch))} yd over these ${P.length} shots.`:`Holding steady over these ${P.length} shots.`}
+  let say='';if(t){const ch=t.m*(P.length-1);say=Math.abs(ch)>=3?`${ch>0?'Going longer':'Going shorter'}: the trend line ${ch>0?'climbs':'drops'} ${Math.round(Math.abs(ch))} yd over these ${P.length} shots.`:`Holding steady over these ${P.length} shots.`}
   else say='Mark a few more shots with this club to see a trend.';
   sheet(`<h3>${esc(club)}</h3><div class="sgnow"><b>${avg==null?'–':Math.round(avg)+' yd'}</b><span>From your latest ${Math.min(CLUB_ROLL,all.length)} shot${Math.min(CLUB_ROLL,all.length)===1?'':'s'}</span></div>
     ${P.length?statChart(P,D,{span:20,fmt:v=>Math.round(v)+''})+`<p class="sgkey"><i class="d"></i>Each shot <i class="l"></i>Average <i class="t"></i>Trend</p>`:''}
@@ -3808,7 +3845,7 @@ function statChart(P,D,o={}){
   const x=i=>P.length>1?L+(W-L-R)*i/(P.length-1):L+(W-L-R)/2,
     y=v=>D.low?T+(H-T-B)*(v-lo)/(hi-lo):T+(H-T-B)*(hi-v)/(hi-lo);     // lower scores sit higher, so up is always better
   const f=o.fmt||(v=>D.pct?Math.round(v)+'%':(Math.round(v*10)/10).toString()),t=trendOf(P);
-  const line=P.map((p,i)=>`${i?'L':'M'}${x(i).toFixed(1)} ${y(p.roll).toFixed(1)}`).join('');
+  const line=smoothPath(P.map((p,i)=>[x(i),y(p.roll)]));
   const top=D.low?lo:hi,bot=D.low?hi:lo,d0=P[0].r.date,d1=P[P.length-1].r.date;
   return`<svg class="sgc" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(D.t)} over time">
     <line x1="${L}" x2="${W-R}" y1="${T}" y2="${T}" class="g"/><line x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}" class="g"/>
@@ -4241,6 +4278,7 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.46.2',date:'2026-12-20',changed:['On the green the bar is a simple putt counter: tap + for each putt and − to take one off. Carry no longer marks a spot for every putt. Chip and Mark hole sit under it, and Penalty and Undo stay under the bar.','The Find the tee screen’s button now reads Arrived at Tee Box. It still closes by itself about 25 yards from the tee.','The average lines on Stats are smooth curves now. They still pass through every real value.','Each small graph on Stats, the four tiles included, shows the dashed trend line too. The green or orange figure beside a row is how far that trend line moves.','A club’s graph no longer asks for more shots while it already shows a trend line. Both need 3 shots.']},
   {v:'v1.46.1',date:'2026-12-20',changed:['Average score by par and Club distances on Stats are line graphs now, so you can see how each one changes over time. Each row shows the change, and tapping a par or a club opens its full graph.','Average score by par now uses your last rounds, the same as the tiles above it.']},
   {v:'v1.46.0',date:'2026-12-20',changed:['In Choose a course, a course you already have is a plain card like the rest, with a small green Downloaded tag by its name. Its bottom line shows only the distance.']},
   {v:'v1.45.9',date:'2026-12-20',changed:['On the Play screen, the weather bar and your saved course card now use the same light glass as the tab bar (dark glass in dark mode), so they match the rest of the app.']},
@@ -4552,11 +4590,11 @@ const TUT_STEPS=[
   {sec:T2,...onHole(1),cam:()=>[camArcs(),.2,18],t:tutArcs,title:'Swing arcs',body:'Each arc is how far a club carries. The solid one is the club Carry suggests, and the dashed ones are a club more and a club less.',next:'Next'},
   {sec:T2,...onHole(1),cam:()=>[camArcs(),.2,18],t:tutArcs,title:'Where the ball lands',body:'Each arc sits where the ball really lands once slope and wind are counted. The club’s own distance is at one end, and how far it reaches here is at the other.',next:'Next'},
   {sec:T2,...onHole(1),cam:()=>[(courseOf(cur())?.holes[0]?.haz||[]).slice(0,2).flatMap(z=>z.p),.15,18],t:()=>tutU([...document.querySelectorAll('#haz .chip')]),title:'Hazards',body:'Each hazard ahead, an arrow pointing to it from where you stand, which side it’s on, and two numbers: the yards to reach it and the yards to carry it. Ones behind you are left out. The map has moved in on the water and the fairway bunker they’re about.',next:'Next'},
-  {sec:T2,...onHole(1),enter:()=>{target=tutLL(-6,165);update()},leave:()=>{target=null;if(map&&cur())update()},cam:()=>{const P=playerPos(),t=target,g=greenOf(0).center;return[[midpt(P,t),t,midpt(t,g)],.35,18]},t:tutMeasure,free:true,lock:'#mark,#fin,#undo,.more button',title:'Measure any spot',body:'Press and hold anywhere on the map to see how far it is, and how far is left from there to the green. Here it’s a lay-up short of the water. Drag the yellow ring to try another spot.',next:'Next'},
+  {sec:T2,...onHole(1),enter:()=>{target=tutLL(-6,165);update()},leave:()=>{target=null;if(map&&cur())update()},cam:()=>{const P=playerPos(),t=target,g=greenOf(0).center;return[[midpt(P,t),t,midpt(t,g)],.35,18]},t:tutMeasure,free:true,lock:'#mark,#pplus,#pminus,#chipb,#fin,#undo,.more button',title:'Measure any spot',body:'Press and hold anywhere on the map to see how far it is, and how far is left from there to the green. Here it’s a lay-up short of the water. Drag the yellow ring to try another spot.',next:'Next'},
   {sec:T2,...onHole(1),t:'#menu',title:'Round menu',body:'The whole-course map, the scorecard, your stats, your bag and Finish round are all in here.',next:'Next'},
-  {sec:T2,...onHole(1),enter:()=>setMore(false),t:'.ctrl',lock:'#mark,#fin,#undo,.more button',title:'Your score',body:'Your score adds itself up from the shots you mark. The bar keeps just that and Mark shot, so the map gets the room.',next:'Next'},
-  {sec:T2,...onHole(1),t:'.ctrl',lock:'#mark,#fin,#undo,.more button',title:'More under the bar',body:'Swipe up on the bar, or tap the little handle on top, to open the rest.',done:()=>MORE},
-  {sec:T2,...onHole(1),enter:()=>setMore(true),leave:()=>setMore(false),t:'#more',lock:'#mark,#fin,#undo,.more button',title:'Penalties and Undo',body:'Penalty + adds a penalty stroke and − takes one off. Undo takes back the last thing you added. Swipe down to tuck them away.',next:'Next'},
+  {sec:T2,...onHole(1),enter:()=>setMore(false),t:'.ctrl',lock:'#mark,#pplus,#pminus,#chipb,#fin,#undo,.more button',title:'Your score',body:'Your score adds itself up from the shots you mark. The bar keeps just that and Mark shot, so the map gets the room.',next:'Next'},
+  {sec:T2,...onHole(1),t:'.ctrl',lock:'#mark,#pplus,#pminus,#chipb,#fin,#undo,.more button',title:'More under the bar',body:'Swipe up on the bar, or tap the little handle on top, to open the rest.',done:()=>MORE},
+  {sec:T2,...onHole(1),enter:()=>setMore(true),leave:()=>setMore(false),t:'#more',lock:'#mark,#pplus,#pminus,#chipb,#fin,#undo,.more button',title:'Penalties and Undo',body:'Penalty + adds a penalty stroke and − takes one off. Undo takes back the last thing you added. Swipe down to tuck them away.',next:'Next'},
   /* playing hole 1 */
   {sec:T3,...onHole(1),t:tutClubs,title:'Mark your tee shot',body:()=>tutOpen()?'Carry saved this spot the moment you tapped Mark shot. Now hit, then pick the club you used. The three big clubs at the top are the ones on your swing arcs, and the rest of your bag sits below. Carry uses your pick to learn how far you hit each club.':'Tap Mark shot where you’re standing, before you swing. Pressing and holding it adds a stroke without a club.',done:()=>tutHole(1)?.shots.length>=1&&!tutOpen()},
   {sec:T3,...onHole(1),enter:()=>tutWalk(1,TUT_SPOT.drive,7000),t:'#yd',clear:true,at:'bottom',wait:true,next:'Next',title:'Walk to your ball',body:()=>TUT.walking?'The grey dot is you, walking down the fairway. Watch the yardages count down and the swing arcs move with you. The map follows along too.':'This is the heart of Carry. On the course you just walk, and everything on screen updates for where you’re standing.'},
@@ -4567,11 +4605,11 @@ const TUT_STEPS=[
   {sec:T3,...onHole(1),enter:()=>tutWalk(1,TUT_SPOT.green1,5000),t:'#yd',clear:true,at:'bottom',wait:true,next:'Next',title:'Walk to the green',body:()=>TUT.walking?'Your approach found the green, off to the right. Watch what happens as you walk onto it.':'You stepped onto the green, so Carry switched to putting by itself: the map zoomed in on the green, and the swing arcs and yardages went away. Here’s how the green works.'},
   {sec:T3,...onHole(1),t:'#yd',title:'Green slopes',body:'On the green, the top-left box reads your putt: uphill or downhill, and which way it breaks. It comes from survey heights, so trust your eyes too.',next:'Next'},
   {sec:T3,...onHole(1),t:()=>tutU(tutLayers(L_.slope)),title:'The slope map',body:'The big arrow shows which way the whole green falls. Orange marks its steepest spots, deeper where it\'s steeper.',next:'Next'},
-  {sec:T3,...onHole(1),enter:()=>{target=tutLL(...TUT_SPOT.cut1);update()},leave:()=>{target=null;if(map&&cur())update()},cam:()=>[[playerPos(),target],.6,20],t:tutMeasure,free:true,lock:'#mark,#fin,#undo,.more button',title:'Your real putt',body:'Today the hole is cut at the back left. If you ever want a putt’s length, press and hold where the flag is and Carry shows it in feet, like this. Drag the yellow ring to try it.',next:'Next'},
-  {sec:T3,...onHole(1),t:'#mark',title:'Mark each putt',body:'On the green, Mark shot becomes Mark putt. Tap it at your ball before each putt, and every putt counts. Chipping from the edge? Tap Chip instead.',done:()=>tutHole(1)?.putts>=1},
+  {sec:T3,...onHole(1),enter:()=>{target=tutLL(...TUT_SPOT.cut1);update()},leave:()=>{target=null;if(map&&cur())update()},cam:()=>[[playerPos(),target],.6,20],t:tutMeasure,free:true,lock:'#mark,#pplus,#pminus,#chipb,#fin,#undo,.more button',title:'Your real putt',body:'Today the hole is cut at the back left. If you ever want a putt’s length, press and hold where the flag is and Carry shows it in feet, like this. Drag the yellow ring to try it.',next:'Next'},
+  {sec:T3,...onHole(1),t:'#pplus',title:'Count your putts',body:'On the green the bar turns into a putt counter. Tap + for each putt. Chipping from the edge? Tap Chip instead.',done:()=>tutHole(1)?.putts>=1},
   {sec:T3,...onHole(1),enter:()=>tutWalk(1,TUT_SPOT.tap1,2500),t:'#yd',clear:true,at:'bottom',wait:true,next:'Next',title:'Walk up to it',body:()=>TUT.walking?'Your first putt stopped just short. Walk up to your ball.':'A tap-in left, and you’re standing right by the hole.'},
-  {sec:T3,...onHole(1),t:'#mark',title:'The tap-in',body:'A tap-in is a putt too, so tap Mark putt before you hit it.',done:()=>tutHole(1)?.putts>=2},
-  {sec:T3,...onHole(1),enter:()=>setMore(true),leave:()=>setMore(false),t:()=>$('#pt')?.parentElement,title:'Fixing the count',body:'Forgot to mark a putt, or marked one too many? Under the bar, the − and + change your putts at any time.',next:'Next'},
+  {sec:T3,...onHole(1),t:'#pplus',title:'The tap-in',body:'A tap-in is a putt too, so tap + for it.',done:()=>tutHole(1)?.putts>=2},
+  {sec:T3,...onHole(1),t:'#pminus',lock:'#pplus,#pminus,#chipb,#fin',title:'Fixing the count',body:'Counted one too many? Tap − to take it off.',next:'Next'},
   {sec:T3,...onHole(1),t:'#fin',title:'Holed it',body:'It dropped. Tap Mark hole standing at the hole. It adds no stroke: it marks where the hole was cut and closes the hole.',done:()=>!!HOV||cur()?.hole===1},
   {sec:T3,...onHole(1),t:'#hovc',title:'How the hole went',body:'The map pans out to the whole hole as you played it: a dot where each shot was, with its club, and your score. Tap Next hole to move on.',done:()=>cur()?.hole===1},
   /* hole 2 */
@@ -4587,7 +4625,7 @@ const TUT_STEPS=[
   {sec:T3,...onHole(2),t:'#cmgo',title:'Back to your hole',body:'Tap Back to hole at the bottom to go back to the hole you’re playing.',done:()=>!$('.cmapv')},
   {sec:T3,...onHole(2),cam:()=>[camArcs(),.1,19],t:tutClubs,title:'Hole 2 is a par 3',body:()=>tutOpen()?'Spot saved. Hit, then pick the club you used.':'From this tee the solid arc is the club that reaches the green. Tap Mark shot, then swing.',done:()=>tutHole(2)?.shots.length>=1&&!tutOpen()},
   {sec:T3,...onHole(2),enter:()=>tutWalk(2,TUT_SPOT.green2,6000),t:'#yd',clear:true,at:'bottom',wait:true,next:'Next',title:'Onto the green',body:()=>TUT.walking?'Your tee shot finished on the green. Follow the dot as it walks there.':'On the green again, off to the left this time, so Carry is back in putting view.'},
-  {sec:T3,...onHole(2),t:'#mark',title:'One putt to go',body:'Tap Mark putt for this one, and it drops.',done:()=>tutHole(2)?.putts>=1},
+  {sec:T3,...onHole(2),t:'#pplus',title:'One putt to go',body:'Tap + for this one, and it drops.',done:()=>tutHole(2)?.putts>=1},
   {sec:T3,on:()=>tab==='card'||tab==='play'&&cur()?.hole===1,fix:onHole(2).fix,t:'#fin',title:'Finish the hole',body:'It’s in. Tap Mark hole while you’re at the hole.',done:()=>!!HOV||tab==='card'},
   {sec:T3,on:()=>tab==='card'||tab==='play'&&cur()?.hole===1,fix:onHole(2).fix,t:'#hovc',title:'Last hole done',body:'After the last hole, the overview takes you to the scorecard. Tap Scorecard.',done:()=>tab==='card'},
   /* after the round */
