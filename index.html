@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.45.3">
+<html lang="en" data-version="v1.45.4">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -191,7 +191,6 @@ body.focus nav.tabs{display:none}
 .setup .cinfo{margin:-6px 0 22px;color:var(--mute)}
 .smapw{margin:-2px 0 16px;border-radius:22px;overflow:hidden;box-shadow:var(--gshadow);background:light-dark(#dfe5dc,#1b1d1c)}
 #smap{height:clamp(170px,26vh,250px);pointer-events:none}
-.hnum.sm b{width:22px;height:22px;font-size:11px}.hnum.off b{opacity:.45}
 .setup .tfst{margin:-12px 0 20px}
 .setup .cardn{margin:-14px 0 20px;line-height:1.45}.csheet .cardn{margin:10px 0 4px;line-height:1.45}
 .lbl{font-family:"Public Sans",system-ui,sans-serif;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:0 0 10px}
@@ -272,6 +271,7 @@ body.focus nav.tabs{display:none}
 .recenter{display:flex;align-items:center;gap:6px;border:0;color:var(--ink);font:700 13px "Public Sans",system-ui,sans-serif}
 /* drawn map: rough everywhere (same as the a-rough pattern), so edge holes never show bare background; the fog covers the rest */
 #map.drawn{background:#4f8236 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cg fill='%23457530'%3E%3Ccircle cx='3' cy='4' r='1.3'/%3E%3Ccircle cx='12' cy='8' r='1.1'/%3E%3Ccircle cx='7' cy='14' r='1.2'/%3E%3Ccircle cx='16' cy='16' r='1'/%3E%3C/g%3E%3C/svg%3E")}
+#smap.drawn{background:#4f8236 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cg fill='%23457530'%3E%3Ccircle cx='3' cy='4' r='1.3'/%3E%3Ccircle cx='12' cy='8' r='1.1'/%3E%3Ccircle cx='7' cy='14' r='1.2'/%3E%3Ccircle cx='16' cy='16' r='1'/%3E%3C/g%3E%3C/svg%3E")}
 .tgt{background:none;border:0}
 .tgt div{background:var(--bg);color:var(--ink);font:800 14px "Public Sans",system-ui,sans-serif;padding:3px 7px;border-radius:8px;white-space:nowrap;box-shadow:0 1px 6px rgba(0,0,0,.35);transform:translate(-50%,-130%);display:inline-block}
 .ctrl{padding:8px 10px calc(8px + var(--safe-b));display:grid;gap:8px;background:var(--bg);border-top:1px solid var(--line)}
@@ -414,7 +414,8 @@ table.sc{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;f
 .srec{margin-top:0}.srec h2{margin-bottom:2px}.srec-s{margin:0 0 12px}
 /* v1.45.2 (Jason): the stats below the handicap are a sheet that slides up over it as you scroll */
 .khcp{position:relative;z-index:0;transform-origin:50% 0;will-change:transform,opacity}
-.sover{position:relative;z-index:1;background:var(--bg);margin:20px -16px 0;padding:22px 16px 4px;border-radius:26px 26px 0 0;box-shadow:0 -1px 0 var(--line),0 -12px 28px rgba(0,0,0,.10)}
+.sover{position:relative;z-index:1;background:var(--bg);margin:20px -16px 0;padding:22px 16px 4px;border-radius:0;   /* square top edge (v1.45.4, Jason) */
+  box-shadow:0 -1px 0 var(--line),0 -12px 28px rgba(0,0,0,.10)}
 .kpi .ktr{display:block;margin-top:4px;font-size:12px}.kpi .ktr.up{color:var(--acc2)}.kpi .ktr.down{color:#c2410c}
 .sgnow{display:flex;align-items:baseline;gap:10px;margin:-2px 0 10px}.sgnow b{font:700 34px/1 var(--sysd);font-variant-numeric:tabular-nums}.sgnow span{font-size:13px;font-weight:600;color:var(--mute)}
 .sgc{width:100%;height:auto;display:block;margin:4px 0 6px;overflow:visible}
@@ -2133,16 +2134,22 @@ async function cacheTiles(c,quiet){
 /* ================= PLAY: hole view ================= */
 let map=null,L_={},target=null;
 function destroyMap(){stopGlide(false);if(map){map.remove();map=null;L_={}}if(SMAP){SMAP.m.remove();SMAP=null}}
-/* Round setup's course map (v1.45.3, Jason: "show the course map, i want to add some flare to that UI"):
-   the satellite view with every hole's line and number; the holes you pick stand out. Still, so the page scrolls */
+/* Round setup's course map (v1.45.3, Jason: "show the course map, i want to add some flare to that UI").
+   v1.45.4 (Jason): the same map as the whole-course view in a round (drawn course art when the course has
+   it, else satellite, with the fog outside the course); no hole numbers on something this small, instead
+   the holes you pick are filled in. Still, so the page scrolls */
 let SMAP=null;
 function setupMap(c,nh){
   if(SMAP){SMAP.m.remove();SMAP=null}
   const el=$('#smap');if(!el||!window.L)return;
   const m=L.map(el,{zoomControl:false,attributionControl:false,dragging:false,touchZoom:false,doubleClickZoom:false,scrollWheelZoom:false,boxZoom:false,keyboard:false,tap:false,maxZoom:18,zoomSnap:.25});
-  L.tileLayer(TILE,{maxZoom:19,maxNativeZoom:19}).addTo(m);
   const pts=[];c.holes.forEach(h=>{if(h?.line)pts.push(...h.line)});
-  if(pts.length>1)m.fitBounds(L.latLngBounds(pts),{padding:[22,22],animate:false});else m.setView(c.pos||[41.67,-71.27],15,{animate:false});
+  if(pts.length>1)m.fitBounds(L.latLngBounds(pts),{padding:[16,16],animate:false});else m.setView(c.pos||[41.67,-71.27],15,{animate:false});
+  const drawn=mapStyle(c)==='drawn';el.classList.toggle('drawn',drawn);
+  // the course art and fog draw onto the global map; lend it this one for a moment (no await in between)
+  const keep=map;map=m;
+  try{if(drawn)drawCourse(c);else L.tileLayer(TILE,{maxZoom:19,maxNativeZoom:19}).addTo(m);if(pts.length>1)drawCourseFog(c)}catch(e){}
+  finally{map=keep}
   SMAP={m,c,g:L.layerGroup().addTo(m)};
   if(!pts.length&&c.pos)L.circleMarker(c.pos,{radius:7,color:'#fff',weight:2.5,fillColor:'#d62f2f',fillOpacity:1,interactive:false}).addTo(m);
   setupMapHoles(nh);
@@ -2150,10 +2157,9 @@ function setupMap(c,nh){
 function setupMapHoles(nh){
   if(!SMAP)return;const{c,g}=SMAP;g.clearLayers();
   const on=i=>nh==='9f'?i<9:nh==='9b'?i>=9:true;
-  c.holes.forEach((h,i)=>{if(!h?.line)return;const o=on(i);
-    L.polyline(h.line,{color:'#fff',weight:o?2.5:1.5,opacity:o?.9:.3,dashArray:o?null:'4 6',interactive:false}).addTo(g);
-    if(o&&h.green)L.polygon(h.green,{color:'#fff',weight:1.5,fillOpacity:.12,interactive:false}).addTo(g);
-    L.marker(h.tee||h.line[0],{interactive:false,keyboard:false,icon:L.divIcon({className:'hnum sm'+(o?'':' off'),html:`<b>${i+1}</b>`,iconSize:[22,22]})}).addTo(g)});
+  c.holes.forEach((h,i)=>{if(!h?.line||h.line.length<2||!on(i))return;
+    let ring=null;try{ring=holeCorridor(h,greenOf(i,c),-22)}catch(e){}
+    if(ring)L.polygon(ring,{color:'#ffd166',weight:1.5,opacity:.9,fillColor:'#ffd166',fillOpacity:.28,interactive:false,lineJoin:'round'}).addTo(g)});
 }
 let lastView=null;
 function renderHole(){
@@ -2628,7 +2634,7 @@ function fieldRings(F,box,step,thr){
   return rings;
 }
 function drawCourseFog(c,W=45){
-  const hs=c.holes.map((h,i)=>h?.line?.length>1?[h,greenOf(i)]:null).filter(Boolean);if(!hs.length)return;
+  const hs=c.holes.map((h,i)=>h?.line?.length>1?[h,greenOf(i,c)]:null).filter(Boolean);if(!hs.length)return;
   const o=hs[0][0].line[0],kx=Math.cos(o[0]*RAD)*111320,ky=110540;
   const xy=p=>[(p[1]-o[1])*kx,(o[0]-p[0])*ky],ll=q=>[o[0]-q[1]/ky,o[1]+q[0]/kx]; // x east, y south (metres)
   const segs=[],discs=[];
@@ -2820,8 +2826,8 @@ function moveTo(c,z,smooth,ms){
   s.tx=tp.x;s.ty=tp.y;s.tz=z;s.w=w;
 }
 let setGreenMode=false,PVHINT=0;
-function greenOf(i){
-  const r=cur(),c=courseOf(r),h=c.holes[i],cu=c.custom?.[i];
+function greenOf(i,cc){
+  const c=cc||courseOf(cur()),h=c.holes[i],cu=c.custom?.[i];
   if(cu)return{center:cu,poly:null};
   if(h)return{center:h.green?h.center:(h.line?h.center:null),poly:h.green};
   return{center:null,poly:null};
@@ -4119,6 +4125,8 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.45.4',date:'2026-12-20',
+    changed:['The round setup map looks like the course map in a round, and fills in the holes you pick instead of numbering them.','The top edge of the recent-rounds sheet on Stats is square now.']},
   {v:'v1.45.3',date:'2026-12-20',
     changed:['Pop-up messages use up to three quarters of the screen before wrapping, and long ones show a bold headline with the details under it.',
       'Round setup shows the course map at the top, with the holes you pick standing out.',
