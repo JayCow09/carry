@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.45.8">
+<html lang="en" data-version="v1.45.9">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -795,7 +795,8 @@ nav.tabs button[aria-current=true] .ti-f{display:block}
    on the welcome card: the art behind it pans, and re-blurring every frame would cost battery */
 .wa{display:inline-block;width:13px;height:13px;vertical-align:-2px;flex:none}
 /* v1.40.0: weather and GPS share one slim bar at the top of the welcome screen */
-.wl-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;row-gap:3px;align-self:stretch;margin-top:6px;min-height:36px;padding:6px 12px;border-radius:16px;background:rgba(8,32,16,.42);border:1px solid rgba(255,255,255,.16);color:#fff;font-size:13px;text-shadow:0 1px 2px rgba(0,0,0,.35);overflow:hidden}
+.wl-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;row-gap:3px;align-self:stretch;margin-top:6px;min-height:36px;padding:6px 12px;border-radius:16px;background:var(--glass);border:1px solid var(--glass-hi);box-shadow:var(--gshadow);color:var(--ink);font-size:13px;overflow:hidden}
+/* v1.45.9 (Jason): the bar and the saved course card use the same glass as the tab bar, not dark green */
 /* v1.41.3: two rows, so nothing is cut short: the sky on top, the wind and GPS under it */
 #wx:not(.hide){display:contents}
 .wr1,.wr2{display:flex;align-items:center;gap:6px;min-width:0}
@@ -803,7 +804,7 @@ nav.tabs button[aria-current=true] .ti-f{display:block}
 #wx:not(.hide)~#gpsc{grid-column:2;grid-row:2}
 #wx.hide~#gpsc{grid-column:1/-1;justify-self:end}
 /* v1.44.4 (Jason): the town you're in, above GPS on the right of the top row */
-#wloc{grid-column:2;grid-row:1;justify-self:end;opacity:.85}.wl-bar:has(#wloc:not(.hide)) .wr1{grid-column:1}
+#wloc{grid-column:2;grid-row:1;justify-self:end;color:var(--mute)}.wl-bar:has(#wloc:not(.hide)) .wr1{grid-column:1}
 #wx.hide~#wloc{grid-row:1}#wx.hide~#gpsc{grid-row:2}
 .wl-bar:not(:has(>:not(.hide))){display:none}
 .wb{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -816,7 +817,7 @@ nav.tabs button[aria-current=true] .ti-f{display:block}
 .gpsc .sat-i{width:17px;height:17px;flex:none}.gpsc .sat-b{width:16px;height:13px;flex:none}
 .gpsc .gw{font-weight:700}
 .sat-b rect{fill:currentColor}.sat-b rect.off{opacity:.28}
-.gpsc.lv4 .sat-b,.gpsc.lv3 .sat-b{color:#9be37a}.gpsc.lv2 .sat-b{color:#ffd166}.gpsc.lv1 .sat-b,.gpsc.lv0 .sat-b{color:#ff9f6b}
+.gpsc.lv4 .sat-b,.gpsc.lv3 .sat-b{color:light-dark(#4f8236,#9be37a)}.gpsc.lv2 .sat-b{color:light-dark(#9a6a00,#ffd166)}.gpsc.lv1 .sat-b,.gpsc.lv0 .sat-b{color:light-dark(#c2410c,#ff9f6b)}
 .chip.sat{display:flex;align-items:center;gap:4px;padding:5px 10px;color:var(--ink)}.chip.sat .sat-i{width:17px;height:17px}.chip.sat .sat-b{width:17px;height:14px;color:var(--acc2)}
 .chip.sat.warn,.chip.sat.warn .sat-b{color:var(--warn)}
 .chip.wind{display:flex;align-items:center;gap:5px;color:var(--ink);font-variant-numeric:tabular-nums}
@@ -825,12 +826,12 @@ nav.tabs button[aria-current=true] .ti-f{display:block}
 .chip.wind i{font-style:normal;color:var(--mute);font-weight:600}
 /* quick launch (v1.32.0): a glass row above the main button, the last course you set up */
 .wl-foot{position:relative}
-.wl-quick{width:100%;display:flex;align-items:center;gap:12px;margin-bottom:12px;padding:12px 48px 12px 14px;border-radius:20px;background:rgba(8,32,16,.55);border:1px solid rgba(255,255,255,.2);color:#fff;text-align:left;box-shadow:0 8px 24px rgba(0,0,0,.25)}
-.wl-quick svg{width:30px;height:30px;flex:none;color:#fff}
+.wl-quick{width:100%;display:flex;align-items:center;gap:12px;margin-bottom:12px;padding:12px 48px 12px 14px;border-radius:20px;background:var(--glass);border:1px solid var(--glass-hi);color:var(--ink);text-align:left;box-shadow:var(--gshadow)}
+.wl-quick svg{width:30px;height:30px;flex:none;color:var(--acc2)}
 .wl-quick span{flex:1;min-width:0;display:grid}
 .wl-quick b{font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wl-quick small{font-size:13px;opacity:.85}
-.wl-qx{position:absolute;top:13px;right:8px;width:36px;height:36px;border-radius:18px;color:#fff;opacity:.75;font-size:22px;line-height:1}
+.wl-quick small{font-size:13px;color:var(--mute)}
+.wl-qx{position:absolute;top:13px;right:8px;width:36px;height:36px;border-radius:18px;color:var(--mute);font-size:22px;line-height:1}
 /* Saved for later (v1.35.0): count badge when several are saved, and the picker sheet */
 .wl-n{position:absolute;top:50%;right:14px;transform:translateY(-50%);min-width:28px;height:28px;padding:0 8px;border-radius:14px;background:var(--acc);color:#fff;font:700 15px/28px system-ui,sans-serif;font-style:normal;text-align:center}
 .lt-list{display:grid;gap:8px}
@@ -4202,6 +4203,7 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.45.9',date:'2026-12-20',changed:['On the Play screen, the weather bar and your saved course card now use the same light glass as the tab bar (dark glass in dark mode), so they match the rest of the app.']},
   {v:'v1.45.8',date:'2026-12-20',
     fixed:['The round setup map keeps some room inside the card’s edges, so the course isn’t cut off by the frame.']},
   {v:'v1.45.7',date:'2026-12-20',
