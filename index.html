@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.45.2">
+<html lang="en" data-version="v1.45.3">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -189,6 +189,10 @@ body.focus nav.tabs{display:none}
 .ld-acts{display:grid;gap:10px;width:100%;max-width:360px;margin-top:6px}
 /* round setup */
 .setup .cinfo{margin:-6px 0 22px;color:var(--mute)}
+.smapw{margin:-2px 0 16px;border-radius:22px;overflow:hidden;box-shadow:var(--gshadow);background:light-dark(#dfe5dc,#1b1d1c)}
+#smap{height:clamp(170px,26vh,250px);pointer-events:none}
+.hnum.sm b{width:22px;height:22px;font-size:11px}.hnum.off b{opacity:.45}
+.setup .tfst{margin:-12px 0 20px}
 .setup .cardn{margin:-14px 0 20px;line-height:1.45}.csheet .cardn{margin:10px 0 4px;line-height:1.45}
 .lbl{font-family:"Public Sans",system-ui,sans-serif;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:0 0 10px}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin-bottom:26px}
@@ -562,8 +566,9 @@ body:has(.view.play)::after{display:none}
 .chip{background:var(--glass);border:1px solid var(--glass-hi);box-shadow:0 2px 10px rgba(0,0,0,.15)}
 .chip.warn{color:var(--warn)}
 .tgt div{border-radius:10px}
-.toast{border-radius:18px;bottom:calc(96px + var(--safe-b));background:var(--glass);color:var(--ink);border:1px solid var(--glass-hi);box-shadow:var(--gshadow);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);font-weight:650;line-height:1.35;max-width:calc(100vw - 32px);box-sizing:border-box;text-align:center;padding:11px 16px}
-.toast.card{width:min(340px,calc(100vw - 32px));text-align:left;padding:12px 14px 10px;cursor:pointer}
+.toast{border-radius:18px;bottom:calc(96px + var(--safe-b));background:var(--glass);color:var(--ink);border:1px solid var(--glass-hi);box-shadow:var(--gshadow);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);font-weight:650;line-height:1.35;max-width:calc(100vw - 32px);box-sizing:border-box;text-align:center;padding:11px 16px;width:max-content;max-width:75vw}
+.toast.hb{text-align:left;padding:11px 16px 12px}.toast .th{display:block;font-weight:800;font-size:15px}.toast .tb{display:block;font-weight:550;font-size:13px;color:var(--mute);margin-top:3px}
+.toast.card{width:min(340px,calc(100vw - 32px));max-width:none;text-align:left;padding:12px 14px 10px;cursor:pointer}
 .toast.card .tc-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding-bottom:8px;margin-bottom:2px;border-bottom:1px solid color-mix(in srgb,var(--ink) 12%,transparent);font-size:15px}
 .toast.card .tc-h b{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}.toast.card .tc-m{font-size:13px;font-weight:600;color:var(--mute)}
 .toast.card .tc-r{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid color-mix(in srgb,var(--ink) 7%,transparent)}
@@ -639,7 +644,7 @@ body.inround .toast{bottom:calc(190px + var(--safe-b))}
 .addc input:focus{outline:none}
 .addc .btn{flex:none;min-height:44px;padding:0 20px;border-radius:22px}
 .toast.undo>span{overflow:hidden;text-overflow:ellipsis}
-.toast.undo{display:flex;align-items:center;gap:14px;white-space:nowrap;max-width:calc(100vw - 32px);padding:8px 8px 8px 16px}
+.toast.undo{display:flex;align-items:center;gap:14px;white-space:nowrap;max-width:calc(100vw - 32px);width:auto;padding:8px 8px 8px 16px}
 .toast.undo button{color:var(--acc);font-weight:800;padding:6px 12px;border-radius:14px;background:color-mix(in srgb,var(--acc) 13%,transparent)}
 :root[data-theme=sun] .ctile .cfront,:root[data-theme=sun] .bagsum span{border:0}
 :root[data-theme=sun] .cicon{background:#fff;border:0;color:var(--acc)}
@@ -1196,7 +1201,15 @@ function thin(p,m=3){const o=[];for(const q of p){if(!o.length||hav(o[o.length-1
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r0=v=>v==null?'–':Math.round(v);
-function toast(m,ms){const t=document.createElement('div');t.className='toast';t.textContent=m;t.remove=()=>gone(t);document.body.appendChild(t);setTimeout(()=>t.remove(),ms||2200)}
+/* v1.45.3 (Jason): a long message gets a header with the point and a smaller body with the details. Pass
+   {h,b}, or a string: past TOAST_SPLIT characters it splits at its first ". " or " · " */
+const TOAST_SPLIT=56;
+function toastParts(m){if(m&&typeof m==='object')return[m.h,m.b||''];m=String(m);if(m.length<=TOAST_SPLIT)return[m,''];
+  const a=m.indexOf('. '),b=m.indexOf(' · '),i=[a,b].filter(x=>x>0).sort((x,y)=>x-y)[0];if(i==null)return[m,''];
+  const rest=m.slice(i+(i===a?2:3)).trim();return[m.slice(0,i).replace(/\.$/,''),rest.charAt(0).toUpperCase()+rest.slice(1)]}
+function toast(m,ms){const t=document.createElement('div'),[h,b]=toastParts(m);t.className='toast'+(b?' hb':'');
+  if(b){t.innerHTML='<b class="th"></b><span class="tb"></span>';t.firstChild.textContent=h;t.lastChild.textContent=b}else t.textContent=h;
+  t.remove=()=>gone(t);document.body.appendChild(t);setTimeout(()=>t.remove(),ms||(b?Math.min(7000,3000+b.length*40):2200))}
 function sheet(html,onMount){const s=document.createElement('div');s.className='sheet';s.remove=()=>gone(s);s.innerHTML=`<div role="dialog"><button class="sx" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button><div class="sbody">${html}</div></div>`;s.querySelector('.sx').onclick=()=>s.remove();{const f=s.querySelector('.sbody .spin');if(f)s.firstChild.appendChild(f)}s.addEventListener('click',e=>{if(e.target===s)s.remove()});document.body.appendChild(s);onMount&&onMount(s);return s}
 /* ================= motion =================
    Screens animate in when #main gets a new screen: in the direction you went (tabs left/right,
@@ -1648,7 +1661,7 @@ async function runQueue(){
       cacheTiles(S.courses[job.id],true).then(n=>{toast(n?`${job.name} is ready offline (${n} map tiles)`:`${job.name} saved. Map tiles didn't download, try again on Wi-Fi`);
         // v1.44.0: a course added from Settings › Courses also gets its tees, and says so if it can't
         if(job.tees)setTimeout(()=>{const sc=S.courses[job.id];autoTees(sc,x=>{toast(`${job.name}: ${teeNote(x)}`);refreshLaterViews()},e=>toast(`${job.name}: ${teeErr(e)}`,6000),
-          ()=>toast(`The course database has no tees for ${job.name}. Its page in Settings › Courses links the USGA lookup.`,6000))},2600)});
+          ()=>toast(`No tees found for ${job.name}. The course database has none yet. Its page in Settings › Courses links the USGA lookup.`,6000))},2600)});
     }
     if(tab==='set')refreshLaterViews();
     if(tab==='play'&&!cur()&&pstep==='find'&&!busy){showList();renderSaved()}
@@ -1967,12 +1980,12 @@ function autoTees(c,after,onErr,onMiss){
 }
 /* the course sheet's Find tees online: picks by itself when it can, else lists the matches */
 async function findTees(c,b,done){
-  if(!teeApiOn()){toast(navigator.onLine===false?'You’re offline, so Carry didn’t ask the course database. Try again with signal.':'The tee lookup has no Worker address, so Carry didn’t ask.',4500);return}
+  if(!teeApiOn()){toast(navigator.onLine===false?'Can’t look up tees offline. Try again once you have signal.':'Tee lookup isn’t set up. It has no Worker address, so Carry didn’t ask.',4500);return}
   const t0=b.textContent;b.disabled=true;b.textContent='Looking…';
   try{const {pick,list,far}=await lookupTees(c);
     if(pick){const n=await applyTees(c,pick.id);done(n);return}
     if(!list.length){c.teeMiss=Date.now();save();const f=far[0],where=f&&[f.city,f.state].filter(Boolean).join(', ');
-      toast((f?`The course database has no listing near this course. The only one with this name is in ${where||'another area'}.`:'No match for this course in the course database.')+' The USGA course rating lookup has most courses.',6000);return}
+      toast((f?`No listing near this course. The course database’s only one with this name is in ${where||'another area'}.`:'No match for this course. The course database doesn’t list it.')+' The USGA course rating lookup has most courses.',6000);return}
     sheet(`<h3>Which course is it?</h3><p class="small muted" style="margin:-4px 0 12px">Pick ${esc(c.name)} from the course database.</p>
       <div class="list">${list.slice(0,8).map((x,i)=>`<button class="item" data-tm="${i}"><span><b>${esc(x.name&&x.club&&x.name!==x.club?`${x.club} · ${x.name}`:x.club||x.name)}</b><span class="cplace">${esc([x.city,x.state].filter(Boolean).join(', '))}${x.km!=null?` · ${(m=>m<10?m.toFixed(1):Math.round(m))(x.km/1.609)} miles away`:''}</span></span></button>`).join('')}</div>
       <button class="btn ghost" id="tmno" style="width:100%;margin-top:8px">None of these</button>`,el=>{
@@ -2031,13 +2044,14 @@ function renderSetup(){
   const later=isLater(c.id);
   $('#main').innerHTML=`<section class="view pflow setup">
     <header class="phead"><button class="back" id="back" aria-label="Back">‹</button><div><p class="eyebrow">Round setup</p><h1>${esc(c.name)}</h1></div></header>
+    <div class="smapw"><div id="smap" aria-label="Map of ${esc(c.name)}" role="img"></div></div>
     <p class="cinfo">${mapped?`${holeCount(c)?holeCount(c)+'-hole course · ':''}${mapped===slots?mapped:`${mapped} of ${slots}`} holes mapped${par&&c.holes.every((h,i)=>h.par||k0?.holes[i]?.par)?` · par ${par}`:''}${c.holes.some(h=>h.line&&!h.green)?' · some greens missing':''}${mapped<slots?'. The others play with GPS and Set green':''}`:'No hole map for this course yet. You can still play: press and hold the map for a distance to any spot, and tap Set green on a hole to get yardages there. Greens you set are saved for next time.'}</p>
     <p class="small muted cardn" id="cardn" hidden></p>
     <h2 class="lbl">Holes</h2>
     <div class="seg" role="radiogroup" aria-label="Holes">${ch.map(([v,l])=>`<button role="radio" data-nh="${v}" aria-checked="${v===nh}">${l}</button>`).join('')}</div>
     <h2 class="lbl">Tees</h2>
     <div class="tees" id="tees" role="group" aria-label="Tees"></div>
-    ${TEE_API&&!c.demo?'<div class="tees small tfrow"><button id="tfs">Find tees online</button></div>':''}
+    <p class="small muted tfst" id="tfst" hidden>Looking up tees…</p>
     <h2 class="lbl" id="crl">Course rating and slope</h2>
     <div class="two big"><div class="field"><label for="cr">Rating</label><input id="cr" type="number" step="0.1" inputmode="decimal" placeholder="69.8"></div>
       <div class="field"><label for="sl">Slope</label><input id="sl" type="number" inputmode="numeric" placeholder="121"></div></div>
@@ -2073,13 +2087,15 @@ function renderSetup(){
   $('#cr').onchange=stash;$('#sl').onchange=stash;
   drawTees();fill();
   /* v1.44.0 (Jason): the first lookup for a course runs by itself while setup opens, shows on the button, and says what came of it */
-  const here=()=>pcourse===c&&$('#tees'),tfs=$('#tfs');
+  const here=()=>pcourse===c&&$('#tees');
   const pr=autoTees(c,n=>{if(here()){drawTees();fill();toast(teeNote(n))}},e=>{if(here())toast(teeErr(e),5000)},
-    ()=>{if(here())toast(`The course database has no tees for ${c.name}. Type them from the scorecard, or find them in the USGA course rating lookup.`,6000)});
-  if(pr&&tfs){tfs.disabled=true;tfs.textContent='Looking up tees…';pr.finally(()=>{if(tfs.isConnected){tfs.disabled=false;tfs.textContent='Find tees online'}})}
-  if(tfs)tfs.onclick=()=>{stash();findTees(c,tfs,n=>{if(!here())return;drawTees();fill();toast(n.empty?'The course database has this course, but no tee numbers for it yet. Try the USGA course rating lookup.':n.added+n.filled?teeNote(n):'Your tees already have these numbers.',n.empty?6000:undefined)})};
+    ()=>{if(here())toast(`No tees found for ${c.name}. Type them from the scorecard, or find them in the USGA course rating lookup.`,6000)});
+  /* v1.45.3 (Jason): no Find tees online here, since the lookup above runs by itself; a quiet line shows while it
+     does. Picking among several matches, or asking again sooner, is on the course's page in Settings › Courses */
+  if(pr){const st=$('#tfst');st.hidden=false;pr.finally(()=>{if(st.isConnected)st.hidden=true})}
   $('#back').onclick=()=>playStep('find');
-  document.querySelectorAll('[data-nh]').forEach(b=>b.onclick=()=>{nh=b.dataset.nh;document.querySelectorAll('[data-nh]').forEach(x=>x.setAttribute('aria-checked',x===b))});
+  setupMap(c,nh);
+  document.querySelectorAll('[data-nh]').forEach(b=>b.onclick=()=>{nh=b.dataset.nh;document.querySelectorAll('[data-nh]').forEach(x=>x.setAttribute('aria-checked',x===b));setupMapHoles(nh)});
   $('#comp').onchange=e=>{S.settings.comp=e.target.checked;$('#comprow').hidden=!e.target.checked;save()};
   $('#comparcs').onchange=e=>{S.settings.compArcs=e.target.checked;save()};
   $('#tee').onclick=()=>{keep();teeOff(c,nh)};
@@ -2116,7 +2132,29 @@ async function cacheTiles(c,quiet){
 
 /* ================= PLAY: hole view ================= */
 let map=null,L_={},target=null;
-function destroyMap(){stopGlide(false);if(map){map.remove();map=null;L_={}}}
+function destroyMap(){stopGlide(false);if(map){map.remove();map=null;L_={}}if(SMAP){SMAP.m.remove();SMAP=null}}
+/* Round setup's course map (v1.45.3, Jason: "show the course map, i want to add some flare to that UI"):
+   the satellite view with every hole's line and number; the holes you pick stand out. Still, so the page scrolls */
+let SMAP=null;
+function setupMap(c,nh){
+  if(SMAP){SMAP.m.remove();SMAP=null}
+  const el=$('#smap');if(!el||!window.L)return;
+  const m=L.map(el,{zoomControl:false,attributionControl:false,dragging:false,touchZoom:false,doubleClickZoom:false,scrollWheelZoom:false,boxZoom:false,keyboard:false,tap:false,maxZoom:18,zoomSnap:.25});
+  L.tileLayer(TILE,{maxZoom:19,maxNativeZoom:19}).addTo(m);
+  const pts=[];c.holes.forEach(h=>{if(h?.line)pts.push(...h.line)});
+  if(pts.length>1)m.fitBounds(L.latLngBounds(pts),{padding:[22,22],animate:false});else m.setView(c.pos||[41.67,-71.27],15,{animate:false});
+  SMAP={m,c,g:L.layerGroup().addTo(m)};
+  if(!pts.length&&c.pos)L.circleMarker(c.pos,{radius:7,color:'#fff',weight:2.5,fillColor:'#d62f2f',fillOpacity:1,interactive:false}).addTo(m);
+  setupMapHoles(nh);
+}
+function setupMapHoles(nh){
+  if(!SMAP)return;const{c,g}=SMAP;g.clearLayers();
+  const on=i=>nh==='9f'?i<9:nh==='9b'?i>=9:true;
+  c.holes.forEach((h,i)=>{if(!h?.line)return;const o=on(i);
+    L.polyline(h.line,{color:'#fff',weight:o?2.5:1.5,opacity:o?.9:.3,dashArray:o?null:'4 6',interactive:false}).addTo(g);
+    if(o&&h.green)L.polygon(h.green,{color:'#fff',weight:1.5,fillOpacity:.12,interactive:false}).addTo(g);
+    L.marker(h.tee||h.line[0],{interactive:false,keyboard:false,icon:L.divIcon({className:'hnum sm'+(o?'':' off'),html:`<b>${i+1}</b>`,iconSize:[22,22]})}).addTo(g)});
+}
 let lastView=null;
 function renderHole(){
   // the panel under the bar stays as you left it while you play the hole (v1.41.0, Jason: "if the user
@@ -3763,7 +3801,7 @@ function courseSheet(id){
     el.querySelector('#taddb').onclick=()=>teePicker(c,[...tb.querySelectorAll('tr')].map(t=>t.dataset.t),(n,col)=>{
       const had=[...tb.querySelectorAll('tr')].find(t=>t.dataset.t===n);if(had)return had.querySelector('input').focus();
       if(col)pend[n]=col;el.querySelector('#tnone').hidden=true;tb.insertAdjacentHTML('beforeend',row(n,null));const tr=tb.lastElementChild;bind(tr);wire(tr);dragSort(tb,moveRow,'tr');tr.querySelector('input').focus()});
-    const tf=el.querySelector('#tfind');if(tf)tf.onclick=()=>findTees(c,tf,n=>{el.remove();courseSheet(id);toast(n.empty?'The course database has this course, but no tee numbers for it yet. Try the USGA lookup below.':n.added+n.filled?teeNote(n):'Your tees already have these numbers.',n.empty?6000:undefined)});
+    const tf=el.querySelector('#tfind');if(tf)tf.onclick=()=>findTees(c,tf,n=>{el.remove();courseSheet(id);toast(n.empty?'No tee numbers yet. The course database has this course, but not its tees. Try the USGA lookup below.':n.added+n.filled?teeNote(n):'Your tees already have these numbers.',n.empty?6000:undefined)});
     el.querySelector('#csplay').onclick=()=>{el.remove();pcourse=c;pstep='setup';go('play')};
     el.querySelector('#cslater').onclick=()=>{if(isLater(c.id)){el.remove();removeLater(c.id)}else{addLater(c,c.lastHoles&&holeChoices(c).some(o=>o[0]===c.lastHoles)?c.lastHoles:holeChoices(c)[0][0]);el.remove();refreshLaterViews();toast('Saved for later: tee off from the Play screen')}};
     el.querySelector('#csdel').onclick=()=>confirm2(`Delete ${c.name}? Its rounds and scores are kept.${handOnly(c).length?` ${handOnly(c).join(' and ').replace(/^./,x=>x.toUpperCase())} go with it.`:''}`,()=>{el.remove();deleteSaved(c.id,null)});
@@ -4081,6 +4119,10 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.45.3',date:'2026-12-20',
+    changed:['Pop-up messages use up to three quarters of the screen before wrapping, and long ones show a bold headline with the details under it.',
+      'Round setup shows the course map at the top, with the holes you pick standing out.',
+      'Round setup no longer has Find tees online, since Carry looks tees up by itself. The course’s page in Settings › Courses still has it.']},
   {v:'v1.45.2',date:'2026-12-20',
     changed:['On Stats, your recent rounds sit in their own section under the handicap, and it slides up over the handicap as you scroll.']},
   {v:'v1.45.1',date:'2026-12-20',
@@ -4357,7 +4399,7 @@ const TUT_STEPS=[
   {sec:T1,...onPlay('setup'),t:'.seg',title:'How many holes',body:'On a real course you pick all 18, the front 9 or the back 9. Practice Links only has 2.',next:'Next'},
   {sec:T1,...onPlay('setup'),t:'#tees',title:'Pick your tees',body:'Tap the tees you’re playing today, White or Blue.',done:()=>!!$('#tees [aria-pressed=true]')},
   {sec:T1,...onPlay('setup'),t:'.two.big',title:'Rating and slope',body:'They come with the tees, and Carry uses them to work out your handicap. For most courses Carry fills them in from a course database, with each hole’s par and difficulty. Change them here if your scorecard says something different.',next:'Next'},
-  {sec:T1,...onPlay('setup'),t:'.two.big',title:'Tees not found?',body:'Find tees online asks the course database again. If it has nothing, try the USGA course rating lookup: pick the state and search one short word of the name, like “Pebble”.',next:'Next'},
+  {sec:T1,...onPlay('setup'),t:'.two.big',title:'Tees not found?',body:'Carry asks the course database for tees by itself. If it has nothing, try the USGA course rating lookup: pick the state and search one short word of the name, like “Pebble”.',next:'Next'},
   {sec:T1,...onPlay('setup'),t:'.two.big',title:'Only on this phone',body:'Tees you type in are kept only on this phone. Settings › Courses tags those courses, so you know which to keep and which you can delete and add back.',next:'Next'},
   {sec:T1,...onPlay('setup'),t:'.tgrp',title:'Tournament mode',body:'Playing in a competition? Switch this on before you tee off. It turns off what the rules count as advice: club picks, plays-like, wind and green slopes. Leave it off today.',next:'Next'},
   {sec:T1,...onPlay('setup'),t:'#later',title:'Save for later',body:'Setting up before you get to the course? This puts it on your home screen, ready to tee off in one tap. You don’t need it today.',next:'Next'},
@@ -4582,7 +4624,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 go('play');
 setTimeout(checkWhatsNew,700);
 setTimeout(runQueue,1500);
-window.__yb={fmtBytes,shotDistances,clubAverages,fillWelcomeLoc,mergeTees,lookupTees,courseBits,cardFor,cardCheck,cardNote, // hooks for automated tests only; nothing in the app calls these
+window.__yb={toastParts,fmtBytes,shotDistances,clubAverages,fillWelcomeLoc,mergeTees,lookupTees,courseBits,cardFor,cardCheck,cardNote, // hooks for automated tests only; nothing in the app calls these
   get S(){return S},get map(){return map},slopeArrows,slopeRead,slopeSteep,slopeWords,walkOpen,walkClose,get walk(){return WALK},gpsLevel,playsLike,plWhy,get target(){return target},get tut(){return TUT},tutBack,get tab(){return tab},go,tutStart,tutEnd,tutNext,ROT,turn,courseOf,cur,screenPt,playerPos,greenOf,buildCourse,fmb,frontCarry,handicap,clubAverages,setPreview(p){preview=true;previewPos=p;update()},holeAt,autoHole,PV,AH,setLive(p,a){me=p;acc=a??5;preview=false;previewWhy=null;forceLive=true;onGPS()}};
 }
 </script>
