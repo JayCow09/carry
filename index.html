@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.45.9">
+<html lang="en" data-version="v1.46.0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -119,8 +119,6 @@ nav.tabs svg{width:22px;height:22px}
 .item .cplace{display:block;font-size:14px;color:var(--ink);opacity:.75;margin-top:1px}
 .item .cplace[hidden]{display:none}
 /* courses already saved on the phone stand out: they're the ones you play */
-.item.saved{background:var(--acc);color:var(--on-acc)}
-.item.saved .cplace,.item.saved .muted{color:var(--on-acc);opacity:.85}
 .item2{display:flex;gap:6px;align-items:stretch}
 .item2 .item{flex:1}
 .item2 .pre{flex:none;width:78px;border-radius:12px;background:var(--panel);font-weight:700;font-size:13px;color:var(--acc2);line-height:1.15}
@@ -1650,7 +1648,7 @@ function searchingUI(msg){
 }
 function courseItem(c){
   const have=mappedN(S.courses[c.id])||(S.courses[c.id]?.loaded?-1:0),q=S.queue.find(x=>x.id===c.id);
-  return`<div class="item2"><button class="item${have?' saved':''}" data-cid="${esc(c.id)}"><span><b>${esc(c.name)}</b><span class="cplace" data-pl="${esc(c.id)}"${placeFor(c)?'':' hidden'}>${esc(placeFor(c))}</span><span class="muted small">${(c.d/1609).toFixed(1)} mi away${have?` · saved${have>0?`, ${have} holes mapped`:''}`:q?' · saving':c.nohole?' · no hole map in OpenStreetMap, play with GPS':''}</span></span><span>›</span></button></div>`}
+  return`<div class="item2"><button class="item" data-cid="${esc(c.id)}"><span><b>${esc(c.name)}${have?' <span class="tag dl">Downloaded</span>':''}</b><span class="cplace" data-pl="${esc(c.id)}"${placeFor(c)?'':' hidden'}>${esc(placeFor(c))}</span><span class="muted small">${(c.d/1609).toFixed(1)} mi away${have?'':q?' · saving':c.nohole?' · no hole map in OpenStreetMap, play with GPS':''}</span></span><span>›</span></button></div>`}
 function bindCourseList(){
   document.querySelectorAll('[data-cid]').forEach(b=>b.onclick=()=>pickCourse(found.find(c=>c.id===b.dataset.cid)));
 }
@@ -4203,6 +4201,7 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.46.0',date:'2026-12-20',changed:['In Choose a course, a course you already have is a plain card like the rest, with a small green Downloaded tag by its name. Its bottom line shows only the distance.']},
   {v:'v1.45.9',date:'2026-12-20',changed:['On the Play screen, the weather bar and your saved course card now use the same light glass as the tab bar (dark glass in dark mode), so they match the rest of the app.']},
   {v:'v1.45.8',date:'2026-12-20',
     fixed:['The round setup map keeps some room inside the card’s edges, so the course isn’t cut off by the frame.']},
