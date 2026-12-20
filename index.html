@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.45.6">
+<html lang="en" data-version="v1.45.7">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -189,7 +189,7 @@ body.focus nav.tabs{display:none}
 .ld-acts{display:grid;gap:10px;width:100%;max-width:360px;margin-top:6px}
 /* round setup */
 .setup .cinfo{margin:-6px 0 22px;color:var(--mute)}
-.smapw{position:relative;height:clamp(170px,26vh,250px);margin:-2px 0 16px;border-radius:22px;overflow:hidden;box-shadow:var(--gshadow);background:light-dark(#dfe5dc,#1b1d1c)}
+.smapw{position:relative;height:clamp(170px,26vh,250px);margin:-2px 0 16px;border-radius:22px;overflow:hidden;box-shadow:var(--gshadow);background:light-dark(#eceeeb,#1b1d1c)}
 #smap{position:absolute;inset:0;pointer-events:none;transform-origin:50% 50%}
 .setup .tfst{margin:-12px 0 20px}
 .setup .cardn{margin:-14px 0 20px;line-height:1.45}.csheet .cardn{margin:10px 0 4px;line-height:1.45}
@@ -2184,15 +2184,15 @@ function setupMap(c,nh){
 }
 /* the picked holes' corridors merged into one shape (the outline of a distance field, as the whole-course fog
    does), which the dimming leaves clear (v1.45.6) */
-function selRings(c,idx,W=26){
+function selRings(c,idx,W=45){   // the same corridor as the whole-course fog (v1.45.7), so nothing shows past it
   const hs=idx.map(i=>[c.holes[i],greenOf(i,c)]).filter(([h])=>h?.line?.length>1);if(!hs.length)return[];
   const o=hs[0][0].line[0],kx=Math.cos(o[0]*RAD)*111320,ky=110540;
   const xy=p=>[(p[1]-o[1])*kx,(o[0]-p[0])*ky],ll=q=>[o[0]-q[1]/ky,o[1]+q[0]/kx];
   const segs=[],discs=[];
   hs.forEach(([h,g])=>{const pts=[...h.line];if(g?.center&&hav(pts[pts.length-1],g.center)>10)pts.push(g.center);
     const P=pts.map(xy);for(let i=0;i<P.length-1;i++)segs.push([...P[i],...P[i+1]]);
-    const gc=g?.center||pts[pts.length-1],gr=g?.poly?Math.max(...g.poly.map(q=>hav(q,gc))):16;discs.push([...xy(gc),Math.max(W,gr+12)])});
-  const all=[...segs.flatMap(s=>[[s[0],s[1]],[s[2],s[3]]]),...discs],M=W+40,step=7;
+    const gc=g?.center||pts[pts.length-1],gr=g?.poly?Math.max(...g.poly.map(q=>hav(q,gc))):18;discs.push([...xy(gc),Math.max(W,gr+25)])});
+  const all=[...segs.flatMap(s=>[[s[0],s[1]],[s[2],s[3]]]),...discs],M=W+40,step=6;
   const box=[Math.min(...all.map(q=>q[0]))-M,Math.min(...all.map(q=>q[1]))-M,Math.max(...all.map(q=>q[0]))+M,Math.max(...all.map(q=>q[1]))+M];
   const nx=Math.ceil((box[2]-box[0])/step)+1,ny=Math.ceil((box[3]-box[1])/step)+1,F=new Float32Array(nx*ny);
   for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const x=box[0]+i*step,y=box[1]+j*step;let m=1e9;
@@ -2209,7 +2209,9 @@ function setupMapHoles(nh){
   let rings=[];try{rings=selRings(c,idx)}catch(e){}
   if(!rings.length)return;
   const o=rings[0][0],d=.2,outer=[[o[0]-d,o[1]-d*1.4],[o[0]-d,o[1]+d*1.4],[o[0]+d,o[1]+d*1.4],[o[0]+d,o[1]-d*1.4]],dk=darkUI();
-  L.polygon([outer,...rings],{stroke:false,fillRule:'evenodd',fillColor:dk?'#0d0f0e':'#ffffff',fillOpacity:dk?.62:.58,interactive:false,className:'sdim'}).addTo(g);
+  /* v1.45.7 (Jason: "get rid of the white overrun" and "the color should be the same as the background color of the map container"):
+     the wash is the card's own colour (the fog's), mostly opaque, so the holes you didn't pick sink into the card */
+  L.polygon([outer,...rings],{stroke:false,fillRule:'evenodd',fillColor:dk?'#1b1d1c':'#eceeeb',fillOpacity:.84,interactive:false,className:'sdim'}).addTo(g);
 }
 let lastView=null;
 function renderHole(){
@@ -4197,6 +4199,8 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.45.7',date:'2026-12-20',
+    fixed:['On the round setup map, the holes you didn’t pick sink into the card’s colour, with no pale band around them.']},
   {v:'v1.45.6',date:'2026-12-20',
     changed:['Try it: the band at the top of Stats, Bag and Settings shows mown fairway stripes. Settings › Display › Page headers switches back to plain green.',
       'The round setup map turns the course to fill its box, and fades the holes you didn’t pick into the background.']},
