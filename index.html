@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.45.7">
+<html lang="en" data-version="v1.45.8">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -2163,14 +2163,17 @@ function setupMap(c,nh){
   if(SMAP){SMAP.m.remove();SMAP=null}
   const el=$('#smap'),w=el?.parentElement;if(!el||!w||!window.L)return;
   const pts=[];c.holes.forEach(h=>{if(h?.line)pts.push(...h.line)});
-  const W=w.clientWidth||340,H=w.clientHeight||200,pad=14,a=pts.length>1?bestTurn(pts,W-2*pad,H-2*pad):0,D=Math.ceil(Math.hypot(W,H))+2;
+  const W=w.clientWidth||340,H=w.clientHeight||200,pad=18,a=pts.length>1?bestTurn(pts,W-2*pad,H-2*pad):0,D=Math.ceil(Math.hypot(W,H))+2;
   el.style.cssText=`width:${D}px;height:${D}px;left:${(W-D)/2}px;top:${(H-D)/2}px;transform:rotate(${a}deg)`;
   const m=L.map(el,{zoomControl:false,attributionControl:false,dragging:false,touchZoom:false,doubleClickZoom:false,scrollWheelZoom:false,boxZoom:false,keyboard:false,tap:false,maxZoom:18,zoomSnap:0});
   if(pts.length>1){const z0=16,r=a*Math.PI/180,P=pts.map(q=>L.CRS.EPSG3857.latLngToPoint(L.latLng(q),z0)),
       R=P.map(p=>[p.x*Math.cos(r)-p.y*Math.sin(r),p.x*Math.sin(r)+p.y*Math.cos(r)]),
       x0=Math.min(...R.map(q=>q[0])),x1=Math.max(...R.map(q=>q[0])),y0=Math.min(...R.map(q=>q[1])),y1=Math.max(...R.map(q=>q[1])),
       cx=(x0+x1)/2,cy=(y0+y1)/2,ux=cx*Math.cos(-r)-cy*Math.sin(-r),uy=cx*Math.sin(-r)+cy*Math.cos(-r),
-      z=Math.min(18,z0+Math.log2(Math.min((W-2*pad)/(x1-x0||1),(H-2*pad)/(y1-y0||1))));
+      mpp=40075016*Math.cos(pts[0][0]*RAD)/(256*2**z0),ex=2*72/mpp,                       // the drawn course reaches ~70 m past the hole lines
+      z=Math.min(18,z0+Math.log2(Math.min((W-2*pad)/((x1-x0)+ex||1),(H-2*pad)/((y1-y0)+ex||1))));
+    /* v1.45.8 (Jason: "some padding on the edges of the map so the map doesn't get cut off by the frame"): the fit counts the
+       course's grass and fog edge, not just the hole lines, and keeps pad px clear inside the card on every side */
     m.setView(L.CRS.EPSG3857.pointToLatLng(L.point(ux,uy),z0),z,{animate:false})}
   else m.setView(c.pos||[41.67,-71.27],15,{animate:false});
   const drawn=mapStyle(c)==='drawn';el.classList.toggle('drawn',drawn);
@@ -4199,6 +4202,8 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.45.8',date:'2026-12-20',
+    fixed:['The round setup map keeps some room inside the card’s edges, so the course isn’t cut off by the frame.']},
   {v:'v1.45.7',date:'2026-12-20',
     fixed:['On the round setup map, the holes you didn’t pick sink into the card’s colour, with no pale band around them.']},
   {v:'v1.45.6',date:'2026-12-20',
