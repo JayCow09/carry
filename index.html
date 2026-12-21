@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.46.5">
+<html lang="en" data-version="v1.46.6">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -10,7 +10,11 @@
 <meta name="theme-color" content="#4f8236">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!-- v1.46.6 (Jason: the clock and battery stay black over the green): iOS 26 no longer makes the text white for
+     black-translucent; it lays a light frosted strip over the page and picks dark text. "default" gives an opaque
+     strip in the theme-color (syncTop keeps it on the screen's top colour) and iOS picks white text on the greens.
+     iOS reads this tag only when the app is added to the Home Screen. -->
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Carry">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -4343,6 +4347,7 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.46.6',date:'2026-12-21',fixed:['The clock, signal and battery at the top can now turn white over the green screens. Your iPhone only picks this up after you remove Carry from the Home Screen and add it again (back up first in Settings).']},
   {v:'v1.46.5',date:'2026-12-21',fixed:['The Play page’s strip behind the clock now matches the deep green at the top of the start screen too.']},
   {v:'v1.46.4',date:'2026-12-21',fixed:['On Stats, Bag and Settings, the strip behind the clock at the top now matches the green header instead of fading to white. It goes back to the page colour once you scroll past the header.']},
   {v:'v1.46.3',date:'2026-12-20',added:['When your GPS signal is weak (your spot could be off by more than 20 yards), Mark shot waits up to 5 seconds for a better fix. It carries on by itself as soon as the signal improves, and Mark it now skips the wait.','Right after your phone wakes up, Mark shot also waits for two fresh GPS fixes, since the first ones can be from before it slept.','A shot that still had a poor fix is saved, but left out of your club distances.'],changed:['The small graphs on Stats fade softly at their left and right ends.']},
