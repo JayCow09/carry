@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.46.6">
+<html lang="en" data-version="v1.46.7">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -974,7 +974,11 @@ function topTone(){const v=document.querySelector('#main .view'),dk=darkUI();
   if(document.querySelector('#main .welcome'))return S?.settings?.theme==='sun'?'#284119':dk?'#203416':'#2c5324';
   if(v?.classList.contains('play'))return dk?'#1b1d1c':'#eceeeb';
   return dk?'#121011':'#ffffff'}
-function syncTop(){const c=topTone(),m=document.querySelector('meta[name=theme-color]');if(m&&m.content!==c)m.content=c;
+/* v1.46.7 (Jason: the clock turns black when he scrolls down but not white again when he scrolls back up):
+   our content change did go back to green, but iOS didn't repaint for it, so swap in a fresh meta tag,
+   which iOS treats as a new theme colour */
+function syncTop(){const c=topTone(),m=document.querySelector('meta[name=theme-color]');
+  if(m&&m.content!==c){const n=document.createElement('meta');n.name='theme-color';n.content=c;m.replaceWith(n)}
   if(document.documentElement.style.backgroundColor!==c)document.documentElement.style.backgroundColor=c}
 {const w=()=>{const mn=document.getElementById('main');if(mn&&!mn.__st){mn.__st=1;new MutationObserver(syncTop).observe(mn,{childList:true})}syncTop()};document.getElementById('main')?w():addEventListener('DOMContentLoaded',w)}
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>syncTop());
@@ -3817,7 +3821,7 @@ function wireHero(){
   const v=$('.view.hashero'),hin=v?.querySelector('.hin'),hero=v?.querySelector('.hero');if(!v||!hin)return;
   const f=()=>{const y=Math.max(0,v.scrollTop),was=v.classList.contains('past');v.classList.toggle('past',y>(hero.offsetHeight||0)-40);if(was!==v.classList.contains('past'))syncTop();
     if(RM())return;hin.style.transform=y?`translateY(${(y*.5).toFixed(1)}px) scale(${Math.max(.94,1-y/3000).toFixed(3)})`:'';hin.style.opacity=y?Math.max(0,1-y/260).toFixed(2):''};
-  v.addEventListener('scroll',f,{passive:true});f();
+  v.addEventListener('scroll',f,{passive:true});v.addEventListener('scrollend',f,{passive:true});f();
 }
 /* ===== Stats over your last rounds (v1.45.0, Jason: "take the approach doordash has for many of its
    stats ... calculated using the past X games, these values can then be graphed ... and lets you see
@@ -4347,6 +4351,7 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.46.7',date:'2026-12-21',fixed:['On Stats, Bag and Settings, the clock and battery at the top turn white again when you scroll back up to the green header.']},
   {v:'v1.46.6',date:'2026-12-21',fixed:['The clock, signal and battery at the top can now turn white over the green screens. Your iPhone only picks this up after you remove Carry from the Home Screen and add it again (back up first in Settings).']},
   {v:'v1.46.5',date:'2026-12-21',fixed:['The Play page’s strip behind the clock now matches the deep green at the top of the start screen too.']},
   {v:'v1.46.4',date:'2026-12-21',fixed:['On Stats, Bag and Settings, the strip behind the clock at the top now matches the green header instead of fading to white. It goes back to the page colour once you scroll past the header.']},
