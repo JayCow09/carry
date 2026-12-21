@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.46.3">
+<html lang="en" data-version="v1.46.4">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -447,7 +447,12 @@ body:has(.view.hashero:not(.past)){--sbar:var(--acc)}
 :root:not([data-hero=plain]) .hero .kpi.big b{text-shadow:0 1px 4px rgba(0,0,0,.3)}
 :root:not([data-hero=plain]) .view.hashero,:root:not([data-hero=plain]) .view.sets.hashero{background:linear-gradient(#4a7a32 0 40%,var(--bg) 40%)}
 :root:not([data-hero=plain]) .view.sets.hashero{background:linear-gradient(#4a7a32 0 40%,var(--spage) 40%)}
-:root:not([data-hero=plain]) body:has(.view.hashero:not(.past)){--sbar:rgba(14,40,20,.55)}
+:root:not([data-hero=plain]) body:has(.view.hashero:not(.past)){--sbar:#4a7a32}
+/* v1.46.4 (Jason: "color match the white gradient the ios uses at the top of the app to match the green"):
+   the iPhone frosts the strip under the clock from what's behind it, and Safari tints its bar from
+   theme-color. On a green header both now say the header's green: the strip is solid green, the page
+   behind it is green, and theme-color follows the screen (syncTop) */
+body:has(.view.hashero:not(.past)){background:var(--sbar)}
 .view.sets.hashero{background:linear-gradient(var(--acc) 0 40%,var(--spage) 40%)}.view.sets .sover{background:var(--spage)}
 .kpi .ktr{display:block;margin-top:4px;font-size:12px}.kpi .ktr.up{color:var(--acc2)}.kpi .ktr.down{color:#c2410c}
 .sgnow{display:flex;align-items:baseline;gap:10px;margin:-2px 0 10px}.sgnow b{font:700 34px/1 var(--sysd);font-variant-numeric:tabular-nums}.sgnow span{font-size:13px;font-weight:600;color:var(--mute)}
@@ -950,8 +955,19 @@ function applyTheme(){
   if(t==='sun'||t==='dark')d.dataset.theme=t;else delete d.dataset.theme;
   d.classList.toggle('calm',!!(S&&S.settings&&S.settings.calm));   // Settings > Reduce motion
   d.dataset.hero=S?.settings?.hero==='plain'?'plain':'fairway';     // Settings > Display > Page headers (v1.45.6)
-  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='sun'?'#ffffff':t==='dark'?'#121011':'#4f8236';
+  syncTop();
 }
+/* the colour at the top of the screen: the header green on Stats, Bag and Settings until the page scrolls
+   over it, green on the start screen, the map's fog colour in a round, else the page colour */
+function topTone(){const v=document.querySelector('#main .view'),dk=darkUI();
+  if(v?.classList.contains('hashero')&&!v.classList.contains('past'))return document.documentElement.dataset.hero==='plain'?'#4f8236':'#4a7a32';
+  if(document.querySelector('#main .welcome'))return'#4f8236';
+  if(v?.classList.contains('play'))return dk?'#1b1d1c':'#eceeeb';
+  return dk?'#121011':'#ffffff'}
+function syncTop(){const c=topTone(),m=document.querySelector('meta[name=theme-color]');if(m&&m.content!==c)m.content=c;
+  if(document.documentElement.style.backgroundColor!==c)document.documentElement.style.backgroundColor=c}
+{const w=()=>{const mn=document.getElementById('main');if(mn&&!mn.__st){mn.__st=1;new MutationObserver(syncTop).observe(mn,{childList:true})}syncTop()};document.getElementById('main')?w():addEventListener('DOMContentLoaded',w)}
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>syncTop());
 load();
 
 /* ================= geo math ================= */
@@ -3789,7 +3805,7 @@ function statInfo(k){const t=STAT_INFO[k];if(!t)return;sheet(`<h3>${t[0]}</h3><p
    back to the page colour once the sheet reaches it. */
 function wireHero(){
   const v=$('.view.hashero'),hin=v?.querySelector('.hin'),hero=v?.querySelector('.hero');if(!v||!hin)return;
-  const f=()=>{const y=Math.max(0,v.scrollTop);v.classList.toggle('past',y>(hero.offsetHeight||0)-40);
+  const f=()=>{const y=Math.max(0,v.scrollTop),was=v.classList.contains('past');v.classList.toggle('past',y>(hero.offsetHeight||0)-40);if(was!==v.classList.contains('past'))syncTop();
     if(RM())return;hin.style.transform=y?`translateY(${(y*.5).toFixed(1)}px) scale(${Math.max(.94,1-y/3000).toFixed(3)})`:'';hin.style.opacity=y?Math.max(0,1-y/260).toFixed(2):''};
   v.addEventListener('scroll',f,{passive:true});f();
 }
@@ -4321,6 +4337,7 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.46.4',date:'2026-12-21',fixed:['On Stats, Bag and Settings, the strip behind the clock at the top now matches the green header instead of fading to white. It goes back to the page colour once you scroll past the header.']},
   {v:'v1.46.3',date:'2026-12-20',added:['When your GPS signal is weak (your spot could be off by more than 20 yards), Mark shot waits up to 5 seconds for a better fix. It carries on by itself as soon as the signal improves, and Mark it now skips the wait.','Right after your phone wakes up, Mark shot also waits for two fresh GPS fixes, since the first ones can be from before it slept.','A shot that still had a poor fix is saved, but left out of your club distances.'],changed:['The small graphs on Stats fade softly at their left and right ends.']},
   {v:'v1.46.2',date:'2026-12-20',changed:['On the green the bar is a simple putt counter: tap + for each putt and − to take one off. Carry no longer marks a spot for every putt. Chip and Mark hole sit under it, and Penalty and Undo stay under the bar.','The Find the tee screen’s button now reads Arrived at Tee Box. It still closes by itself about 25 yards from the tee.','The average lines on Stats are smooth curves now. They still pass through every real value.','Each small graph on Stats, the four tiles included, shows the dashed trend line too. The green or orange figure beside a row is how far that trend line moves.','A club’s graph no longer asks for more shots while it already shows a trend line. Both need 3 shots.']},
   {v:'v1.46.1',date:'2026-12-20',changed:['Average score by par and Club distances on Stats are line graphs now, so you can see how each one changes over time. Each row shows the change, and tapping a par or a club opens its full graph.','Average score by par now uses your last rounds, the same as the tiles above it.']},
