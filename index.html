@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.46.8">
+<html lang="en" data-version="v1.46.9">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -442,7 +442,7 @@ table.sc{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;f
 .hero .kpis.khcp{display:block}.hero .kpi.big{background:none;padding:0}.hero .kpi.big .sinfo{top:2px;right:0}
 .hero .bagsum{margin:2px 0 0}.hero .bagsum span{background:color-mix(in srgb,var(--on-acc) 14%,transparent);color:var(--on-acc);opacity:1}.hero .bagsum b{color:var(--on-acc)}
 .sover{position:relative;z-index:1;background:var(--bg);margin:0 -16px;padding:22px 16px 4px;border-radius:0;box-shadow:0 -10px 24px rgba(0,0,0,.12);min-height:60vh}
-body:has(.view.hashero:not(.past)){--sbar:var(--acc)}
+body:has(.view.hashero){--sbar:var(--acc)}
 /* v1.45.6 (Jason: "make it feel similar to the play page but more toned down, maybe it is the fairway
    texture"): mown stripes in the drawn map's fairway greens under a soft shade, like the start screen's hole
    but quieter. Settings › Display › Page headers › Plain green goes back to the flat band */
@@ -451,12 +451,12 @@ body:has(.view.hashero:not(.past)){--sbar:var(--acc)}
 :root:not([data-hero=plain]) .hero .kpi.big b{text-shadow:0 1px 4px rgba(0,0,0,.3)}
 :root:not([data-hero=plain]) .view.hashero,:root:not([data-hero=plain]) .view.sets.hashero{background:linear-gradient(#4a7a32 0 40%,var(--bg) 40%)}
 :root:not([data-hero=plain]) .view.sets.hashero{background:linear-gradient(#4a7a32 0 40%,var(--spage) 40%)}
-:root:not([data-hero=plain]) body:has(.view.hashero:not(.past)){--sbar:#4a7a32}
+:root:not([data-hero=plain]) body:has(.view.hashero){--sbar:#4a7a32}
 /* v1.46.4 (Jason: "color match the white gradient the ios uses at the top of the app to match the green"):
    the iPhone frosts the strip under the clock from what's behind it, and Safari tints its bar from
    theme-color. On a green header both now say the header's green: the strip is solid green, the page
    behind it is green, and theme-color follows the screen (syncTop) */
-body:has(.view.hashero:not(.past)){background:var(--sbar)}
+body:has(.view.hashero){background:var(--sbar)}
 .view.sets.hashero{background:linear-gradient(var(--acc) 0 40%,var(--spage) 40%)}.view.sets .sover{background:var(--spage)}
 .kpi .ktr{display:block;margin-top:4px;font-size:12px}.kpi .ktr.up{color:var(--acc2)}.kpi .ktr.down{color:#c2410c}
 .sgnow{display:flex;align-items:baseline;gap:10px;margin:-2px 0 10px}.sgnow b{font:700 34px/1 var(--sysd);font-variant-numeric:tabular-nums}.sgnow span{font-size:13px;font-weight:600;color:var(--mute)}
@@ -972,7 +972,9 @@ function applyTheme(){
 /* the colour at the top of the screen: the header green on Stats, Bag and Settings until the page scrolls
    over it, green on the start screen, the map's fog colour in a round, else the page colour */
 function topTone(){const v=document.querySelector('#main .view'),dk=darkUI();
-  if(v?.classList.contains('hashero')&&!v.classList.contains('past'))return document.documentElement.dataset.hero==='plain'?'#4f8236':'#4a7a32';
+  /* v1.46.9: stays green when scrolled too. iOS 26 wouldn't turn the clock back to white after it went
+     black, so the top no longer changes colour on scroll (Jason, 2026-12-21) */
+  if(v?.classList.contains('hashero'))return document.documentElement.dataset.hero==='plain'?'#4f8236':'#4a7a32';
   if(document.querySelector('#main .welcome'))return S?.settings?.theme==='sun'?'#284119':dk?'#203416':'#2c5324';
   if(v?.classList.contains('play'))return dk?'#1b1d1c':'#eceeeb';
   return dk?'#121011':'#ffffff'}
@@ -4359,6 +4361,7 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.46.9',date:'2026-12-21',fixed:['On Stats, Bag and Settings, the top stays green while you scroll, so the clock and battery stay white instead of getting stuck on black.']},
   {v:'v1.46.8',date:'2026-12-21',fixed:['Another try at turning the clock and battery white again when you scroll back up to the green header on Stats, Bag and Settings.']},
   {v:'v1.46.7',date:'2026-12-21',fixed:['On Stats, Bag and Settings, the clock and battery at the top turn white again when you scroll back up to the green header.']},
   {v:'v1.46.6',date:'2026-12-21',fixed:['The clock, signal and battery at the top can now turn white over the green screens. Your iPhone only picks this up after you remove Carry from the Home Screen and add it again (back up first in Settings).']},
