@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.46.4">
+<html lang="en" data-version="v1.46.5">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -600,7 +600,13 @@ body:not(.inround):not(.focus) .welcome{padding-bottom:calc(96px + var(--safe-b)
    behind it so it blends in: the page colour on plain screens, the map/fog colour on the round and
    course map, a deep green on the welcome art. Fades out below the status bar. */
 :root{--sbar:var(--bg)}
-body:has(.welcome){--sbar:rgba(14,40,20,.55)}
+body:has(.welcome){--sbar:#2c5324}
+/* v1.46.5 (Jason: "you forgot the Play page"): the start screen too gets a solid strip in the deep green at
+   the top of its art (the green under its dark top shade), and the page behind it the same */
+:root[data-theme=dark] body:has(.welcome){--sbar:#203416}
+@media (prefers-color-scheme:dark){:root:not([data-theme]) body:has(.welcome){--sbar:#203416}}
+:root[data-theme=sun] body:has(.welcome){--sbar:#284119}
+body:has(.welcome){background:var(--sbar)}
 body::after{content:"";position:fixed;left:0;right:0;top:0;height:calc(var(--safe-t) + 18px);z-index:1500;pointer-events:none;background:linear-gradient(var(--sbar) calc(100% - 18px),transparent)}
 body:has(.view.play)::after{display:none}
 .view.play::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(var(--safe-t) + 30px);z-index:550;pointer-events:none;background:linear-gradient(light-dark(#eceeeb,#1b1d1c) calc(100% - 30px),transparent)}
@@ -961,7 +967,7 @@ function applyTheme(){
    over it, green on the start screen, the map's fog colour in a round, else the page colour */
 function topTone(){const v=document.querySelector('#main .view'),dk=darkUI();
   if(v?.classList.contains('hashero')&&!v.classList.contains('past'))return document.documentElement.dataset.hero==='plain'?'#4f8236':'#4a7a32';
-  if(document.querySelector('#main .welcome'))return'#4f8236';
+  if(document.querySelector('#main .welcome'))return S?.settings?.theme==='sun'?'#284119':dk?'#203416':'#2c5324';
   if(v?.classList.contains('play'))return dk?'#1b1d1c':'#eceeeb';
   return dk?'#121011':'#ffffff'}
 function syncTop(){const c=topTone(),m=document.querySelector('meta[name=theme-color]');if(m&&m.content!==c)m.content=c;
@@ -4337,6 +4343,7 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.46.5',date:'2026-12-21',fixed:['The Play page’s strip behind the clock now matches the deep green at the top of the start screen too.']},
   {v:'v1.46.4',date:'2026-12-21',fixed:['On Stats, Bag and Settings, the strip behind the clock at the top now matches the green header instead of fading to white. It goes back to the page colour once you scroll past the header.']},
   {v:'v1.46.3',date:'2026-12-20',added:['When your GPS signal is weak (your spot could be off by more than 20 yards), Mark shot waits up to 5 seconds for a better fix. It carries on by itself as soon as the signal improves, and Mark it now skips the wait.','Right after your phone wakes up, Mark shot also waits for two fresh GPS fixes, since the first ones can be from before it slept.','A shot that still had a poor fix is saved, but left out of your club distances.'],changed:['The small graphs on Stats fade softly at their left and right ends.']},
   {v:'v1.46.2',date:'2026-12-20',changed:['On the green the bar is a simple putt counter: tap + for each putt and − to take one off. Carry no longer marks a spot for every putt. Chip and Mark hole sit under it, and Penalty and Undo stay under the bar.','The Find the tee screen’s button now reads Arrived at Tee Box. It still closes by itself about 25 yards from the tee.','The average lines on Stats are smooth curves now. They still pass through every real value.','Each small graph on Stats, the four tiles included, shows the dashed trend line too. The green or orange figure beside a row is how far that trend line moves.','A club’s graph no longer asks for more shots while it already shows a trend line. Both need 3 shots.']},
