@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.46.11">
+<html lang="en" data-version="v1.46.12">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -459,6 +459,7 @@ body:has(.view.hashero){--sbar:var(--acc)}
 body:has(.view.hashero){background:var(--sbar)}
 .view.sets.hashero{background:linear-gradient(var(--acc) 0 40%,var(--spage) 40%)}.view.sets .sover{background:var(--spage)}
 /* left / center / right under Fairways hit (v1.46.11, Jason): side by side, so big counts never wrap */
+.kpis:not(.khcp)>.kpi{display:flex;flex-direction:column}.kpis:not(.khcp)>.kpi .spk{margin-top:auto;flex:none}.kpis:not(.khcp)>.kpi>:nth-last-child(2){margin-bottom:8px}
 .kpi .lcr{display:flex;justify-content:space-between;margin-top:6px}.kpi .lcr span{line-height:1.2}.kpi .lcr em{display:block;font-style:normal;font-size:17px;color:var(--ink)}
 .kpi .ktr{display:block;margin-top:4px;font-size:12px}.kpi .ktr.up{color:var(--acc2)}.kpi .ktr.down{color:#c2410c}
 .sgnow{display:flex;align-items:baseline;gap:10px;margin:-2px 0 10px}.sgnow b{font:700 34px/1 var(--sysd);font-variant-numeric:tabular-nums}.sgnow span{font-size:13px;font-weight:600;color:var(--mute)}
@@ -3785,6 +3786,8 @@ function renderStats(){
   const fwH=statWin('fir').flatMap(r=>r.holes.filter(h=>played(h)&&h.par>=4&&h.fw));
   const ca=clubAverages();const clubs=S.bag.filter(b=>ca[b.n]).map(b=>({...ca[b.n],name:b.n}));
   const miss=fwH.length?{L:fwH.filter(h=>h.fw==='L').length,C:fwH.filter(h=>h.fw==='Hit').length,R:fwH.filter(h=>h.fw==='R').length}:null;
+  // greens hit and missed (v1.46.12): the same row as Fairways hit has, so the two tiles match
+  const grH=statWin('gir').flatMap(r=>r.holes.filter(played)),grN=grH.filter(isGir).length;
   $('#main').innerHTML=`<section class="view hashero">
     <div class="hero"><div class="hin">
     <div class="vhead"><h1>Your game</h1><span class="muted small">${done.length} round${done.length===1?'':'s'}</span></div>
@@ -3799,7 +3802,7 @@ function renderStats(){
       <div class="kpi" data-stat="avg"><button class="sinfo" data-info="avg" aria-label="What is this?">i</button><span>Scoring avg (18)</span><b>${scoreAvg==null?'–':scoreAvg.toFixed(1)}</b>${statTrendTag('avg')}${sparkSvg(statSeries('avg').slice(-STAT_SHOW),true,26)}</div>
       <div class="kpi" data-stat="putts"><button class="sinfo" data-info="putts" aria-label="What is this?">i</button><span>Putts / round</span><b>${putts==null?'–':putts.toFixed(1)}</b>${statTrendTag('putts')}${sparkSvg(statSeries('putts').slice(-STAT_SHOW),true,26)}</div>
       <div class="kpi" data-stat="fir"><button class="sinfo" data-info="fir" aria-label="What is this?">i</button><span>Fairways hit</span><b>${fir==null?'–':Math.round(fir)+'%'}</b>${miss?`<div class="lcr"><span><em>${miss.L}</em> left</span><span><em>${miss.C}</em> center</span><span><em>${miss.R}</em> right</span></div>`:''}${statTrendTag('fir')}${sparkSvg(statSeries('fir').slice(-STAT_SHOW),false,26)}</div>
-      <div class="kpi" data-stat="gir"><button class="sinfo" data-info="gir" aria-label="What is this?">i</button><span>Greens in reg.</span><b>${gir==null?'–':Math.round(gir)+'%'}</b>${statTrendTag('gir')}${sparkSvg(statSeries('gir').slice(-STAT_SHOW),false,26)}</div>
+      <div class="kpi" data-stat="gir"><button class="sinfo" data-info="gir" aria-label="What is this?">i</button><span>Greens in reg.</span><b>${gir==null?'–':Math.round(gir)+'%'}</b>${grH.length?`<div class="lcr"><span><em>${grN}</em> hit</span><span><em>${grH.length-grN}</em> missed</span></div>`:''}${statTrendTag('gir')}${sparkSvg(statSeries('gir').slice(-STAT_SHOW),false,26)}</div>
     </div></div>
     <div class="sec" data-stat="bypar"><h2>Average score by par<button class="sinfo" data-info="bypar" aria-label="What is this?">i</button></h2><div class="bars">${parRows()}</div><p class="note">Over your ${N?'last '+N+' rounds':'rounds'}. Each graph starts at 0 and the dashed line is par, so lower is better. Tap a par for its graph.</p></div>
     <div class="sec" data-stat="clubs"><h2>Club distances<button class="sinfo" data-info="clubs" aria-label="What is this?">i</button></h2>${clubs.length?`<div class="bars">${clubs.map(c=>sparkRow('club:'+c.name,c.name,clubSeries(c.name).slice(-60),Math.round(c.avg)+' yd',false,v=>Math.round(v)+' yd',3)).join('')}</div><p class="note">Your latest 30 shots with each club, longest and shortest left out once there are 6. Each line shows how the average moved. Tap a club for its graph. The club picker uses these once a club has 3 shots.</p>`:'<p class="muted">Mark shots with a club on the course and your real distances show up here.</p>'}</div>
@@ -4382,6 +4385,7 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.46.12',date:'2027-01-01',changed:['Greens in reg. on Stats now shows how many greens you hit and missed, so it lines up with Fairways hit instead of leaving a gap.']},
   {v:'v1.46.11',date:'2027-01-01',changed:['Fairways hit on Stats now shows how many drives finished in the center, between the left and right counts.'],fixed:['The putt count on the green, and the countdown while Carry waits for a better GPS signal, now use the same font as the rest of the app.']},
   {v:'v1.46.10',date:'2026-12-26',changed:['The Average score by par graphs on Stats now start at 0, with a dashed line at par. All three use the same scale, so you can compare them, and a lower line is a better score. The full graph you get by tapping a par matches, and its trend line is dotted now.']},
   {v:'v1.46.9',date:'2026-12-21',fixed:['On Stats, Bag and Settings, the top stays green while you scroll, so the clock and battery stay white instead of getting stuck on black.']},
