@@ -3798,7 +3798,7 @@ function renderStats(){
       <div class="kn"><b>${v}</b>${sparkSvg(statSeries(k).slice(-STAT_SHOW),STAT_DEF[k].low,28).replace('class="spk',statSlipping(k)?'class="spk down':'class="spk')}</div>
       <div class="kbar${split?'':' rule'}" aria-hidden="true">${split?xs.filter(x=>x[0]).map(x=>`<i class="${x[2]?'hit':''}" style="flex:${x[0]}"></i>`).join(''):''}</div>
       <div class="kct">${xs.map(x=>`<span><em>${x[0]}</em>${x[1]}</span>`).join('')}</div></div>`;
-  const bestLast=k=>{const v=statWin(k).map(r=>STAT_DEF[k].f(r)[0]);return[[v.length?Math.min(...v):'–','best'],[v.length?v[v.length-1]:'–','last']]};
+  const bestLast=k=>{const v=statWin(k).map(r=>STAT_DEF[k].f(r)[0]);return[[v.length?Math.min(...v):'–','Best'],[v.length?v[v.length-1]:'–','Last']]};
   $('#main').innerHTML=`<section class="view hashero">
     <div class="hero"><div class="hin">
     <div class="vhead"><h1>Your game</h1><span class="muted small">${done.length} round${done.length===1?'':'s'}</span></div>
@@ -3812,8 +3812,8 @@ function renderStats(){
     <div class="kpis">
       ${kpi('avg','Scoring avg (18)',scoreAvg==null?'–':scoreAvg.toFixed(1),bestLast('avg'))}
       ${kpi('putts','Putts / round',putts==null?'–':putts.toFixed(1),bestLast('putts'))}
-      ${kpi('fir','Fairways hit',fir==null?'–':Math.round(fir)+'%',[[miss?miss.L:'–','left'],[miss?miss.C:'–','center',1],[miss?miss.R:'–','right']],!!miss)}
-      ${kpi('gir','Greens in reg.',gir==null?'–':Math.round(gir)+'%',[[grH.length?grN:'–','hit',1],[grH.length?grH.length-grN:'–','missed']],!!grH.length)}
+      ${kpi('fir','Fairways hit',fir==null?'–':Math.round(fir)+'%',[[miss?miss.L:'–','Left'],[miss?miss.C:'–','Center',1],[miss?miss.R:'–','Right']],!!miss)}
+      ${kpi('gir','Greens in reg.',gir==null?'–':Math.round(gir)+'%',[[grH.length?grN:'–','Hit',1],[grH.length?grH.length-grN:'–','Missed']],!!grH.length)}
     </div></div>
     <div class="sec" data-stat="bypar"><h2>Average score by par<button class="sinfo" data-info="bypar" aria-label="What is this?">i</button></h2><div class="bars">${parRows()}</div><p class="note">Over your ${N?'last '+N+' rounds':'rounds'}. Each graph starts at 0 and the dashed line is par, so lower is better. Tap a par for its graph.</p></div>
     <div class="sec" data-stat="clubs"><h2>Club distances<button class="sinfo" data-info="clubs" aria-label="What is this?">i</button></h2>${clubs.length?`<div class="bars">${clubs.map(c=>sparkRow('club:'+c.name,c.name,clubSeries(c.name).slice(-60),Math.round(c.avg)+' yd',false,v=>Math.round(v)+' yd',3)).join('')}</div><p class="note">Your latest 30 shots with each club, longest and shortest left out once there are 6. Each line shows how the average moved. Tap a club for its graph. The club picker uses these once a club has 3 shots.</p>`:'<p class="muted">Mark shots with a club on the course and your real distances show up here.</p>'}</div>
