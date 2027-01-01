@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.46.10">
+<html lang="en" data-version="v1.46.11">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -268,9 +268,9 @@ body.focus nav.tabs{display:none}
 .ctop{display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap}.ctop:not(:has(>:not(.hide))){display:none}
 .ctop>#fw.open{flex:1 1 100%}
 .lschip{min-height:32px;padding:0 14px;border-radius:16px;background:var(--panel);font-weight:600;font-size:14px;display:flex;align-items:center;gap:5px;color:var(--mute);white-space:nowrap}.lschip b{color:var(--ink)}
-.mstyle{display:flex;align-items:center;gap:6px;border:0;color:var(--ink);font:700 13px "Public Sans",system-ui,sans-serif}
+.mstyle{display:flex;align-items:center;gap:6px;border:0;color:var(--ink);font:700 13px var(--sys)}
 .mstyle svg,.recenter svg{width:16px;height:16px}
-.recenter{display:flex;align-items:center;gap:6px;border:0;color:var(--ink);font:700 13px "Public Sans",system-ui,sans-serif}
+.recenter{display:flex;align-items:center;gap:6px;border:0;color:var(--ink);font:700 13px var(--sys)}
 /* drawn map: rough everywhere (same as the a-rough pattern), so edge holes never show bare background; the fog covers the rest */
 #map.drawn{background:#4f8236 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cg fill='%23457530'%3E%3Ccircle cx='3' cy='4' r='1.3'/%3E%3Ccircle cx='12' cy='8' r='1.1'/%3E%3Ccircle cx='7' cy='14' r='1.2'/%3E%3Ccircle cx='16' cy='16' r='1'/%3E%3C/g%3E%3C/svg%3E")}
 #smap.drawn{background:#4f8236 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cg fill='%23457530'%3E%3Ccircle cx='3' cy='4' r='1.3'/%3E%3Ccircle cx='12' cy='8' r='1.1'/%3E%3Ccircle cx='7' cy='14' r='1.2'/%3E%3Ccircle cx='16' cy='16' r='1'/%3E%3C/g%3E%3C/svg%3E")}
@@ -309,7 +309,7 @@ body.focus nav.tabs{display:none}
 .acts.pm #mark{display:none}
 .gwait{display:grid;gap:8px;text-align:center;padding-top:4px}
 .gwait .gw-k{font-weight:700;font-size:17px}
-.gwait b{font-family:Newsreader;font-size:40px;font-weight:600;color:var(--warn);line-height:1.1}
+.gwait b{font-family:var(--sysd);font-size:40px;font-weight:700;color:var(--warn);line-height:1.1}
 .gwait p{margin:0 0 4px;line-height:1.45}
 .gw-bar{height:6px;border-radius:3px;background:var(--panel);overflow:hidden;margin-bottom:6px}
 .gw-bar i{display:block;height:100%;width:0;background:var(--acc2);border-radius:3px;transition:width .2s linear}
@@ -321,7 +321,7 @@ body.focus nav.tabs{display:none}
 .pstep #pplus{background:var(--acc);color:var(--on-acc)}
 .pstep #pminus:disabled{opacity:.3}
 .pstep .pc{display:grid;justify-items:center;line-height:1}
-.pstep .pc b{font-family:Newsreader;font-size:32px;font-weight:600;font-variant-numeric:tabular-nums}
+.pstep .pc b{font-family:var(--sysd);font-size:32px;font-weight:700;font-variant-numeric:tabular-nums}
 .pstep .pc small{font-size:11px;font-weight:600;color:var(--mute);margin-top:2px}
 #chipb{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;padding:0 14px;background:var(--panel);touch-action:manipulation}
 #chipb.hide{display:none}#chipb small{font-size:11px;font-weight:500;opacity:.75;margin-top:2px}
@@ -458,6 +458,8 @@ body:has(.view.hashero){--sbar:var(--acc)}
    behind it is green, and theme-color follows the screen (syncTop) */
 body:has(.view.hashero){background:var(--sbar)}
 .view.sets.hashero{background:linear-gradient(var(--acc) 0 40%,var(--spage) 40%)}.view.sets .sover{background:var(--spage)}
+/* left / center / right under Fairways hit (v1.46.11, Jason): side by side, so big counts never wrap */
+.kpi .lcr{display:flex;justify-content:space-between;margin-top:6px}.kpi .lcr span{line-height:1.2}.kpi .lcr em{display:block;font-style:normal;font-size:17px;color:var(--ink)}
 .kpi .ktr{display:block;margin-top:4px;font-size:12px}.kpi .ktr.up{color:var(--acc2)}.kpi .ktr.down{color:#c2410c}
 .sgnow{display:flex;align-items:baseline;gap:10px;margin:-2px 0 10px}.sgnow b{font:700 34px/1 var(--sysd);font-variant-numeric:tabular-nums}.sgnow span{font-size:13px;font-weight:600;color:var(--mute)}
 .sgc{width:100%;height:auto;display:block;margin:4px 0 6px;overflow:visible}
@@ -3782,7 +3784,7 @@ function renderStats(){
   const N=statN(),scoreAvg=statNow('avg'),putts=statNow('putts'),fir=statNow('fir'),gir=statNow('gir');
   const fwH=statWin('fir').flatMap(r=>r.holes.filter(h=>played(h)&&h.par>=4&&h.fw));
   const ca=clubAverages();const clubs=S.bag.filter(b=>ca[b.n]).map(b=>({...ca[b.n],name:b.n}));
-  const miss=fwH.length?{L:fwH.filter(h=>h.fw==='L').length,R:fwH.filter(h=>h.fw==='R').length}:null;
+  const miss=fwH.length?{L:fwH.filter(h=>h.fw==='L').length,C:fwH.filter(h=>h.fw==='Hit').length,R:fwH.filter(h=>h.fw==='R').length}:null;
   $('#main').innerHTML=`<section class="view hashero">
     <div class="hero"><div class="hin">
     <div class="vhead"><h1>Your game</h1><span class="muted small">${done.length} round${done.length===1?'':'s'}</span></div>
@@ -3796,7 +3798,7 @@ function renderStats(){
     <div class="kpis">
       <div class="kpi" data-stat="avg"><button class="sinfo" data-info="avg" aria-label="What is this?">i</button><span>Scoring avg (18)</span><b>${scoreAvg==null?'–':scoreAvg.toFixed(1)}</b>${statTrendTag('avg')}${sparkSvg(statSeries('avg').slice(-STAT_SHOW),true,26)}</div>
       <div class="kpi" data-stat="putts"><button class="sinfo" data-info="putts" aria-label="What is this?">i</button><span>Putts / round</span><b>${putts==null?'–':putts.toFixed(1)}</b>${statTrendTag('putts')}${sparkSvg(statSeries('putts').slice(-STAT_SHOW),true,26)}</div>
-      <div class="kpi" data-stat="fir"><button class="sinfo" data-info="fir" aria-label="What is this?">i</button><span>Fairways hit</span><b>${fir==null?'–':Math.round(fir)+'%'}</b>${miss?`<span>${miss.L} left · ${miss.R} right</span>`:''}${statTrendTag('fir')}${sparkSvg(statSeries('fir').slice(-STAT_SHOW),false,26)}</div>
+      <div class="kpi" data-stat="fir"><button class="sinfo" data-info="fir" aria-label="What is this?">i</button><span>Fairways hit</span><b>${fir==null?'–':Math.round(fir)+'%'}</b>${miss?`<div class="lcr"><span><em>${miss.L}</em> left</span><span><em>${miss.C}</em> center</span><span><em>${miss.R}</em> right</span></div>`:''}${statTrendTag('fir')}${sparkSvg(statSeries('fir').slice(-STAT_SHOW),false,26)}</div>
       <div class="kpi" data-stat="gir"><button class="sinfo" data-info="gir" aria-label="What is this?">i</button><span>Greens in reg.</span><b>${gir==null?'–':Math.round(gir)+'%'}</b>${statTrendTag('gir')}${sparkSvg(statSeries('gir').slice(-STAT_SHOW),false,26)}</div>
     </div></div>
     <div class="sec" data-stat="bypar"><h2>Average score by par<button class="sinfo" data-info="bypar" aria-label="What is this?">i</button></h2><div class="bars">${parRows()}</div><p class="note">Over your ${N?'last '+N+' rounds':'rounds'}. Each graph starts at 0 and the dashed line is par, so lower is better. Tap a par for its graph.</p></div>
@@ -3818,7 +3820,7 @@ const STAT_INFO={
   hcp:['Handicap estimate','Roughly how many strokes over a course\'s difficulty you usually shoot. Each finished 18-hole round becomes a score differential (your score, with any hole capped at net double bogey, compared with the course rating and slope), and Carry averages your best few of your last 20. It needs 3 rounds. Without a rating and slope it uses par, so treat it as rough.'],
   avg:['Scoring average','Your average total score over your last finished 18-hole rounds (pick how many above the tiles). 9-hole rounds aren\'t included.'],
   putts:['Putts per round','How many putts you take in a finished 18-hole round, on average over your last rounds. Tour pros average about 29; many amateurs are in the mid 30s. On the green, the putt counter on the bar keeps the count.'],
-  fir:['Fairways hit','How often your tee shot finishes in the fairway on par 4s and 5s (par 3s don\'t count), over the holes of your last rounds. Carry sets it from where your next shot was marked: inside a mapped fairway is a hit, otherwise left or right of the hole. You can change it on the hole. The left and right counts show which way you tend to miss.'],
+  fir:['Fairways hit','How often your tee shot finishes in the fairway on par 4s and 5s (par 3s don\'t count), over the holes of your last rounds. Carry sets it from where your next shot was marked: inside a mapped fairway is a hit, otherwise left or right of the hole. You can change it on the hole. The center count is the fairways you hit, and the left and right counts show which way you tend to miss.'],
   gir:['Greens in regulation','Reaching the green with two putts left for par: in 1 stroke on a par 3, 2 on a par 4, 3 on a par 5. Carry counts your strokes and penalties before putting, over the holes of your last rounds. More greens in regulation usually means lower scores.'],
   bypar:['Average score by par','Your average strokes on par 3s, 4s and 5s over your last finished rounds (pick how many under Your recent rounds). Compare each with its par to see where you lose the most shots. Each graph starts at 0, with a dashed line at par, so a lower green line is better. Tap a par for its graph.'],
   clubs:['Club distances','How far each club goes on average, from shots you marked: the distance from where you hit to where your next shot, or your first putt, was marked. It uses your latest 30 shots with each club, so changes show up quickly. Shots of 5 yards or less, chips (a wedge within 40 yards of the green counts as a chip) and shots marked on a poor GPS signal aren’t counted, and with 6 or more shots the longest and shortest are left out.'],
@@ -4380,6 +4382,7 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.46.11',date:'2027-01-01',changed:['Fairways hit on Stats now shows how many drives finished in the center, between the left and right counts.'],fixed:['The putt count on the green, and the countdown while Carry waits for a better GPS signal, now use the same font as the rest of the app.']},
   {v:'v1.46.10',date:'2026-12-26',changed:['The Average score by par graphs on Stats now start at 0, with a dashed line at par. All three use the same scale, so you can compare them, and a lower line is a better score. The full graph you get by tapping a par matches, and its trend line is dotted now.']},
   {v:'v1.46.9',date:'2026-12-21',fixed:['On Stats, Bag and Settings, the top stays green while you scroll, so the clock and battery stay white instead of getting stuck on black.']},
   {v:'v1.46.8',date:'2026-12-21',fixed:['Another try at turning the clock and battery white again when you scroll back up to the green header on Stats, Bag and Settings.']},
