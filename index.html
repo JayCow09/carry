@@ -493,16 +493,16 @@ body:has(.view.hashero){background:var(--sbar)}
 .spk line.tl{stroke:var(--ink);stroke-width:1.5;stroke-dasharray:4 3;opacity:.55}
 .spk.one path{opacity:.35}
 /* red = slipping, the same on every trend graph (v1.46.13, Jason: "so you can quickly see what's causing
-   possible issues"). trendCall() decides; nothing else on these graphs is red */
+   possible issues"). trendCall() decides. Only the graph is coloured, never the text (Jason: "No red text just graphs") */
 :root{--slip:light-dark(#d3261a,#ff6961)}
 .spk.down path{stroke:var(--slip)}.spk.down path.fl{stroke:none;fill:color-mix(in srgb,var(--slip) 20%,transparent)}
-.sgc.down .l{stroke:var(--slip)}.sgkey.down i.l{background:var(--slip)}.sgsay.down{color:var(--slip)}
+.sgc.down .l{stroke:var(--slip)}.sgkey.down i.l{background:var(--slip)}
 .lrow .spk.zero{height:44px}.spk line.pl{stroke:var(--ink);stroke-width:1.5;stroke-dasharray:5 4;opacity:.75}
 /* v1.46.3 (Jason: "a fade off on the edges of the graphs ... very subtle"): the small graphs fade in and out at their ends */
 .spk{-webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,.15),#000 7%,#000 93%,rgba(0,0,0,.15));mask-image:linear-gradient(90deg,rgba(0,0,0,.15),#000 7%,#000 93%,rgba(0,0,0,.15))}
 .kpi .spk{display:block;width:100%;height:26px;margin-top:8px;overflow:visible}
 .lrow .lv{display:grid;justify-items:end;line-height:1.15}
-.lrow .lv small{font-size:11px;font-weight:700;color:var(--mute)}.lrow .lv small.up{color:var(--acc2)}.lrow .lv small.down{color:var(--slip)}
+.lrow .lv small{font-size:11px;font-weight:700;color:var(--mute)}
 .note{font-size:13px;color:var(--mute);margin-top:8px}
 .bagrow{display:grid;grid-template-columns:auto 1fr 90px;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
 .bagrow input[type=checkbox]{width:24px;height:24px}
@@ -3934,7 +3934,7 @@ function parRows(){
 function sparkRow(id,label,P,val,low,fmt,big,call,z){
   const Q=P.filter(p=>p.roll!=null),t=trendOf(Q),svg=redSpk(z?sparkSvg(P,low,44,z):sparkSvg(P,low),call);let ch='';
   if(t){
-    const c=t.m*(Q.length-1);if(Math.abs(c)>=big){ch=`<small class="${call}">${c>0?'+':'−'}${fmt(Math.abs(c))}</small>`}
+    const c=t.m*(Q.length-1);if(Math.abs(c)>=big){ch=`<small>${c>0?'+':'−'}${fmt(Math.abs(c))}</small>`}
     else ch='<small>Steady</small>'}
   return`<button class="bar lrow" data-line="${esc(id)}" aria-label="${esc(label)}: ${esc(val)}${call==='down'?', slipping':''}. Tap for its graph"><span>${esc(label)}</span>${svg}<span class="lv"><b>${esc(val)}</b>${ch}</span></button>`}
 function statTap(k){
@@ -3949,7 +3949,7 @@ function statTap(k){
   sheet(`<h3>${D.t}</h3><div class="sgnow"><b>${statFmt(k,now)}</b><span>${esc(lbl)}${k==='avg'||k==='putts'?' · 18-hole rounds':''}</span></div>
     ${P.length?statChart(P,D,{call:statCall(k)}):''}
     ${P.length?`<p class="sgkey ${statCall(k)}"><i class="d"></i>Each round <i class="l"></i>Last ${n||'all'}${n?' rounds':''} <i class="t${D.par?' dot':''}"></i>Trend${D.par?' <i class="p"></i>Par':''}</p>`:''}
-    <p class="sgsay ${statCall(k)}">${esc(say)}</p>
+    <p class="sgsay">${esc(say)}</p>
     <p class="small muted" style="margin:0 0 14px;line-height:1.5">${(STAT_INFO[k]||STAT_INFO.bypar)[1]}</p>
     <button class="btn" style="width:100%" onclick="this.closest('.sheet').remove()">Got it</button>`);
 }
@@ -3960,7 +3960,7 @@ function clubGraph(club){
   else say='Mark a few more shots with this club to see a trend.';
   sheet(`<h3>${esc(club)}</h3><div class="sgnow"><b>${avg==null?'–':Math.round(avg)+' yd'}</b><span>From your latest ${Math.min(CLUB_ROLL,all.length)} shot${Math.min(CLUB_ROLL,all.length)===1?'':'s'}</span></div>
     ${P.length?statChart(P,D,{span:20,fmt:v=>Math.round(v)+'',call})+`<p class="sgkey ${call}"><i class="d"></i>Each shot <i class="l"></i>Average <i class="t"></i>Trend</p>`:''}
-    <p class="sgsay ${call}">${esc(say)}</p>
+    <p class="sgsay">${esc(say)}</p>
     <p class="small muted" style="margin:0 0 14px;line-height:1.5">${STAT_INFO.clubs[1]}</p>
     <button class="btn" style="width:100%" onclick="this.closest('.sheet').remove()">Got it</button>`);
 }
@@ -3994,7 +3994,7 @@ function hcpGraph(){
   const diffs=[],P=[];rounds.forEach(r=>{diffs.push(r.diff);const idx=indexFrom(diffs);P.push({r,v:r.diff,roll:idx})});
   const Q=P.filter(p=>p.roll!=null).slice(-STAT_SHOW),D={t:'Handicap estimate',low:true,pct:false},call=trendCall(Q,true,2);
   sheet(`<h3>Handicap estimate</h3><div class="sgnow"><b>${hc.idx==null?'–':hc.idx}</b><span>${hc.idx==null?`Needs 3 finished 18-hole rounds (${hc.n} so far)`:`From your last ${Math.min(20,hc.n)} 18-hole round${hc.n>1?'s':''}`}</span></div>
-    ${Q.length?statChart(Q,D,{call})+`<p class="sgkey ${call}"><i class="d"></i>Each round’s differential <i class="l"></i>Estimate <i class="t"></i>Trend</p>`:''}${call==='down'?'\n    <p class="sgsay down">Getting worse: your differentials are climbing over these rounds.</p>':''}
+    ${Q.length?statChart(Q,D,{call})+`<p class="sgkey ${call}"><i class="d"></i>Each round’s differential <i class="l"></i>Estimate <i class="t"></i>Trend</p>`:''}${call==='down'?'\n    <p class="sgsay">Getting worse: your differentials are climbing over these rounds.</p>':''}
     <p class="small muted" style="margin:0 0 14px;line-height:1.5">${STAT_INFO.hcp[1]}</p>
     <button class="btn" style="width:100%" onclick="this.closest('.sheet').remove()">Got it</button>`);
 }
