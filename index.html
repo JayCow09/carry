@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.46.13">
+<html lang="en" data-version="v1.46.14">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -471,10 +471,10 @@ body:has(.view.hashero){background:var(--sbar)}
 .sgnow{display:flex;align-items:baseline;gap:10px;margin:-2px 0 10px}.sgnow b{font:700 34px/1 var(--sysd);font-variant-numeric:tabular-nums}.sgnow span{font-size:13px;font-weight:600;color:var(--mute)}
 .sgc{width:100%;height:auto;display:block;margin:4px 0 6px;overflow:visible}
 .sgc text{font:600 10px var(--sys);fill:var(--mute)}.sgc .g{stroke:var(--line,rgba(127,127,127,.3));stroke-width:1}
-.sgc .d{fill:var(--mute);opacity:.55}.sgc .l{fill:none;stroke:var(--acc2);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.sgc .d{fill:var(--mute);opacity:.55}.sgc .l{fill:none;stroke:var(--tc);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
 .sgc .t{stroke:var(--ink);stroke-width:1.5;stroke-dasharray:5 5;opacity:.7}
 .sgkey{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:600;color:var(--mute);margin:0 0 8px}
-.sgkey i{display:inline-block;flex:none}.sgkey i.d{width:7px;height:7px;border-radius:50%;background:var(--mute);opacity:.55}.sgkey i.l{width:16px;height:3px;border-radius:2px;background:var(--acc2);margin-left:6px}
+.sgkey i{display:inline-block;flex:none}.sgkey i.d{width:7px;height:7px;border-radius:50%;background:var(--mute);opacity:.55}.sgkey i.l{width:16px;height:3px;border-radius:2px;background:var(--tc);margin-left:6px}
 .sgc .p{stroke:var(--ink);stroke-width:1.5;stroke-dasharray:5 4;opacity:.75}.sgc .t.dot{stroke-width:2;stroke-dasharray:.1 4.5;stroke-linecap:round}.sgkey i.p{width:16px;border-top:2px dashed var(--ink);opacity:.75;margin-left:6px}
 .sgkey i.t{width:16px;border-top:2px dashed var(--ink);opacity:.7;margin-left:6px}.sgkey i.t.dot{border-top-style:dotted}
 .sgsay{font-weight:600;margin:0 0 8px;line-height:1.4}
@@ -487,16 +487,16 @@ body:has(.view.hashero){background:var(--sbar)}
    chart they should be a line graph"): by par and club rows show a small line of how each one moved */
 .lrow{grid-template-columns:54px 1fr 74px;min-height:44px;width:100%;padding:0;background:none;border:0;color:inherit;font:inherit;text-align:left}
 .lrow .spk{display:block;width:100%;height:34px;overflow:visible}
-.spk path{fill:none;stroke:var(--acc2);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
-.spk path.fl{fill:color-mix(in srgb,var(--acc2) 14%,transparent);stroke:none}
+.spk path{fill:none;stroke:var(--tc);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.spk path.fl{fill:color-mix(in srgb,var(--tc) 18%,transparent);stroke:none}
 .spk line{stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
-.spk line.tl{stroke:var(--ink);stroke-width:1.5;stroke-dasharray:4 3;opacity:.55}
 .spk.one path{opacity:.35}
-/* red = slipping, the same on every trend graph (v1.46.13, Jason: "so you can quickly see what's causing
-   possible issues"). trendCall() decides. Only the graph is coloured, never the text (Jason: "No red text just graphs") */
-:root{--slip:light-dark(#d3261a,#ff6961)}
-.spk.down path{stroke:var(--slip)}.spk.down path.fl{stroke:none;fill:color-mix(in srgb,var(--slip) 20%,transparent)}
-.sgc.down .l{stroke:var(--slip)}.sgkey.down i.l{background:var(--slip)}
+/* the trend colours, the same on every trend graph and the Bag's distance bars (v1.46.14, Jason: "a simple grey
+   or black and then use red/green for upward or downward trends"): green = clearly better, red = clearly
+   slipping, grey = no clear change. trendCall() decides. Only the graph is coloured, never the text (Jason:
+   "No red text just graphs") */
+:root{--slip:light-dark(#d3261a,#ff6961);--flat:light-dark(#66666c,#a6a6ad)}:root[data-theme=sun]{--flat:#555}
+.spk,.sgc,.sgkey,.cbar{--tc:var(--flat)}.spk.up,.sgc.up,.sgkey.up,.cbar.up{--tc:light-dark(#4f8236,#6fae4f)}.spk.down,.sgc.down,.sgkey.down,.cbar.down{--tc:var(--slip)}
 .lrow .spk.zero{height:44px}.spk line.pl{stroke:var(--ink);stroke-width:1.5;stroke-dasharray:5 4;opacity:.75}
 /* v1.46.3 (Jason: "a fade off on the edges of the graphs ... very subtle"): the small graphs fade in and out at their ends */
 .spk{-webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,.15),#000 7%,#000 93%,rgba(0,0,0,.15));mask-image:linear-gradient(90deg,rgba(0,0,0,.15),#000 7%,#000 93%,rgba(0,0,0,.15))}
@@ -689,7 +689,7 @@ body.inround .toast{bottom:calc(190px + var(--safe-b))}
 .cinfo .sub{display:block;font-size:13px;color:var(--mute);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cinfo .sub em{font-style:normal;color:var(--acc2);font-weight:650}
 .cbar{height:5px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden}
-.cbar i{display:block;height:100%;border-radius:3px;background:var(--acc2)}
+.cbar i{display:block;height:100%;border-radius:3px;background:var(--tc)}
 .cyd{display:flex;align-items:baseline;gap:3px}
 .cyd input{width:56px;padding:7px 5px;-moz-appearance:textfield;appearance:textfield;text-align:right;font:inherit;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;border:1px solid transparent;background:light-dark(rgba(0,0,0,.04),rgba(255,255,255,.07));border-radius:10px;color:var(--ink)}
 .cyd input::-webkit-inner-spin-button,.cyd input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
@@ -739,7 +739,6 @@ body.inround .toast{bottom:calc(190px + var(--safe-b))}
 .cavg:active{background:light-dark(rgba(0,0,0,.05),rgba(255,255,255,.08))}
 .cavg .cyd b{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .ctr{font-size:12px;font-weight:700;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
-.ctr.up{color:var(--good)}.ctr.dn{color:#c0392b}
 .cman{display:grid;justify-items:end;gap:2px}
 .ctr.link2{color:var(--acc2);text-decoration:underline;text-underline-offset:2px;padding:2px}
 
@@ -3800,7 +3799,7 @@ function renderStats(){
   const grH=statWin('gir').flatMap(r=>r.holes.filter(played)),grN=grH.filter(isGir).length;
   /* one tile (v1.46.12): xs = [count, label, is it a hit] for a split bar, or [count, label] over a plain rule */
   const kpi=(k,l,v,xs,split)=>`<div class="kpi" data-stat="${k}"><button class="sinfo" data-info="${k}" aria-label="What is this?">i</button><span>${l}</span>
-      <div class="kn"><b>${v}</b>${redSpk(sparkSvg(statSeries(k).slice(-STAT_SHOW),STAT_DEF[k].low,28),statCall(k))}</div>
+      <div class="kn"><b>${v}</b>${tintSpk(sparkSvg(statSeries(k).slice(-STAT_SHOW),28,scaleOf(statSeries(k).slice(-STAT_SHOW),STAT_DEF[k])),statCall(k))}</div>
       <div class="kbar${split?'':' rule'}" aria-hidden="true">${split?xs.filter(x=>x[0]).map(x=>`<i class="${x[2]?'hit':''}" style="flex:${x[0]}"></i>`).join(''):''}</div>
       <div class="kct">${xs.map(x=>`<span><em>${x[0]}</em>${x[1]}</span>`).join('')}</div></div>`;
   const bestLast=k=>{const v=statWin(k).map(r=>STAT_DEF[k].f(r)[0]);return[[v.length?Math.min(...v):'–','Best'],[v.length?v[v.length-1]:'–','Last']]};
@@ -3812,7 +3811,7 @@ function renderStats(){
     </div>
     </div></div>
     <div class="sover">
-    <div class="sec srec"><h2>Your recent rounds</h2><p class="small muted srec-s">Scores, putts, fairways and greens from the rounds you pick. A red graph means that stat is slipping. Tap one for its graph.</p>
+    <div class="sec srec"><h2>Your recent rounds</h2><p class="small muted srec-s">Scores, putts, fairways and greens from the rounds you pick. Green graphs are improving, red are slipping, grey means no clear change. Tap one for its graph.</p>
     <div class="fw statn" id="statn" role="group" aria-label="Rounds the stats use">${STAT_N.map(n=>`<button data-sn="${n}" aria-pressed="${n===N}">${n?'Last '+n:'All'}</button>`).join('')}</div>
     <div class="kpis">
       ${kpi('avg','Scoring avg (18)',scoreAvg==null?'–':scoreAvg.toFixed(1),bestLast('avg'))}
@@ -3821,7 +3820,7 @@ function renderStats(){
       ${kpi('gir','Greens in reg.',gir==null?'–':Math.round(gir)+'%',[[grH.length?grN:'–','Hit',1],[grH.length?grH.length-grN:'–','Missed']],!!grH.length)}
     </div></div>
     <div class="sec" data-stat="bypar"><h2>Average score by par<button class="sinfo" data-info="bypar" aria-label="What is this?">i</button></h2><div class="bars">${parRows()}</div><p class="note">Over your ${N?'last '+N+' rounds':'rounds'}. Each graph starts at 0 and the dashed line is par, so lower is better. Tap a par for its graph.</p></div>
-    <div class="sec" data-stat="clubs"><h2>Club distances<button class="sinfo" data-info="clubs" aria-label="What is this?">i</button></h2>${clubs.length?`<div class="bars">${clubs.map(c=>sparkRow('club:'+c.name,c.name,clubSeries(c.name).slice(-60),Math.round(c.avg)+' yd',false,v=>Math.round(v)+' yd',3,clubCall(clubSeries(c.name).slice(-60)))).join('')}</div><p class="note">Your latest 30 shots with each club, longest and shortest left out once there are 6. Each line shows how the average moved. Tap a club for its graph. The club picker uses these once a club has 3 shots.</p>`:'<p class="muted">Mark shots with a club on the course and your real distances show up here.</p>'}</div>
+    <div class="sec" data-stat="clubs"><h2>Club distances<button class="sinfo" data-info="clubs" aria-label="What is this?">i</button></h2>${clubs.length?`<div class="bars">${clubs.map(c=>sparkRow('club:'+c.name,c.name,clubSeries(c.name).slice(-60),Math.round(c.avg)+' yd',v=>Math.round(v)+' yd',3,clubCall(clubSeries(c.name).slice(-60)),scaleOf(clubSeries(c.name).slice(-60),{step:CLUB_STEP}))).join('')}</div><p class="note">Your latest 30 shots with each club, longest and shortest left out once there are 6. Each line shows how the average moved. Tap a club for its graph. The club picker uses these once a club has 3 shots.</p>`:'<p class="muted">Mark shots with a club on the course and your real distances show up here.</p>'}</div>
     <div class="sec"><h2>Rounds</h2><div class="list">${[...done].reverse().map(r=>{const t=r.holes.reduce((s,h)=>s+holeScore(h),0),p=r.holes.filter(played).reduce((s,h)=>s+h.par,0);return`<button class="item" data-r="${esc(r.id)}"><span><b>${esc(r.course)}</b><span class="muted small">${esc(r.date)} · ${r.holes.length} holes${r.tee?' · '+esc(r.tee)+' tees':''}${r.diff!=null&&r.holes.length===18?' · diff '+r.diff:''}</span></span><b>${t} <span class="muted small">${t-p>0?'+':''}${t-p||'E'}</span></b></button>`}).join('')||'<p class="muted">Finished rounds will list here.</p>'}</div></div>
     </div>
   </section>`;
@@ -3836,12 +3835,12 @@ function renderStats(){
 }
 /* What each stat means and how Carry works it out (the ⓘ buttons on Stats) */
 const STAT_INFO={
-  hcp:['Handicap estimate','Roughly how many strokes over a course\'s difficulty you usually shoot. Each finished 18-hole round becomes a score differential (your score, with any hole capped at net double bogey, compared with the course rating and slope), and Carry averages your best few of your last 20. It needs 3 rounds. Without a rating and slope it uses par, so treat it as rough.'],
-  avg:['Scoring average','Your average total score over your last finished 18-hole rounds (pick how many above the tiles). 9-hole rounds aren\'t included.'],
-  putts:['Putts per round','How many putts you take in a finished 18-hole round, on average over your last rounds. Tour pros average about 29; many amateurs are in the mid 30s. On the green, the putt counter on the bar keeps the count.'],
+  hcp:['Handicap estimate','Roughly how many strokes over a course\'s difficulty you usually shoot. Each finished 18-hole round becomes a score differential (your score, with any hole capped at net double bogey, compared with the course rating and slope), and Carry averages your best few of your last 20. It needs 3 rounds. Without a rating and slope it uses par, so treat it as rough. Lower is better, so a falling line is good.'],
+  avg:['Scoring average','Your average total score over your last finished 18-hole rounds (pick how many above the tiles). 9-hole rounds aren\'t included. Lower is better, so a falling line is good.'],
+  putts:['Putts per round','How many putts you take in a finished 18-hole round, on average over your last rounds. Tour pros average about 29; many amateurs are in the mid 30s. On the green, the putt counter on the bar keeps the count. Fewer is better, so a falling line is good.'],
   fir:['Fairways hit','How often your tee shot finishes in the fairway on par 4s and 5s (par 3s don\'t count), over the holes of your last rounds. Carry sets it from where your next shot was marked: inside a mapped fairway is a hit, otherwise left or right of the hole. You can change it on the hole. The bar splits your drives into left, center and right: center is the fairways you hit, and left and right show which way you tend to miss.'],
   gir:['Greens in regulation','Reaching the green with two putts left for par: in 1 stroke on a par 3, 2 on a par 4, 3 on a par 5. Carry counts your strokes and penalties before putting, over the holes of your last rounds. More greens in regulation usually means lower scores.'],
-  bypar:['Average score by par','Your average strokes on par 3s, 4s and 5s over your last finished rounds (pick how many under Your recent rounds). Compare each with its par to see where you lose the most shots. Each graph starts at 0, with a dashed line at par, so a lower green line is better. Tap a par for its graph.'],
+  bypar:['Average score by par','Your average strokes on par 3s, 4s and 5s over your last finished rounds (pick how many under Your recent rounds). Compare each with its par to see where you lose the most shots. Each graph starts at 0, with a dashed line at par, so a lower line is better. Tap a par for its graph.'],
   clubs:['Club distances','How far each club goes on average, from shots you marked: the distance from where you hit to where your next shot, or your first putt, was marked. It uses your latest 30 shots with each club, so changes show up quickly. Shots of 5 yards or less, chips (a wedge within 40 yards of the green counts as a chip) and shots marked on a poor GPS signal aren’t counted, and with 6 or more shots the longest and shortest are left out.'],
 };
 function statInfo(k){const t=STAT_INFO[k];if(!t)return;sheet(`<h3>${t[0]}</h3><p style="margin:6px 0 14px;line-height:1.5">${t[1]}</p><button class="btn" style="width:100%" onclick="this.closest('.sheet').remove()">Got it</button>`)}
@@ -3864,8 +3863,8 @@ const STAT_N=[5,10,20,0];                                   // 0 = every round
 const statN=()=>{const n=S.settings.statN;return STAT_N.includes(n)?n:10};
 const isGir=h=>h.shots.length+h.pen<=h.par-2;
 const STAT_DEF={
-  avg:{t:'Scoring average',low:true,min:2,pct:false,f:r=>r.holes.length===18?[r.holes.reduce((s,h)=>s+holeScore(h),0),1]:null},
-  putts:{t:'Putts per round',low:true,min:1.5,pct:false,f:r=>r.holes.length===18?[r.holes.reduce((s,h)=>s+h.putts,0),1]:null},
+  avg:{t:'Scoring average',low:true,min:2,step:20,pct:false,f:r=>r.holes.length===18?[r.holes.reduce((s,h)=>s+holeScore(h),0),1]:null},
+  putts:{t:'Putts per round',low:true,min:1.5,step:10,pct:false,f:r=>r.holes.length===18?[r.holes.reduce((s,h)=>s+h.putts,0),1]:null},
   fir:{t:'Fairways hit',low:false,min:7,pct:true,f:r=>{const a=r.holes.filter(h=>played(h)&&h.par>=4&&h.fw);return a.length?[a.filter(h=>h.fw==='Hit').length,a.length]:null}},
   gir:{t:'Greens in regulation',low:false,min:7,pct:true,f:r=>{const a=r.holes.filter(played);return a.length?[a.filter(isGir).length,a.length]:null}}};
 /* v1.46.1: average score on par 3s, 4s and 5s, over your last rounds like the tiles */
@@ -3883,21 +3882,24 @@ function statSeries(k){const xs=statRounds(k),n=statN();
 function trendOf(pts){const n=pts.length;if(n<3)return null;const mx=(n-1)/2,my=pts.reduce((s,p)=>s+p.v,0)/n;
   let a=0,b=0;pts.forEach((p,i)=>{a+=(i-mx)*(p.v-my);b+=(i-mx)*(i-mx)});const m=b?a/b:0;return{m,c:my-m*mx}}
 const statFmt=(k,v)=>v==null?'–':STAT_DEF[k].pct?Math.round(v)+'%':v.toFixed(STAT_DEF[k].dp||1);
-/* v1.46.13: is a trend real, and which way? 'up' = getting better, 'down' = slipping (the graph turns red),
-   '' = steady or too soon to say. It needs enough points (5 rounds, 8 shots), a change of at least min over
+/* v1.46.13: is a trend real, and which way? 'up' = getting better (green), 'down' = slipping (red),
+   '' = steady or too soon to say (grey). It needs enough points (5 rounds, 8 shots), a change of at least min over
    the graph, a slope that stands clear of the usual swings from one round to the next, and most of that
    change still there without the first or the last point, so one odd round can't set it off */
-function trendCall(P,low,min,need=5){const n=P.length,t=trendOf(P);if(!t||n<need)return'';
+const CLUB_STEP=50;   // yards: a club's graph runs from 0 to the next 50
+const TREND_RDS=5,TREND_SHOTS=8;   // below this the dashed trend line, its key and the change stay hidden too (v1.46.14, Jason)
+const trendLine=(P,need=TREND_RDS)=>P.length<need?null:trendOf(P);
+function trendCall(P,low,min,need=TREND_RDS){const n=P.length,t=trendLine(P,need);if(!t)return'';
   const ch=t.m*(n-1);if(Math.abs(ch)<min)return'';
   const sd=Math.sqrt(P.reduce((a,p,i)=>a+(p.v-t.c-t.m*i)**2,0)/(n-2)),se=sd*(n-1)/Math.sqrt(n*(n*n-1)/12);
   const holds=Q=>trendOf(Q).m*(Q.length-1)*Math.sign(ch)>=min/2;
   return Math.abs(ch)<2*se||!holds(P.slice(1))||!holds(P.slice(0,-1))?'':(low?ch<0:ch>0)?'up':'down'}
 const statCall=k=>trendCall(statSeries(k).slice(-STAT_SHOW),STAT_DEF[k].low,STAT_DEF[k].min);
-const clubCall=P=>trendCall(P,false,Math.max(5,.05*(P[P.length-1]?.roll||0)),8);   // shorter by 5% or more
-const redSpk=(svg,call)=>call==='down'?svg.replace('class="spk','class="spk down').replace('aria-hidden="true"','role="img" aria-label="Slipping"'):svg;
+const clubCall=P=>trendCall(P,false,Math.max(5,.05*(P[P.length-1]?.roll||0)),TREND_SHOTS);   // shorter by 5% or more
+const tintSpk=(svg,call)=>call?svg.replace('class="spk','class="spk '+call).replace('aria-hidden="true"',`role="img" aria-label="${call==='up'?'Improving':'Slipping'}"`):svg;
 const STAT_SHOW=30;                                         // rounds on the graph
 /* v1.46.1: a row's small line graph of how a stat moved (the rolling value, so it ends at the number
-   shown), better always up, with the change it shows. low: lower is better. fmt: how to show a change */
+   shown), with the change it shows. fmt: how to show a change */
 /* v1.46.2 (Jason: "can the average lines be smoothed out like a bezier curve"): a monotone cubic curve
    (Fritsch-Carlson) through the points. It still passes through every real value and never bulges past
    the points either side, so a smooth line can't show a high or low that never happened */
@@ -3908,83 +3910,82 @@ function smoothPath(xy){const n=xy.length;if(n<3)return xy.map(([x,y],i)=>`${i?'
   let d=`M${xy[0][0].toFixed(1)} ${xy[0][1].toFixed(1)}`;
   for(let i=0;i<n-1;i++){const [x0,y0]=xy[i],[x1,y1]=xy[i+1],h=dx[i]/3;d+=`C${(x0+h).toFixed(1)} ${(y0+t[i]*h).toFixed(1)} ${(x1-h).toFixed(1)} ${(y1-t[i+1]*h).toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}`}
   return d}
-/* the small graph itself: the average as a smooth line with a soft fill, and (v1.46.2, Jason: "still
+/* the small graph itself: the average as a smooth line with a soft fill (it also had, v1.46.2 to v1.46.13, Jason: "still
    overlay the trend line") the same dashed trend line as the full graph, fit through each point */
-/* v1.46.10 (Jason: "make these graphs so 0 is at the bottom and add a dash line at the respective par"):
-   z={par,top} draws from 0 up to top with a dashed line at par, so here a lower score sits
-   lower. No trend line on these: from 0 it lies on top of the average, and the dashed line means par */
-function sparkSvg(P,low,H=34,z){
-  const Q=P.filter(p=>p.roll!=null),R=Q.map(p=>p.roll),W=100;
-  if(z)return zeroSpark(Q,H,z);
-  if(R.length<2)return`<svg class="spk one" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="M0 ${H/2}H${W}"/></svg>`;
-  const t=trendOf(Q),n=R.length,ends=t?[t.c,t.c+t.m*(n-1)]:[];
-  let lo=Math.min(...R,...ends),hi=Math.max(...R,...ends);if(hi-lo<1e-9){lo-=1;hi+=1}
-  const y=v=>{const f=(v-lo)/(hi-lo);return 3+(H-6)*(low?f:1-f)},x=i=>W*i/(n-1);
-  const d=smoothPath(R.map((v,i)=>[x(i),y(v)]));
-  return`<svg class="spk" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="${W}" y1="${H-.5}" y2="${H-.5}"/><path class="fl" d="${d}L${W} ${H}L0 ${H}Z"/><path d="${d}"/>${t?`<line class="tl" x1="0" y1="${y(ends[0]).toFixed(1)}" x2="${W}" y2="${y(ends[1]).toFixed(1)}"/>`:''}</svg>`}
-function zeroSpark(Q,H,{par,top}){
-  const W=100,n=Q.length,y=v=>H-.5-(H-3)*Math.max(0,v)/top,x=i=>W*i/(n-1);
-  const xy=n===1?[[0,y(Q[0].roll)],[W,y(Q[0].roll)]]:Q.map((p,i)=>[x(i),y(p.roll)]),d=n?smoothPath(xy):'',py=y(par).toFixed(1);
-  return`<svg class="spk zero" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="${W}" y1="${H-.5}" y2="${H-.5}"/>${d?`<path class="fl" d="${d}L${W} ${H}L0 ${H}Z"/><path d="${d}"/>`:''}<line class="pl" x1="0" x2="${W}" y1="${py}" y2="${py}"/></svg>`}
+/* The scale (v1.46.14, Jason: "misleading graph both with scale"): every trend graph starts at 0 and a higher
+   number always sits higher, so a small change looks small and the line goes the way the number goes. The
+   colour says better or worse. Percentages run to 100; the rest to the next round step above the highest
+   point. The small and the full graph use the same one. (A plus handicap goes below 0, so it can start lower.) */
+function scaleOf(P,D){if(D.pct)return{lo:0,top:100};
+  const vs=P.flatMap(p=>[p.v,p.roll]).filter(v=>v!=null),st=D.step||10;
+  return{lo:Math.min(0,Math.floor(Math.min(0,...vs)/st)*st),top:Math.max(st,Math.ceil(Math.max(0,...vs)/st)*st)}}
+/* the part of a trend line that fits on the scale: [index, value] at each end */
+function trendEnds(t,n,{lo,top}){const at=v=>t.m?(v-t.c)/t.m:0,a=t.c<lo?at(lo):t.c>top?at(top):0,e=t.c+t.m*(n-1),b=e<lo?at(lo):e>top?at(top):n-1;
+  return[[a,t.c+t.m*a],[b,t.c+t.m*b]]}
+/* z = its scale {lo,top}. With z.par (v1.46.10) it gets a dashed line at par. No trend line here: on this scale it
+   lies on top of the average and hides its colour. The full graph has it */
+function sparkSvg(P,H,z){
+  const Q=P.filter(p=>p.roll!=null),W=100,n=Q.length;
+  if(!n)return`<svg class="spk one" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="M0 ${H/2}H${W}"/></svg>`;
+  const y=v=>H-.5-(H-3)*(v-z.lo)/(z.top-z.lo),x=i=>W*i/(n-1);
+  const d=smoothPath(n===1?[[0,y(Q[0].roll)],[W,y(Q[0].roll)]]:Q.map((p,i)=>[x(i),y(p.roll)]));
+  return`<svg class="spk${z.par?' zero':''}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="${W}" y1="${H-.5}" y2="${H-.5}"/><path class="fl" d="${d}L${W} ${H}L0 ${H}Z"/><path d="${d}"/>${
+    z.par?`<line class="pl" x1="0" x2="${W}" y1="${y(z.par).toFixed(1)}" y2="${y(z.par).toFixed(1)}"/>`:''}</svg>`}
 /* the three par rows share one scale, tall enough for the highest average, so they compare with each other */
 function parRows(){
   const rows=[3,4,5].map(par=>({par,k:'par'+par,P:statSeries('par'+par).slice(-STAT_SHOW)}));
   const top=Math.max(6,...rows.flatMap(({P})=>P.map(p=>p.roll)));
-  return rows.map(({par,k,P})=>sparkRow(k,'Par '+par,P,statFmt(k,statNow(k)),true,v=>v.toFixed(2),.15,statCall(k),{par,top})).join('')}
-function sparkRow(id,label,P,val,low,fmt,big,call,z){
-  const Q=P.filter(p=>p.roll!=null),t=trendOf(Q),svg=redSpk(z?sparkSvg(P,low,44,z):sparkSvg(P,low),call);let ch='';
+  return rows.map(({par,k,P})=>sparkRow(k,'Par '+par,P,statFmt(k,statNow(k)),v=>v.toFixed(2),.15,statCall(k),{par,top,lo:0})).join('')}
+function sparkRow(id,label,P,val,fmt,big,call,z){
+  const Q=P.filter(p=>p.roll!=null),need=id.startsWith('club:')?TREND_SHOTS:TREND_RDS,t=trendLine(Q,need),svg=tintSpk(sparkSvg(P,z.par?44:34,z),call);let ch='';
   if(t){
     const c=t.m*(Q.length-1);if(Math.abs(c)>=big){ch=`<small>${c>0?'+':'−'}${fmt(Math.abs(c))}</small>`}
     else ch='<small>Steady</small>'}
-  return`<button class="bar lrow" data-line="${esc(id)}" aria-label="${esc(label)}: ${esc(val)}${call==='down'?', slipping':''}. Tap for its graph"><span>${esc(label)}</span>${svg}<span class="lv"><b>${esc(val)}</b>${ch}</span></button>`}
+  return`<button class="bar lrow" data-line="${esc(id)}" aria-label="${esc(label)}: ${esc(val)}${call==='down'?', slipping':call?', improving':''}. Tap for its graph"><span>${esc(label)}</span>${svg}<span class="lv"><b>${esc(val)}</b>${ch}</span></button>`}
 function statTap(k){
   if(k==='hcp')return hcpGraph();
   const D=STAT_DEF[k];if(!D)return statInfo(k);
-  const all=statSeries(k),P=all.slice(-STAT_SHOW),n=statN(),now=statNow(k),t=trendOf(P);
+  const all=statSeries(k),P=all.slice(-STAT_SHOW),n=statN(),now=statNow(k),t=trendLine(P);
   const lbl=n?`Your last ${Math.min(n,all.length)} round${Math.min(n,all.length)===1?'':'s'}`:'All your rounds';
   let say='';
   if(t){const ch=t.m*(P.length-1),call=statCall(k),amt=D.pct?`${Math.round(Math.abs(ch))} points`:`${Math.abs(ch).toFixed(D.dp||1)} ${k==='putts'?'putts':'strokes'}`;
-    say=P.length<5?'Play a few more rounds to see a trend.':call?`${call==='up'?'Getting better':'Getting worse'}: the trend line ${D.low?(ch<0?'drops':'climbs'):(ch>0?'climbs':'drops')} ${amt} over these ${P.length} rounds.`:`No clear change over these ${P.length} rounds.`}
-  else say=all.length?'Play a few more rounds to see a trend.':'Finish a round to start this graph.';
+    say=call?`${call==='up'?'Getting better':'Getting worse'}: the trend line ${D.low?(ch<0?'drops':'climbs'):(ch>0?'climbs':'drops')} ${amt} over these ${P.length} rounds.`:`No clear change over these ${P.length} rounds.`}
+  else say=all.length?`Play ${TREND_RDS-P.length} more round${TREND_RDS-P.length===1?'':'s'} to see a trend.`:'Finish a round to start this graph.';
   sheet(`<h3>${D.t}</h3><div class="sgnow"><b>${statFmt(k,now)}</b><span>${esc(lbl)}${k==='avg'||k==='putts'?' · 18-hole rounds':''}</span></div>
     ${P.length?statChart(P,D,{call:statCall(k)}):''}
-    ${P.length?`<p class="sgkey ${statCall(k)}"><i class="d"></i>Each round <i class="l"></i>Last ${n||'all'}${n?' rounds':''} <i class="t${D.par?' dot':''}"></i>Trend${D.par?' <i class="p"></i>Par':''}</p>`:''}
+    ${P.length?`<p class="sgkey ${statCall(k)}"><i class="d"></i>Each round <i class="l"></i>Last ${n||'all'}${n?' rounds':''}${t?` <i class="t${D.par?' dot':''}"></i>Trend`:''}${D.par?' <i class="p"></i>Par':''}</p>`:''}
     <p class="sgsay">${esc(say)}</p>
     <p class="small muted" style="margin:0 0 14px;line-height:1.5">${(STAT_INFO[k]||STAT_INFO.bypar)[1]}</p>
     <button class="btn" style="width:100%" onclick="this.closest('.sheet').remove()">Got it</button>`);
 }
 /* v1.46.1: a club's graph: a dot for each shot, its average over time, a dashed trend line */
 function clubGraph(club){
-  const all=clubSeries(club),P=all.slice(-60),D={t:club+' distance',low:false,pct:false},t=trendOf(P),call=clubCall(P),avg=clubAverages()[club]?.avg;
-  let say='';if(t){const ch=t.m*(P.length-1);say=P.length<8?'Mark a few more shots with this club to see a trend.':call?`${ch>0?'Going longer':'Going shorter'}: the trend line ${ch>0?'climbs':'drops'} ${Math.round(Math.abs(ch))} yd over these ${P.length} shots.`:`No clear change over these ${P.length} shots.`}
+  const all=clubSeries(club),P=all.slice(-60),D={t:club+' distance',low:false,pct:false,step:CLUB_STEP},t=trendLine(P,TREND_SHOTS),call=clubCall(P),avg=clubAverages()[club]?.avg;
+  let say='';if(t){const ch=t.m*(P.length-1);say=call?`${ch>0?'Going longer':'Going shorter'}: the trend line ${ch>0?'climbs':'drops'} ${Math.round(Math.abs(ch))} yd over these ${P.length} shots.`:`No clear change over these ${P.length} shots.`}
   else say='Mark a few more shots with this club to see a trend.';
   sheet(`<h3>${esc(club)}</h3><div class="sgnow"><b>${avg==null?'–':Math.round(avg)+' yd'}</b><span>From your latest ${Math.min(CLUB_ROLL,all.length)} shot${Math.min(CLUB_ROLL,all.length)===1?'':'s'}</span></div>
-    ${P.length?statChart(P,D,{span:20,fmt:v=>Math.round(v)+'',call})+`<p class="sgkey ${call}"><i class="d"></i>Each shot <i class="l"></i>Average <i class="t"></i>Trend</p>`:''}
+    ${P.length?statChart(P,D,{fmt:v=>Math.round(v)+'',call,need:TREND_SHOTS})+`<p class="sgkey ${call}"><i class="d"></i>Each shot <i class="l"></i>Average${t?' <i class="t"></i>Trend':''}</p>`:''}
     <p class="sgsay">${esc(say)}</p>
     <p class="small muted" style="margin:0 0 14px;line-height:1.5">${STAT_INFO.clubs[1]}</p>
     <button class="btn" style="width:100%" onclick="this.closest('.sheet').remove()">Got it</button>`);
 }
-/* the graph: a dot for each round, a line for the stat over your last N, a dashed trend line. Better is up,
-   except the par graphs (D.par), which start at 0 with a dashed line at par like their small ones */
+/* the graph: a dot for each round, a line for the stat over your last N, a dashed trend line. From 0, like
+   the small ones (scaleOf); the par graphs (D.par) also get a dashed line at par */
 function statChart(P,D,o={}){
   const W=320,H=150,L=34,R=8,T=10,B=22,vs=P.flatMap(p=>[p.v,p.roll]).filter(v=>v!=null);
-  const sp=o.span||(D.pct?10:2);let lo=Math.min(...vs),hi=Math.max(...vs);if(hi-lo<sp){const m=(hi+lo)/2,h=sp/2;lo=m-h;hi=m+h}
-  const pad=(hi-lo)*.1;lo-=pad;hi+=pad;if(D.pct){lo=Math.max(0,lo);hi=Math.min(100,hi)}
-  if(D.par){lo=0;hi=Math.ceil(Math.max(D.par+1,...vs))}
-  const up=D.low&&!D.par;
-  const x=i=>P.length>1?L+(W-L-R)*i/(P.length-1):L+(W-L-R)/2,
-    y=v=>up?T+(H-T-B)*(v-lo)/(hi-lo):T+(H-T-B)*(hi-v)/(hi-lo);     // lower scores sit higher, so up is better
-  const f=o.fmt||(v=>D.pct?Math.round(v)+'%':(Math.round(v*10)/10).toString()),t=trendOf(P);
+  const z=D.par?{lo:0,top:Math.ceil(Math.max(D.par+1,...vs))}:scaleOf(P,D),{lo,top:hi}=z;
+  const x=i=>P.length>1?L+(W-L-R)*i/(P.length-1):L+(W-L-R)/2,y=v=>T+(H-T-B)*(hi-v)/(hi-lo);
+  const f=o.fmt||(v=>D.pct?Math.round(v)+'%':(Math.round(v*10)/10).toString()),t=trendLine(P,o.need);
   const line=smoothPath(P.map((p,i)=>[x(i),y(p.roll)]));
-  const top=up?lo:hi,bot=up?hi:lo,d0=P[0].r.date,d1=P[P.length-1].r.date;
+  const e=t&&trendEnds(t,P.length,z),mid=D.par?null:(lo+hi)/2,d0=P[0].r.date,d1=P[P.length-1].r.date;
   return`<svg class="sgc ${o.call||''}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(D.t)} over time">
     <line x1="${L}" x2="${W-R}" y1="${T}" y2="${T}" class="g"/><line x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}" class="g"/>
-    <text x="${L-6}" y="${T+4}" text-anchor="end">${f(top)}</text><text x="${L-6}" y="${H-B+4}" text-anchor="end">${f(bot)}</text>
+    <text x="${L-6}" y="${T+4}" text-anchor="end">${f(hi)}</text><text x="${L-6}" y="${H-B+4}" text-anchor="end">${f(lo)}</text>${mid==null?'':`<line x1="${L}" x2="${W-R}" y1="${y(mid).toFixed(1)}" y2="${y(mid).toFixed(1)}" class="g"/><text x="${L-6}" y="${(y(mid)+4).toFixed(1)}" text-anchor="end">${f(mid)}</text>`}
     <text x="${L}" y="${H-5}">${esc(d0.slice(5).replace('-','/'))}</text><text x="${W-R}" y="${H-5}" text-anchor="end">${esc(d1.slice(5).replace('-','/'))}</text>
     ${D.par?`<line x1="${L}" x2="${W-R}" y1="${y(D.par).toFixed(1)}" y2="${y(D.par).toFixed(1)}" class="p"/><text x="${L-6}" y="${(y(D.par)+4).toFixed(1)}" text-anchor="end">${D.par}</text>`:''}
     ${P.map((p,i)=>`<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="3" class="d"/>`).join('')}
     ${P.length>1?`<path d="${line}" class="l"/>`:''}
-    ${t?`<line x1="${x(0).toFixed(1)}" y1="${y(t.c).toFixed(1)}" x2="${x(P.length-1).toFixed(1)}" y2="${y(t.c+t.m*(P.length-1)).toFixed(1)}" class="t${D.par?' dot':''}"/>`:''}
+    ${t?`<line x1="${x(e[0][0]).toFixed(1)}" y1="${y(e[0][1]).toFixed(1)}" x2="${x(e[1][0]).toFixed(1)}" y2="${y(e[1][1]).toFixed(1)}" class="t${D.par?' dot':''}"/>`:''}
     ${o.extra||''}
   </svg>`;
 }
@@ -3994,7 +3995,7 @@ function hcpGraph(){
   const diffs=[],P=[];rounds.forEach(r=>{diffs.push(r.diff);const idx=indexFrom(diffs);P.push({r,v:r.diff,roll:idx})});
   const Q=P.filter(p=>p.roll!=null).slice(-STAT_SHOW),D={t:'Handicap estimate',low:true,pct:false},call=trendCall(Q,true,2);
   sheet(`<h3>Handicap estimate</h3><div class="sgnow"><b>${hc.idx==null?'–':hc.idx}</b><span>${hc.idx==null?`Needs 3 finished 18-hole rounds (${hc.n} so far)`:`From your last ${Math.min(20,hc.n)} 18-hole round${hc.n>1?'s':''}`}</span></div>
-    ${Q.length?statChart(Q,D,{call})+`<p class="sgkey ${call}"><i class="d"></i>Each round’s differential <i class="l"></i>Estimate <i class="t"></i>Trend</p>`:''}${call==='down'?'\n    <p class="sgsay">Getting worse: your differentials are climbing over these rounds.</p>':''}
+    ${Q.length?statChart(Q,D,{call})+`<p class="sgkey ${call}"><i class="d"></i>Each round’s differential <i class="l"></i>Estimate${trendLine(Q)?' <i class="t"></i>Trend':''}</p>`:''}${call?`\n    <p class="sgsay">${call==='up'?'Getting better: your differentials are dropping':'Getting worse: your differentials are climbing'} over these rounds.</p>`:''}
     <p class="small muted" style="margin:0 0 14px;line-height:1.5">${STAT_INFO.hcp[1]}</p>
     <button class="btn" style="width:100%" onclick="this.closest('.sheet').remove()">Got it</button>`);
 }
@@ -4175,12 +4176,14 @@ function renderBag(){
     const auto=k!=='putter'&&!b.fix&&t?.n>=TRACK_MIN,shots=t?`${t.n} shot${t.n>1?'s':''}`:'';
     const sub=k==='putter'?'For the green':auto?`${esc(b.n)} · avg of ${shots}`:t?(b.fix?`${esc(b.n)} · <em>avg ${Math.round(t.avg)}</em>`:`${esc(b.n)} · ${t.n} of ${TRACK_MIN} shots`):(nm===b.n?'No shots yet':`${esc(b.n)} · no shots yet`);
     const tr=t?.trend,trend=tr==null?`<small class="ctr">tracked</small>`:Math.abs(tr)<1.5?`<small class="ctr">steady</small>`:`<small class="ctr ${tr>0?'up':'dn'}">${tr>0?'▲':'▼'} ${Math.abs(tr).toFixed(Math.abs(tr)<10?1:0)}%</small>`;
+    /* the bar takes the same trend colour as this club's graph on Stats, unless the arrow beside it says otherwise */
+    const cc=k==='putter'?'':clubCall(clubSeries(b.n).slice(-60)),bc=cc&&(tr==null||(cc==='up'?tr>=0:tr<=0))?cc:'';
     return`<div class="ctile${b.on?'':' off'}" data-i="${i}">
       <button class="cdel" data-x="${i}" tabindex="-1" aria-label="Delete ${esc(nm)}"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>Delete</span></button>
       <div class="cfront">
         <button class="cgrip" data-g="${i}" aria-label="Move ${esc(nm)} up or down"><svg viewBox="0 0 10 16" fill="currentColor"><circle cx="2.5" cy="3" r="1.4"/><circle cx="7.5" cy="3" r="1.4"/><circle cx="2.5" cy="8" r="1.4"/><circle cx="7.5" cy="8" r="1.4"/><circle cx="2.5" cy="13" r="1.4"/><circle cx="7.5" cy="13" r="1.4"/></svg></button>
         <div class="cicon">${clubIcon(k)}</div>
-        <div class="cinfo"><b>${esc(nm)}</b><span class="sub">${sub}</span>${k==='putter'?'':`<div class="cbar"><i style="width:${Math.round(use(b)/mx*100)}%"></i></div>`}</div>
+        <div class="cinfo"><b>${esc(nm)}</b><span class="sub">${sub}</span>${k==='putter'?'':`<div class="cbar ${bc}"><i style="width:${Math.round(use(b)/mx*100)}%"></i></div>`}</div>
         ${k==='putter'||b.n==='Pt'?'<span></span>':auto?`<button class="cavg" data-a="${i}" aria-label="${esc(nm)}: ${Math.round(t.avg)} yards tracked average. Tap to set your own"><span class="cyd"><b>${Math.round(t.avg)}</b><span>yd</span></span>${trend}</button>`
           :`<div class="cman"><label class="cyd"><input type="number" inputmode="numeric" data-d="${i}" value="${b.d}" aria-label="${esc(nm)} carry in yards"><span>yd</span></label>${b.fix&&t?.n>=TRACK_MIN?`<button class="ctr link2" data-a="${i}">use avg</button>`:''}</div>`}
         <label class="sw" title="In the bag"><input type="checkbox" role="switch" data-on="${i}" ${b.on?'checked':''} aria-label="Carry the ${esc(nm)}"><i></i></label>
@@ -4409,6 +4412,7 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.46.14',date:'2027-01-01',changed:['Trend graphs on Stats now have three colors: green when that part of your game is clearly getting better, red when it’s clearly slipping, and grey when there’s no clear change.','Every trend graph starts at 0 and a higher number is always drawn higher, so small changes look small. Scoring, putts and handicap used to be drawn upside down.','The distance bars in Bag use the same colors: green for a club getting longer, red for one getting shorter.'],fixed:['The dashed trend line stays hidden until there’s enough to show a trend: 5 rounds, or 8 shots with a club. It now shows only on the full graphs, where it doesn’t cover the line.']},
   {v:'v1.46.13',date:'2027-01-01',changed:['Every trend graph on Stats turns red when that part of your game is slipping, so you can spot a problem at a glance: the tiles, average score by par, club distances (getting shorter), your handicap and the full graphs.','Red needs at least 5 rounds (8 shots for a club) and a clear slide, so one bad round won’t set it off.']},
   {v:'v1.46.12',date:'2027-01-01',changed:['The four tiles on Stats have a new design and are all the same size. Fairways hit and Greens in reg. show your hits and misses as a bar, with the counts under it.','Scoring avg and Putts now show your best and last round.','The small graph sits beside each number. It is green, and turns orange when that stat is slipping.']},
   {v:'v1.46.11',date:'2027-01-01',changed:['Fairways hit on Stats now shows how many drives finished in the center, between the left and right counts.'],fixed:['The putt count on the green, and the countdown while Carry waits for a better GPS signal, now use the same font as the rest of the app.']},
