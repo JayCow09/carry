@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="v1.46.14">
+<html lang="en" data-version="v1.46.15">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -2798,7 +2798,7 @@ function drawCourseFog(c,W=45){
     for(const[cx,cy,r]of discs)m=Math.min(m,Math.hypot(x-cx,y-cy)-r);F[j*nx+i]=m}
   const rings=(thr,sh=[0,0])=>fieldRings(F,box,step,thr).map(r=>smooth(r,true,2).map(q=>ll([q[0]+sh[0],q[1]+sh[1]])));
   const d=.08,outer=[[o[0]-d,o[1]-d*1.4],[o[0]-d,o[1]+d*1.4],[o[0]+d,o[1]+d*1.4],[o[0]+d,o[1]-d*1.4]];
-  const R=L.svg({padding:FOGPAD,pane:mapPane('fog',395)}),dk=darkUI(),hole=rings(0);
+  const R=groundSvg('fog',395),dk=darkUI(),hole=rings(0);
   L.polygon([outer,...hole],{renderer:R,interactive:false,stroke:false,fillRule:'evenodd',fillColor:dk?'#1b1d1c':'#eceeeb',fillOpacity:1}).addTo(map);
   const t=(ROT.a||0)*Math.PI/180,dn=[Math.sin(t),Math.cos(t)]; // screen-down in x east / y south metres
   [[2,2],[5,3],[8,4],[11,5],[14,6],[18,7]].forEach(([e,s])=>L.polygon([...rings(e,[dn[0]*s,dn[1]*s]),...hole],{renderer:R,interactive:false,stroke:false,fillRule:'evenodd',fillColor:'#000',fillOpacity:dk?.09:.035}).addTo(map));
@@ -2832,15 +2832,23 @@ function bestTurn(pts,W,H){
     const sc=Math.min(W/(Math.max(...X)-Math.min(...X)||1e-9),H/(Math.max(...Y)-Math.min(...Y)||1e-9))*(a?1:1.15);if(sc>best[1])best=[a,sc]}
   return best[0]>90?best[0]-180:best[0];
 }
-/* v1.41.0 (Jason: "when the hole finishes and the screen is panning out" the white edge came in late
-   and a green wedge showed): Leaflet only redraws the fog when a zoom ends, and mid-zoom it shrinks
-   the last drawing. Drawing it three screens past every edge keeps it covering the view through a
-   zoom out of about three steps, which is more than the hole overview pans out. */
-const FOGPAD=3;
+/* The ground (course art and fog) is drawn a bit past the screen and redrawn when the view outgrows
+   it. v1.41.0 drew the fog three screens past every edge instead, so its edge never showed while the hole
+   overview panned out. On an iPhone that was a 20,000 x 20,000 pixel picture: Mark hole zooms out from
+   the green, which brought all of it on screen at once (up to about 1.6 GB on a long hole), and iOS
+   froze or closed the app (v1.46.15, Jason). Keep these pads small. */
+const GROUNDPAD=.3;
+function groundSvg(pane,z){
+  const R=L.svg({padding:GROUNDPAD,pane:mapPane(pane,z)}),m=map;
+  // runs on every frame of a glide, pan or pinch; redraws only once the view reaches past the drawing
+  m.on('move',()=>{if(!R._map||!R._center||m._animatingZoom)return;
+    const s=m.getSize(),k=2**(R._zoom-m.getZoom())/2,d=m.project(m.getCenter(),R._zoom).subtract(m.project(R._center,R._zoom)),q=.5+GROUNDPAD;
+    if(Math.abs(d.x)+s.x*k>s.x*q||Math.abs(d.y)+s.y*k>s.y*q)R._reset()});
+  return R}
 function drawFog(h,g,drawn){
   if(!h?.line||h.line.length<2)return;
   const o=h.line[0],d=.08,outer=[[o[0]-d,o[1]-d*1.4],[o[0]-d,o[1]+d*1.4],[o[0]+d,o[1]+d*1.4],[o[0]+d,o[1]-d*1.4]];
-  const R=L.svg({padding:FOGPAD,pane:mapPane('fog',395)}),dk=darkUI(),hole=holeCorridor(h,g);
+  const R=groundSvg('fog',395),dk=darkUI(),hole=holeCorridor(h,g);
   map.getPane('fog').classList.add('fog');
   // opaque fog with the hole cut out (evenodd), plain fills only: SVG filters on a path this big
   // stall iOS Safari and drop the cutout, so no filter here
@@ -2870,7 +2878,7 @@ function drawTrees(a,R){
   map.whenReady(size);map.on('zoomend',size);
 }
 function drawCourse(c){
-  const a=c.art,R=L.svg({padding:.6,pane:mapPane('art',390)}),P=(k,o)=>(a[k]||[]).forEach(p=>L.polygon(p.map(q=>smooth(q)),{renderer:R,interactive:false,lineJoin:'round',...o}).addTo(map));
+  const a=c.art,R=groundSvg('art',390),P=(k,o)=>(a[k]||[]).forEach(p=>L.polygon(p.map(q=>smooth(q)),{renderer:R,interactive:false,lineJoin:'round',...o}).addTo(map));
   P('outline',{stroke:false,fillColor:'url(#a-rough)',fillOpacity:1});
   P('range',{stroke:false,fillColor:'url(#a-rough)',fillOpacity:1});
   P('rough',{stroke:false,fillColor:'url(#a-rough)',fillOpacity:1});
@@ -4412,6 +4420,7 @@ async function fillStorage(){
    {v:'v1.35.0', date:'YYYY-MM-DD', added:[...], fixed:[...], changed:[...]} (leave out empty lists).
    v must match <html data-version>. Write each line for Jason in plain words, one short sentence. */
 const RELEASES=[
+  {v:'v1.46.15',date:'2027-01-02',fixed:['Mark hole could freeze or close the app, mostly on longer holes. Zooming out from the green to the hole overview used a huge amount of memory; it now uses a small, steady amount.']},
   {v:'v1.46.14',date:'2027-01-01',changed:['Trend graphs on Stats now have three colors: green when that part of your game is clearly getting better, red when it’s clearly slipping, and grey when there’s no clear change.','Every trend graph starts at 0 and a higher number is always drawn higher, so small changes look small. Scoring, putts and handicap used to be drawn upside down.','The distance bars in Bag use the same colors: green for a club getting longer, red for one getting shorter.'],fixed:['The dashed trend line stays hidden until there’s enough to show a trend: 5 rounds, or 8 shots with a club. It now shows only on the full graphs, where it doesn’t cover the line.']},
   {v:'v1.46.13',date:'2027-01-01',changed:['Every trend graph on Stats turns red when that part of your game is slipping, so you can spot a problem at a glance: the tiles, average score by par, club distances (getting shorter), your handicap and the full graphs.','Red needs at least 5 rounds (8 shots for a club) and a clear slide, so one bad round won’t set it off.']},
   {v:'v1.46.12',date:'2027-01-01',changed:['The four tiles on Stats have a new design and are all the same size. Fairways hit and Greens in reg. show your hits and misses as a bar, with the counts under it.','Scoring avg and Putts now show your best and last round.','The small graph sits beside each number. It is green, and turns orange when that stat is slipping.']},
